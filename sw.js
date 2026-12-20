@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jami3ati-v27';
+const CACHE_NAME = 'jami3ati-v28';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
