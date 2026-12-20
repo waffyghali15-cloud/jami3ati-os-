@@ -1540,5 +1540,80 @@ IDB.init().then(function(){
 
 <!-- /JAMI3ATI_FULL_SETTINGS_TAB -->
 
+<!-- JAMI3ATI_VIEW_SETTINGS_BRIDGE -->
+
+<script>
+(function(){
+  const sec = document.getElementById('tab-settings');
+  const view = document.getElementById('view');
+  if (!sec || !view) return;
+  let prevHtml = null;
+  let prevBg = null;
+
+  window.openJami3atiSettings = function() {
+    if (prevHtml === null) {
+      prevHtml = view.innerHTML;
+      prevBg = view.getAttribute('data-bg') || '';
+    }
+    view.setAttribute('data-bg', localStorage.getItem('JAMI3ATI_BG') || 'settings');
+    view.innerHTML = sec.innerHTML;
+    const closeBtn = view.querySelector('#jsCloseSettingsTab');
+    if (closeBtn) closeBtn.onclick = window.closeJami3atiSettings;
+    const saveBtn = view.querySelector('#jsCfgSave');
+    const testBtn = view.querySelector('#jsCfgTestGroq');
+    const resetBtn = view.querySelector('#jsCfgReset');
+    const statusEl = view.querySelector('#jsCfgStatus');
+    const keyInp = view.querySelector('#jsCfgGroqKey');
+    const modelInp = view.querySelector('#jsCfgGroqModel');
+    if (keyInp) keyInp.value = localStorage.getItem('GROQ_API_KEY') || '';
+    if (modelInp) modelInp.value = localStorage.getItem('GROQ_MODEL') || 'qwen/qwen3.8-27b';
+    if (statusEl) statusEl.textContent = localStorage.getItem('GROQ_API_KEY') ? 'مفتاح Groq محلي مضبوط' : 'لا يوجد مفتاح Groq محفوظ';
+    if (saveBtn) saveBtn.onclick = () => {
+      const k = (keyInp && keyInp.value || '').trim();
+      const m = (modelInp && modelInp.value || 'qwen/qwen3.8-27b').trim();
+      if (k) localStorage.setItem('GROQ_API_KEY', k); else localStorage.removeItem('GROQ_API_KEY');
+      localStorage.setItem('GROQ_MODEL', m);
+      if (statusEl) statusEl.textContent = 'تم حفظ مفتاح Groq والنموذج محلياً.';
+    };
+    if (resetBtn) resetBtn.onclick = () => {
+      localStorage.removeItem('GROQ_API_KEY');
+      localStorage.removeItem('GROQ_MODEL');
+      if (keyInp) keyInp.value = '';
+      if (statusEl) statusEl.textContent = 'تم مسح الإعدادات المحلية.';
+    };
+    if (testBtn) testBtn.onclick = async () => {
+      const k = (keyInp && keyInp.value || localStorage.getItem('GROQ_API_KEY') || '').trim();
+      if (!k) { if (statusEl) statusEl.textContent = 'أدخل المفتاح أولاً.'; return; }
+      if (statusEl) statusEl.textContent = 'جاري الاختبار...';
+      try {
+        const r = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: 'Bearer ' + k } });
+        if (statusEl) statusEl.textContent = r.ok ? 'اتصال Groq ناجح (HTTP 200).' : ('فشل: HTTP ' + r.status);
+      } catch (e) {
+        if (statusEl) statusEl.textContent = 'خطأ شبكة: ' + e.message;
+      }
+    };
+  };
+
+  window.closeJami3atiSettings = function() {
+    if (prevHtml !== null) {
+      view.innerHTML = prevHtml;
+      if (prevBg) view.setAttribute('data-bg', prevBg);
+      prevHtml = null;
+    }
+  };
+
+  if (!document.getElementById('jsSettingsTopBarBtn')) {
+    const b = document.createElement('button');
+    b.id = 'jsSettingsTopBarBtn';
+    b.type = 'button';
+    b.textContent = 'الإعدادات';
+    b.style.cssText = 'position:fixed;top:10px;left:10px;z-index:9995;padding:6px 12px;border-radius:8px;border:1px solid #39435c;background:#141821;color:#fff;cursor:pointer';
+    b.onclick = window.openJami3atiSettings;
+    document.body.appendChild(b);
+  }
+})();
+</script>
+
+<!-- /JAMI3ATI_VIEW_SETTINGS_BRIDGE -->
 </body>
 </html>
