@@ -343,6 +343,37 @@ body[data-bg="mono"],body[data-bg="mono"] .phone{background-image:linear-gradien
 .sf-cols{display:flex;flex-wrap:wrap;gap:10px}
 .sf-cols button{width:34px;height:34px;border-radius:50%;border:3px solid transparent;outline:1.5px solid var(--line)}
 .sf-cols button.on{border-color:var(--card);outline:2.5px solid var(--a)}
+/* ===== JMT_TOOLS_V1 ===== */
+nav{overflow-x:auto;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+nav button{flex:1 0 auto;min-width:54px;padding-inline:4px}
+.jt-tabs{display:flex;gap:6px;overflow-x:auto;margin:6px 0 12px;scrollbar-width:none}
+.jt-tabs button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:8px 14px;font:inherit;font-size:13px}
+.jt-tabs.sm button{padding:6px 12px;font-size:12px}
+.jt-tabs button.on{background:var(--a);color:#fff;border-color:var(--a)}
+.jc-top{display:flex;justify-content:space-between;align-items:center}
+.jc-e{min-height:44px;font-size:26px;text-align:left;direction:ltr;word-break:break-all;margin-top:8px;font-variant-numeric:tabular-nums}
+.jc-r{min-height:26px;font-size:18px;color:var(--a);text-align:left;direction:ltr}
+.jc-g{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;direction:ltr}
+.jc-b{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:13px 0;font:inherit;font-size:16px}
+.jc-b:active{transform:scale(.94)}.jc-b.fn{background:var(--c2);font-size:13px}.jc-b.op{color:var(--a);font-weight:700}.jc-b.eq{background:var(--a);color:#fff;border-color:var(--a)}
+.jt-ringw{position:relative;width:210px;height:210px;margin:14px auto}
+.jt-ringw svg{width:100%;height:100%}.jt-bg{fill:none;stroke:var(--c2);stroke-width:10}
+.jt-fg{fill:none;stroke:var(--a);stroke-width:10;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center;transition:stroke-dashoffset .4s linear}
+.jt-tm{position:absolute;inset:0;display:grid;place-items:center;font-size:42px;font-weight:700;font-variant-numeric:tabular-nums}
+.jw-i{float:left;width:64px;height:64px;object-fit:cover;border-radius:12px;margin:0 10px 6px 0}
+#jt-ring{position:absolute;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px;text-align:center;animation:jtp 1s infinite}
+#jt-ring .row{width:100%}.jt-rb{font-size:84px}
+@keyframes jtp{50%{background:var(--c2)}}
+#vm{position:absolute;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));animation:fi .25s}
+.vm-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vm-mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}
+#vm-st{font-size:15px;font-weight:600;min-height:24px}
+#vm-cv{width:100%;height:150px}
+#vm-tx{min-height:60px;font-size:16px;line-height:1.9;color:var(--mut);padding:0 6px}#vm-tx.fin{color:var(--ink)}
+#vm.vm-listen #vm-st{color:var(--ok)}#vm.vm-think #vm-st{color:var(--warn)}#vm.vm-speak #vm-st{color:var(--a)}
+.jt-typ{display:flex;gap:5px;padding:12px}.jt-typ i{width:7px;height:7px;border-radius:50%;background:var(--mut);animation:jtd 1s infinite}
+.jt-typ i:nth-child(2){animation-delay:.15s}.jt-typ i:nth-child(3){animation-delay:.3s}
+@keyframes jtd{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-4px)}}
 </style>
 </head>
 <body>
@@ -827,7 +858,7 @@ function enterApp(){
 function go(t){ killQuiz(); if(t==='lec'){ if(jmtKeep) jmtKeep=0; else jmtSubjOpen=null; } TAB=t; closeOv(); render(); }
 function render(){
   if(!STATE.user){ showAuth(); return; }
-  ({home:vHome, lec:vLectures, life:vLife, test:vTests, ai:vChats, me:vProfile, set:vSettings})[TAB]();
+  ({home:vHome, lec:vLectures, life:vLife, test:vTests, ai:vChats, tools:vTools, me:vProfile, set:vSettings})[TAB]();
   renderNav();
   var fb=$('ai-fab');if(fb)fb.style.display=(TAB==='home'||TAB==='ai')?'flex':'none';
   $('view').scrollTop = 0;
@@ -1444,7 +1475,7 @@ async function chSend(txt){
   var d=getData();if(d.chats.indexOf(CH)<0)d.chats.unshift(CH);
   CH.messages.push({role:'user',content:q});CH.updated=Date.now();AI_BUSY=true;drawCh();var first=CH.messages.length===1,cur=CH;
   try{
-    var sys='أنت «جامعتي»، مساعد أكاديمي ودود للطالب الجامعي، تتحدث بعربية واضحة ومنظمة وبلا حشو. هذه محادثة عامة مستقلة. لا تتحدث عن نصوص محاضرات الطالب (لها بوابة خاصة)، وركّز على الدراسة والتنظيم والفهم والتحفيز.\n\nمعلومات عن الطالب:\n'+buildStudentMemoryPrompt();
+    var sys='أنت «جامعتي»، مساعد أكاديمي ودود للطالب الجامعي، تتحدث بعربية واضحة ومنظمة وبلا حشو. هذه محادثة عامة مستقلة. لا تتحدث عن نصوص محاضرات الطالب (لها بوابة خاصة)، وركّز على الدراسة والتنظيم والفهم والتحفيز.\n\nمعلومات عن الطالب:\n'+buildStudentMemoryPrompt()+(window.VM_ON?'\n\nأنت الآن في محادثة صوتية: أجب بجملتين إلى أربع جمل منطوقة طبيعية، بلا رموز ولا قوائم ولا عناوين.':'');
     var a=await callGroqMessages([{role:'system',content:sys}].concat(cur.messages.slice(-14).map(function(m){return {role:m.role,content:m.content};})),0.5,2048);
     cur.messages.push({role:'assistant',content:a});if(VOICE_AUTO_SPEAK)speakText(a);
     if(first){cur.title=q.slice(0,40);callGroqMessages([{role:'system',content:'اكتب عنواناً من 2 إلى 5 كلمات فقط لهذه المحادثة بلا علامات ترقيم.'},{role:'user',content:q+'\n'+a.slice(0,300)}],0.3,30).then(function(t){cur.title=t.replace(/["«»\n]/g,'').trim().slice(0,40)||cur.title;persistData();if($('ch-t')&&CH===cur)$('ch-t').textContent=cur.title;}).catch(function(){});}
@@ -1633,6 +1664,267 @@ jmtApplyBg();
       return origCloseOv.apply(this, arguments);
     };
   }
+})();
+
+/* ===== JMT_TOOLS_V1 (v28): أدوات + وضع الصوت ===== */
+(function(){
+var T=window,LS=localStorage;
+function X(o){for(var k in o)T[k]=o[k]}
+function jg(k,d){try{var v=LS.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function js(k,v){try{LS.setItem(k,JSON.stringify(v))}catch(e){}}
+function uk(){try{return STATE.user.id||STATE.user.email||'u'}catch(e){return 'u'}}
+function pad(n){return n<10?'0'+n:''+n}
+function dayK(){return new Date().toDateString()}
+IC.tools='<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>';
+TABS.splice(5,0,['tools',svg('tools'),'أدوات']);
+var JS_={sub:'calc'};
+/* ---------- صوت ---------- */
+var AC=null;
+function ac(){try{if(!AC)AC=new(T.AudioContext||T.webkitAudioContext)();if(AC.state=='suspended')AC.resume()}catch(e){}return AC}
+function beep(f,d,t0,v){var c=ac();if(!c)return;var o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(c.destination);var s=c.currentTime+(t0||0);g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v||.4,s+.02);g.gain.exponentialRampToValueAtTime(.001,s+d);o.start(s);o.stop(s+d+.05)}
+function chime(){beep(880,.25,0);beep(1175,.25,.28);beep(1568,.55,.56)}
+function alTone(){for(var i=0;i<3;i++)beep(1000,.16,i*.28,.55)}
+document.addEventListener('click',function(){ac()},{once:true});
+var TTS=0;
+T.speakText=function(text,cb){
+  if(!T.speechSynthesis){cb&&cb();return}
+  speechSynthesis.cancel();var tk=++TTS;
+  var clean=String(text||'').replace(/[#*_`>]/g,' ').replace(/\s+/g,' ').slice(0,1500);
+  var parts=clean.match(/[^.!?؟۔\n]+[.!?؟۔]?/g)||[clean],vs=speechSynthesis.getVoices(),v=vs.filter(function(x){return /^ar/i.test(x.lang)})[0],i=0;
+  function nx(){if(tk!==TTS)return;if(i>=parts.length){cb&&cb();return}
+    var p=parts[i++].trim();if(!p)return nx();
+    var u=new SpeechSynthesisUtterance(p);u.lang=v?v.lang:'ar-SA';if(v)u.voice=v;u.rate=1.02;u.onend=nx;u.onerror=nx;speechSynthesis.speak(u)}
+  nx()};
+T.stopSpeaking=function(){TTS++;if(T.speechSynthesis)speechSynthesis.cancel()};
+/* ---------- الواجهة العامة ---------- */
+T.vTools=function(){
+  var tabs=[['calc','🧮','حاسبة'],['wiki','📖','ويكيبيديا'],['timer','⏱️','مؤقت'],['alarm','⏰','منبه'],['refs','📚','مراجع']];
+  $('view').innerHTML='<div class="hd"><h2>الأدوات</h2></div><div class="jt-tabs">'+tabs.map(function(t){return '<button class="'+(JS_.sub==t[0]?'on':'')+'" onclick="jtSub(\''+t[0]+'\')">'+t[1]+' '+t[2]+'</button>'}).join('')+'</div><div id="jt-b"></div>';
+  ({calc:cCalc,wiki:cWiki,timer:cTimer,alarm:cAlarm,refs:cRefs})[JS_.sub]()};
+X({jtSub:function(s){JS_.sub=s;vTools()}});
+/* ---------- حاسبة علمية ---------- */
+var CC={e:'',deg:1,ans:0,fresh:0,h:jg('JMT_CH',[])};
+function fnum(v){if(!isFinite(v))throw 0;return String(parseFloat(v.toPrecision(12)))}
+function fact(n){if(n<0||n%1||n>170)throw 0;var r=1;for(var i=2;i<=n;i++)r*=i;return r}
+function ev(s){
+  s=s.replace(/÷/g,'/').replace(/×/g,'*').replace(/−/g,'-').replace(/√/g,'sqrt').replace(/π/g,'pi').replace(/Ans/g,'('+CC.ans+')');
+  var i=0,D=CC.deg;
+  function ws(){while(s[i]==' ')i++}
+  function tr(x){return D?x*Math.PI/180:x}
+  function ir(x){return D?x*180/Math.PI:x}
+  function pe(){var v=pt();ws();while(s[i]=='+'||s[i]=='-'){var o=s[i++],r=pt();v=o=='+'?v+r:v-r;ws()}return v}
+  function pt(){var v=pu();ws();for(;;){var c=s[i];if(c=='*'||c=='/'){i++;var r=pu();v=c=='*'?v*r:v/r}else if(c&&/[0-9.(a-z]/i.test(c)){v*=pu()}else break;ws()}return v}
+  function pu(){ws();if(s[i]=='-'){i++;return -pu()}if(s[i]=='+'){i++;return pu()}return pw()}
+  function pw(){var b=pp();ws();if(s[i]=='^'){i++;return Math.pow(b,pu())}return b}
+  function pp(){var v=pa();ws();while(s[i]=='!'||s[i]=='%'){v=s[i++]=='!'?fact(v):v/100;ws()}return v}
+  function pa(){ws();var c=s[i];
+    if(c=='('){i++;var v=pe();ws();if(s[i]==')')i++;return v}
+    var m=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));if(m){i+=m[0].length;return parseFloat(m[0])}
+    var f=/^[a-z]+/i.exec(s.slice(i));if(!f)throw 0;var n=f[0].toLowerCase();i+=n.length;
+    if(n=='pi')return Math.PI;if(n=='e')return Math.E;
+    var a=s[i]=='('?pa():pw(),r;
+    switch(n){case'sin':r=Math.sin(tr(a));break;case'cos':r=Math.cos(tr(a));break;case'tan':r=Math.tan(tr(a));break;
+      case'asin':r=ir(Math.asin(a));break;case'acos':r=ir(Math.acos(a));break;case'atan':r=ir(Math.atan(a));break;
+      case'ln':r=Math.log(a);break;case'log':r=Math.log10(a);break;case'sqrt':r=Math.sqrt(a);break;case'cbrt':r=Math.cbrt(a);break;
+      case'abs':r=Math.abs(a);break;case'exp':r=Math.exp(a);break;default:throw 0}
+    return Math.round(r*1e12)/1e12}
+  var v=pe();ws();if(i<s.length)throw 0;return v}
+function cCalc(){
+  var K=[[['sin(','sin','fn'],['cos(','cos','fn'],['tan(','tan','fn'],['ln(','ln','fn'],['log(','log','fn']],
+   [['asin(','sin⁻¹','fn'],['acos(','cos⁻¹','fn'],['atan(','tan⁻¹','fn'],['√(','√','fn'],['^','xʸ','fn']],
+   [['(','('],[')',')'],['!','n!','fn'],['%','%','fn'],['π','π','fn']],
+   [['7'],['8'],['9'],['÷','÷','op'],['DEL','⌫','op']],
+   [['4'],['5'],['6'],['×','×','op'],['AC','AC','op']],
+   [['1'],['2'],['3'],['−','−','op'],['e','e','fn']],
+   [['0'],['.'],['Ans','Ans','fn'],['+','+','op'],['=','=','eq']]];
+  $('jt-b').innerHTML='<div class="card"><div class="jc-top"><button class="chip" onclick="jcDeg()">'+(CC.deg?'DEG درجات':'RAD راديان')+'</button><small>حاسبة علمية</small></div><div class="jc-e" id="jc-e"></div><div class="jc-r" id="jc-r"></div></div><div class="jc-g">'+K.map(function(r){return r.map(function(k){return '<button class="jc-b '+(k[2]||'')+'" data-k="'+k[0]+'" onclick="jcP(this.dataset.k)">'+(k[1]||k[0])+'</button>'}).join('')}).join('')+'</div><h3>السجل</h3><div id="jc-h"></div>';
+  jcUp()}
+function jcUp(){
+  var e=$('jc-e');if(!e)return;e.textContent=CC.e||'0';var r='';
+  if(CC.e){try{r='= '+fnum(ev(CC.e))}catch(x){}}$('jc-r').textContent=r;
+  $('jc-h').innerHTML=CC.h.slice(-6).reverse().map(function(h,i){return '<div class="it" style="cursor:pointer" onclick="CC_use('+(CC.h.length-1-i)+')"><span class="grow"><small>'+esc(h[0])+'</small><b>'+esc(h[1])+'</b></span></div>'}).join('')||'<p class="m">لا عمليات بعد</p>'}
+X({CC_use:function(i){CC.e=CC.h[i][1];CC.fresh=0;jcUp()},
+ jcDeg:function(){CC.deg=CC.deg?0:1;cCalc()},
+ jcP:function(k){
+  if(k=='AC'){CC.e='';CC.fresh=0}
+  else if(k=='DEL'){CC.e=CC.e.replace(/(asin|acos|atan|sin|cos|tan|ln|log|√)\($|[\s\S]$/,'')}
+  else if(k=='='){try{var r=fnum(ev(CC.e));CC.h.push([CC.e,r]);CC.h=CC.h.slice(-30);js('JMT_CH',CC.h);CC.ans=r;CC.e=r;CC.fresh=1}catch(x){toast('عملية غير صالحة')}}
+  else{if(CC.fresh&&!/^[+\-×÷^!%−]$/.test(k))CC.e='';CC.fresh=0;CC.e+=k}
+  jcUp()}});
+/* ---------- ويكيبيديا ---------- */
+var JW={lang:'ar',res:[],q:''};
+function cWiki(){
+  $('jt-b').innerHTML='<div class="row"><input class="in" id="jw-q" placeholder="قانون أوم، التنفس الخلوي، Entropy…" value="'+esc(JW.q)+'" onkeydown="if(event.key===\'Enter\')jwGo()"><button class="btn sm" style="flex:none" onclick="jwGo()">بحث</button></div><div class="jt-tabs sm"><button class="'+(JW.lang=='ar'?'on':'')+'" onclick="jwLang(\'ar\')">العربية</button><button class="'+(JW.lang=='en'?'on':'')+'" onclick="jwLang(\'en\')">English</button></div><div id="jw-r"></div>';
+  JW.res.length?jwDraw():($('jw-r').innerHTML='<p class="m">يبحث في ويكيبيديا مباشرة ويعرض مقدّمة المقال الأصلية. للمصطلحات العلمية الدقيقة جرّب الإنكليزية أيضاً.</p>')}
+function jwDraw(){$('jw-r').innerHTML=JW.res.map(function(p,i){return '<div class="card">'+(p.thumbnail?'<img class="jw-i" src="'+esc(p.thumbnail.source)+'">':'')+'<b>'+esc(p.title)+'</b><p class="m" style="white-space:pre-line">'+esc(p.extract||'')+'</p><div class="row"><a class="btn g sm" target="_blank" rel="noopener" href="'+esc(p.fullurl)+'">فتح المقال</a><button class="btn g sm" onclick="jwSave('+i+')">💾 مرجع</button><button class="btn sm" onclick="jwAsk('+i+')">✨ اشرح</button></div></div>'}).join('')+'<small>المصدر: ويكيبيديا ('+JW.lang+') — راجع المقال الأصلي قبل الاعتماد عليه في البحوث.</small>'}
+X({jwLang:function(l){JW.lang=l;cWiki()},
+ jwGo:function(){
+  var q=$('jw-q').value.trim();if(!q)return;JW.q=q;
+  if(/[a-z]{3,}/i.test(q)&&JW.lang=='ar'){JW.lang='en'}
+  $('jw-r').innerHTML='<p class="m">⏳ جاري البحث…</p>';
+  function run(lang,again){
+    var u='https://'+lang+'.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent(q)+'&gsrlimit=6&prop=extracts|info|pageimages&exintro=1&explaintext=1&exchars=800&exlimit=max&inprop=url&piprop=thumbnail&pithumbsize=160&format=json&formatversion=2&origin=*';
+    return fetch(u).then(function(r){return r.json()}).then(function(j){
+      var ps=(j.query&&j.query.pages)||[];ps.sort(function(a,b){return a.index-b.index});
+      if(!ps.length&&again){JW.lang='en';return run('en',0)}
+      JW.lang=lang;JW.res=ps;js('JMT_WIKI',{q:q,lang:lang,res:ps});cWiki();
+      if(!ps.length)$('jw-r').innerHTML='<p class="m">لا نتائج. جرّب صياغة أخرى.</p>'
+    })}
+  run(JW.lang,JW.lang=='ar').catch(function(){var c=jg('JMT_WIKI',null);if(c){JW.res=c.res;JW.lang=c.lang;cWiki();toast('لا اتصال — نتائج محفوظة آخر بحث')}else $('jw-r').innerHTML='<p class="m">❌ تحتاج إنترنت للبحث.</p>'})},
+ jwSave:function(i){var p=JW.res[i],a=rfs();a.unshift({id:uid(),title:p.title,author:'ويكيبيديا',subject:'',type:'ويكيبيديا',url:p.fullurl,note:(p.extract||'').slice(0,300),fav:0,ts:Date.now()});js('JMT_RF_'+uk(),a);toast('حُفظ في المراجع ✓')},
+ jwAsk:function(i){var p=JW.res[i];newChat();chSend('اشرح لي بوضوح ودقة وبتبسيط للطالب الجامعي، اعتماداً على مقدّمة ويكيبيديا التالية:\n«'+p.title+'»\n'+(p.extract||''))}});
+/* ---------- مؤقت الدراسة ---------- */
+var TM=jg('JMT_TM',{f:25,b:5,mode:'f',run:0,end:0,rem:1500,ses:0,min:0,day:'',snd:1});
+if(TM.day!=dayK()){TM.day=dayK();TM.ses=0;TM.min=0}
+function tmSave(){js('JMT_TM',TM)}
+function tmTot(){return (TM.mode=='f'?TM.f:TM.b)*60}
+function mmss(s){s=Math.max(0,s);return pad(Math.floor(s/60))+':'+pad(s%60)}
+function tmUi(){if(JS_.sub=='timer'&&TAB=='tools'&&$('jt-b'))cTimer()}
+function cTimer(){
+  var left=TM.run?Math.round((TM.end-Date.now())/1000):TM.rem,C=553,off=C*(1-left/tmTot());
+  $('jt-b').innerHTML='<div class="card" style="text-align:center"><span class="chip '+(TM.mode=='f'?'ok':'warn')+'">'+(TM.mode=='f'?'🎯 تركيز':'☕ استراحة')+'</span><div class="jt-ringw"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" class="jt-bg"/><circle id="jt-pg" cx="100" cy="100" r="88" class="jt-fg" stroke-dasharray="'+C+'" stroke-dashoffset="'+off+'"/></svg><div class="jt-tm" id="jt-tm">'+mmss(left)+'</div></div><div class="row">'+(TM.run?'<button class="btn" onclick="tmPause()">⏸ إيقاف مؤقت</button>':'<button class="btn" onclick="tmStart()">▶ ابدأ</button>')+'<button class="btn g" onclick="tmReset()">↺</button><button class="btn g" onclick="tmSkip()">⏭</button></div></div>'+
+  '<div class="stat3"><div><b>'+TM.ses+'</b>جلسات اليوم</div><div><b>'+TM.min+'</b>دقيقة تركيز</div><div><b>'+(TM.snd?'🔊':'🔇')+'</b><span onclick="tmSnd()">الصوت</span></div></div>'+
+  '<div class="jt-tabs sm"><button onclick="tmPre(25,5)">25/5</button><button onclick="tmPre(50,10)">50/10</button><button onclick="tmPre(90,15)">90/15</button></div><div class="row"><div><label class="m">تركيز (د)</label><input class="in" type="number" min="1" max="180" id="jt-f" value="'+TM.f+'" onchange="tmCust()"></div><div><label class="m">استراحة (د)</label><input class="in" type="number" min="1" max="60" id="jt-b2" value="'+TM.b+'" onchange="tmCust()"></div></div><small>يرنّ التنبيه حتى لو كنت في تبويب آخر داخل التطبيق.</small>'}
+function tmDone(skip){
+  if(!skip){if(TM.mode=='f'){TM.ses++;TM.min+=TM.f}
+    if(TM.snd){chime();try{speakText(TM.mode=='f'?'انتهى وقت التركيز. خذ استراحة':'انتهت الاستراحة. لنكمل')}catch(e){}}
+    notify(TM.mode=='f'?'انتهى وقت التركيز 🎯':'انتهت الاستراحة ☕',TM.mode=='f'?'أحسنت! خذ استراحة قصيرة':'جاهز لجلسة جديدة؟')}
+  TM.mode=TM.mode=='f'?'b':'f';TM.run=0;TM.rem=tmTot();tmSave();tmUi()}
+X({tmStart:function(){ac();if(TM.run)return;TM.run=1;TM.end=Date.now()+TM.rem*1000;tmSave();tmUi();try{if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){})}catch(e){}},
+ tmPause:function(){if(!TM.run)return;TM.rem=Math.max(1,Math.round((TM.end-Date.now())/1000));TM.run=0;tmSave();tmUi()},
+ tmReset:function(){TM.run=0;TM.rem=tmTot();tmSave();tmUi()},
+ tmSkip:function(){tmDone(true)},
+ tmSnd:function(){TM.snd=TM.snd?0:1;tmSave();if(TM.snd)chime();tmUi()},
+ tmPre:function(f,b){TM.f=f;TM.b=b;TM.run=0;TM.rem=tmTot();tmSave();tmUi()},
+ tmCust:function(){TM.f=Math.min(180,Math.max(1,+$('jt-f').value||25));TM.b=Math.min(60,Math.max(1,+$('jt-b2').value||5));TM.run=0;TM.rem=tmTot();tmSave();tmUi()}});
+function tmTick(){
+  if(TM.day!=dayK()){TM.day=dayK();TM.ses=0;TM.min=0;tmSave()}
+  if(!TM.run)return;var left=Math.round((TM.end-Date.now())/1000);
+  if(left<=0){tmDone();return}
+  var e=$('jt-tm');if(e&&TAB=='tools'&&JS_.sub=='timer'){e.textContent=mmss(left);var p=$('jt-pg');if(p)p.setAttribute('stroke-dashoffset',553*(1-left/tmTot()))}}
+/* ---------- منبّه ---------- */
+var AL=jg('JMT_AL',[]);
+function alSave(){js('JMT_AL',AL)}
+function cAlarm(){
+  var now=new Date();
+  $('jt-b').innerHTML='<div class="card"><div class="row"><div><label class="m">الوقت</label><input class="in" type="time" id="ja-t" value="'+pad(now.getHours())+':'+pad((now.getMinutes()+5)%60)+'"></div><div><label class="m">التكرار</label><select class="in" id="ja-r"><option value="once">مرة واحدة</option><option value="daily">يومياً</option><option value="study">أيام الدراسة (أحد–خميس)</option></select></div></div><input class="in" id="ja-l" placeholder="اسم المنبه (مثلاً: مراجعة الأحياء)"><button class="btn" onclick="alAdd()">⏰ ضبط المنبه</button></div><div class="jt-tabs sm"><button onclick="alQuick(5)">+5 د</button><button onclick="alQuick(10)">+10 د</button><button onclick="alQuick(30)">+30 د</button><button onclick="alQuick(60)">+ساعة</button><button onclick="alTest()">🔊 تجربة</button></div>'+
+  (AL.map(function(a){return '<div class="it"><span class="grow"><b>'+(a.q?mmss2(a.at):a.t)+'</b> · '+esc(a.l)+'<small>'+(a.q?'مؤقّت':a.r=='daily'?'يومياً':a.r=='study'?'أيام الدراسة':'مرة واحدة')+'</small></span>'+(a.q?'':'<button class="chip '+(a.on?'ok':'')+'" onclick="alTog(\''+a.id+'\')">'+(a.on?'مفعّل':'متوقف')+'</button>')+'<button class="del" onclick="alDel(\''+a.id+'\')">🗑</button></div>'}).join('')||'<p class="m">لا منبهات</p>')+'<small>المنبه يرنّ والتطبيق مفتوح (أو في الخلفية دون إغلاقه).</small>'}
+function mmss2(ts){var d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())}
+function ring(a){
+  if(document.getElementById('jt-ring'))return;
+  var d=document.createElement('div');d.id='jt-ring';d.innerHTML='<div class="jt-rb">⏰</div><h2>'+esc(a.l)+'</h2><p class="m">'+mmss2(Date.now())+'</p><div class="row"><button class="btn g" onclick="alStop(1)">💤 غفوة 5 د</button><button class="btn" onclick="alStop()">إيقاف</button></div>';
+  (document.querySelector('.phone')||document.body).appendChild(d);
+  T._alL=a.l;T._alI=setInterval(function(){alTone();if(navigator.vibrate)navigator.vibrate([400,200,400])},1200);alTone();
+  T._alT=setTimeout(function(){alStop()},120000);notify('⏰ '+a.l,'حان الوقت!')}
+X({alAdd:function(){var t=$('ja-t').value;if(!t)return toast('اختر الوقت');ac();AL.push({id:uid(),t:t,l:$('ja-l').value.trim()||'منبه',r:$('ja-r').value,on:1,last:''});alSave();cAlarm();toast('تم ضبط المنبه ⏰')},
+ alQuick:function(m){ac();AL.push({id:uid(),at:Date.now()+m*6e4,l:m+' دقيقة',on:1,q:1});alSave();cAlarm();toast('سيرنّ بعد '+m+' دقيقة')},
+ alTog:function(id){AL.forEach(function(a){if(a.id==id)a.on=a.on?0:1});alSave();cAlarm()},
+ alDel:function(id){AL=AL.filter(function(a){return a.id!=id});alSave();cAlarm()},
+ alTest:function(){ac();alTone();if(navigator.vibrate)navigator.vibrate(300)},
+ alStop:function(snooze){clearInterval(T._alI);clearTimeout(T._alT);var d=document.getElementById('jt-ring');if(d)d.remove();if(snooze){AL.push({id:uid(),at:Date.now()+3e5,l:T._alL||'منبه',on:1,q:1});alSave()}}});
+function alTick(){
+  var n=new Date(),hm=pad(n.getHours())+':'+pad(n.getMinutes()),ch=0;
+  AL=AL.filter(function(a){if(a.q&&a.on&&Date.now()>=a.at){ring(a);ch=1;return false}return true});
+  AL.forEach(function(a){if(a.q||!a.on||a.t!=hm||a.last==dayK())return;if(a.r=='study'&&n.getDay()>4)return;a.last=dayK();if(a.r=='once')a.on=0;ring(a);ch=1});
+  if(ch){alSave();if(TAB=='tools'&&JS_.sub=='alarm')cAlarm()}}
+setInterval(function(){try{tmTick();alTick()}catch(e){}},400);
+/* ---------- كتب ومراجع ---------- */
+var JR={mode:'my',q:'',sub:'',ol:[]};
+T.JR=JR;
+function rfs(){return jg('JMT_RF_'+uk(),[])}
+var fdb=null;
+function fo(){return fdb||(fdb=new Promise(function(r,j){var q=indexedDB.open('jmt_files',1);q.onupgradeneeded=function(){q.result.createObjectStore('f')};q.onsuccess=function(){r(q.result)};q.onerror=j}))}
+function fput(k,b){return fo().then(function(d){return new Promise(function(r){var t=d.transaction('f','readwrite');t.objectStore('f').put(b,k);t.oncomplete=r})})}
+function fget(k){return fo().then(function(d){return new Promise(function(r){var q=d.transaction('f').objectStore('f').get(k);q.onsuccess=function(){r(q.result)}})})}
+function fdel(k){return fo().then(function(d){d.transaction('f','readwrite').objectStore('f').delete(k)})}
+T.cRefs=cRefs;
+function cRefs(){
+  var a=rfs(),q=norm(JR.q),subs=[];a.forEach(function(r){if(r.subject&&subs.indexOf(r.subject)<0)subs.push(r.subject)});
+  var L2=a.filter(function(r){return(!JR.sub||r.subject==JR.sub)&&(!q||norm(r.title+' '+r.author+' '+r.subject+' '+r.note).indexOf(q)>-1)}).sort(function(x,y){return y.fav-x.fav||y.ts-x.ts});
+  $('jt-b').innerHTML='<div class="jt-tabs sm"><button class="'+(JR.mode=='my'?'on':'')+'" onclick="JR.mode=\'my\';cRefs()">مكتبتي ('+a.length+')</button><button class="'+(JR.mode=='ol'?'on':'')+'" onclick="JR.mode=\'ol\';cRefs()">🌐 كتب مجانية</button></div>'+
+  (JR.mode=='ol'?'<div class="row"><input class="in" id="ol-q" placeholder="اسم كتاب أو موضوع (إنكليزي أفضل)" onkeydown="if(event.key===\'Enter\')olGo()"><button class="btn sm" style="flex:none" onclick="olGo()">بحث</button></div><div id="ol-r">'+olHtml()+'</div>':
+  '<button class="btn" onclick="rfForm()">＋ إضافة كتاب / مرجع</button><input class="in" style="margin:10px 0" placeholder="🔍 بحث في مراجعي…" value="'+esc(JR.q)+'" oninput="JR.q=this.value;cRefs()">'+(subs.length?'<div class="jt-tabs sm"><button class="'+(JR.sub?'':'on')+'" onclick="JR.sub=\'\';cRefs()">الكل</button>'+subs.map(function(s){return '<button class="'+(JR.sub==s?'on':'')+'" onclick="JR.sub=\''+esc(s).replace(/'/g,'')+'\';cRefs()">'+esc(s)+'</button>'}).join('')+'</div>':'')+
+  (L2.map(function(r){return '<div class="it"><span class="grow"><b>'+esc(r.title)+'</b><small>'+esc([r.author,r.subject,r.type].filter(Boolean).join(' · '))+'</small>'+(r.note?'<small>'+esc(r.note.slice(0,90))+'</small>':'')+'</span><button class="chip" onclick="rfOpen(\''+r.id+'\')">فتح</button><button class="x-btn" onclick="rfFav(\''+r.id+'\')">'+(r.fav?'★':'☆')+'</button><button class="del" onclick="rfDel(\''+r.id+'\')">🗑</button></div>'}).join('')||'<p class="m">أضف كتبك ومراجعك: روابط، PDF، أو صور.</p>'))}
+function olHtml(){return JR.ol.map(function(b,i){return '<div class="card"><b>'+esc(b.title)+'</b><small>'+esc((b.author_name||[]).slice(0,2).join('، '))+(b.first_publish_year?' · '+b.first_publish_year:'')+'</small><div class="row" style="margin-top:8px"><a class="btn g sm" target="_blank" rel="noopener" href="https://openlibrary.org'+esc(b.key)+'">فتح</a><button class="btn sm" onclick="olSave('+i+')">💾 حفظ</button></div></div>'}).join('')+(JR.ol.length?'<a class="m" target="_blank" rel="noopener" href="https://archive.org/search?query='+encodeURIComponent(JR.olq||'')+'">بحث أوسع في Internet Archive ↗</a>':'')}
+X({olGo:function(){var q=$('ol-q').value.trim();if(!q)return;JR.olq=q;$('ol-r').innerHTML='<p class="m">⏳…</p>';
+  fetch('https://openlibrary.org/search.json?limit=8&fields=title,author_name,first_publish_year,key&q='+encodeURIComponent(q)).then(function(r){return r.json()}).then(function(j){JR.ol=j.docs||[];$('ol-r').innerHTML=olHtml()||'<p class="m">لا نتائج</p>'}).catch(function(){$('ol-r').innerHTML='<p class="m">❌ تحتاج إنترنت</p>'})},
+ olSave:function(i){var b=JR.ol[i],a=rfs();a.unshift({id:uid(),title:b.title,author:(b.author_name||[])[0]||'',subject:'',type:'كتاب',url:'https://openlibrary.org'+b.key,note:'',fav:0,ts:Date.now()});js('JMT_RF_'+uk(),a);toast('حُفظ في مكتبتك ✓')},
+ rfFav:function(id){var a=rfs();a.forEach(function(r){if(r.id==id)r.fav=r.fav?0:1});js('JMT_RF_'+uk(),a);cRefs()},
+ rfDel:function(id){if(!confirm('حذف هذا المرجع؟'))return;var a=rfs();a.forEach(function(r){if(r.id==id&&r.fk)fdel(r.fk)});js('JMT_RF_'+uk(),a.filter(function(r){return r.id!=id}));cRefs()},
+ rfOpen:function(id){var r=rfs().filter(function(x){return x.id==id})[0];if(!r)return;
+  if(r.fk)fget(r.fk).then(function(b){if(!b)return toast('الملف غير موجود');var a=document.createElement('a');a.href=URL.createObjectURL(b);a.target='_blank';a.download=r.fname||r.title;a.click()});
+  else if(r.url)window.open(r.url,'_blank');else toast('لا رابط ولا ملف')},
+ rfForm:function(){
+  openOv('<div class="ov-head"><button class="x-btn" onclick="closeOv();vTools()">›</button><b>مرجع جديد</b></div><div class="ov-body"><label class="m">العنوان</label><input class="in" id="rf-t"><label class="m">المؤلف</label><input class="in" id="rf-a"><label class="m">المادة</label><input class="in" id="rf-s" list="rf-sl"><datalist id="rf-sl">'+knownSubjects().map(function(s){return '<option value="'+esc(s)+'">'}).join('')+'</datalist><label class="m">النوع</label><select class="in" id="rf-y"><option>كتاب</option><option>مرجع</option><option>ملخص</option><option>رابط</option></select><label class="m">رابط (اختياري)</label><input class="in" id="rf-u" type="url" placeholder="https://"><label class="m">ملف PDF أو صورة (اختياري)</label><input class="in" id="rf-f" type="file" accept=".pdf,image/*"><label class="m">ملاحظات</label><textarea class="in" id="rf-n"></textarea><button class="btn" onclick="rfSave()">حفظ</button></div>')},
+ rfSave:function(){var t=$('rf-t').value.trim();if(!t)return toast('العنوان مطلوب');
+  var o={id:uid(),title:t,author:$('rf-a').value.trim(),subject:$('rf-s').value.trim(),type:$('rf-y').value,url:$('rf-u').value.trim(),note:$('rf-n').value.trim(),fav:0,ts:Date.now()},f=$('rf-f').files[0];
+  function fin(){var a=rfs();a.unshift(o);js('JMT_RF_'+uk(),a);closeOv();vTools();toast('تمت الإضافة ✓')}
+  if(f){o.fk=uid();o.fname=f.name;fput(o.fk,f).then(fin).catch(function(){toast('تعذّر حفظ الملف');fin()})}else fin()}});
+/* ---------- بوابة المحادثة: وضع الصوت الحي ---------- */
+var VM={on:0,rec:null,stream:null,ac:null,an:null,buf:null,raf:0,txt:'',st:'idle',silT:0,lv:0,mute:0,sil:1300,sp:0,col:'#d97757'};
+function vmSt(s){VM.st=s;var e=$('vm-st');if(!e)return;e.textContent={listen:'🎙️ أسمعك… تكلّم وسأرسل عند صمتك',think:'⚙️ أفكّر…',speak:'🔊 أتكلّم… (اضغط قاطع للمقاطعة)',mute:'⏸ الميكروفون مكتوم',idle:''}[s]||'';var p=$('vm');if(p)p.className='vm-'+s}
+function vmTx(t,fin){var e=$('vm-tx');if(e)e.textContent=t||'';if(e)e.className=fin?'fin':''}
+function vmArm(){clearTimeout(VM.silT);VM.silT=setTimeout(vmSend,VM.sil)}
+function vmMic(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return Promise.resolve();
+  return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(s){
+    VM.stream=s;VM.ac=new(T.AudioContext||T.webkitAudioContext)();var src=VM.ac.createMediaStreamSource(s);VM.an=VM.ac.createAnalyser();VM.an.fftSize=256;VM.an.smoothingTimeConstant=.75;src.connect(VM.an);VM.buf=new Uint8Array(VM.an.frequencyBinCount)}).catch(function(){VM.an=null})}
+function vmKillMic(){try{VM.stream&&VM.stream.getTracks().forEach(function(t){t.stop()})}catch(e){}try{VM.ac&&VM.ac.close()}catch(e){}VM.stream=VM.ac=VM.an=null}
+function vmListen(){
+  if(!VM.on||VM.mute)return;
+  var SR=T.SpeechRecognition||T.webkitSpeechRecognition;
+  if(!SR){toast('جهازك لا يدعم التعرف على الصوت');vmStop();return}
+  try{VM.rec&&VM.rec.abort()}catch(e){}
+  var r=new SR();VM.rec=r;r.lang='ar-SA';r.continuous=true;r.interimResults=true;VM.txt='';vmTx('');vmSt('listen');
+  r.onresult=function(ev){var s='';for(var i=0;i<ev.results.length;i++)s+=ev.results[i][0].transcript+' ';VM.txt=s.trim();vmTx(VM.txt);vmArm()};
+  r.onspeechstart=function(){VM.sp=1};r.onspeechend=function(){VM.sp=0};
+  r.onerror=function(e){
+    if(e.error=='not-allowed'||e.error=='service-not-allowed'){toast('اسمح للتطبيق باستخدام الميكروفون');vmStop()}
+    else if(e.error=='audio-capture'&&VM.stream){vmKillMic()}};
+  r.onend=function(){if(!VM.on||VM.st!='listen')return;if(VM.txt)vmSend();else setTimeout(vmListen,250)};
+  try{r.start()}catch(e){setTimeout(vmListen,400)}}
+function vmSend(){
+  clearTimeout(VM.silT);var q=(VM.txt||'').trim();try{VM.rec&&VM.rec.abort()}catch(e){}
+  if(!q||!CH){if(VM.on)vmListen();return}
+  VM.txt='';vmTx(q,1);vmSt('think');var t0=Date.now(),n0=CH.messages.length;
+  chSend(q).then(function(){
+    var ms=Date.now()-t0,m=CH&&CH.messages[CH.messages.length-1],c=$('vm-lat');
+    if(c)c.textContent='⚡ '+ms+'ms · '+(localStorage.getItem('GROQ_MODEL')||APP_CONFIG.GROQ_MODEL||'AI').split('/').pop();
+    if(!VM.on)return;
+    if(m&&m.role=='assistant'&&CH.messages.length>n0){vmTx(m.content.replace(/[#*_`]/g,'').slice(0,220));vmSt('speak');speakText(m.content.indexOf('❌')==0?'حدث خطأ، حاول مرة أخرى':m.content,function(){if(VM.on&&VM.st=='speak')vmListen()})}
+    else vmListen()})}
+function vmDraw(){
+  if(!VM.on)return;VM.raf=requestAnimationFrame(vmDraw);
+  var cv=$('vm-cv');if(!cv)return;var x=cv.getContext('2d'),W=cv.width,H=cv.height,N=40,bw=W/N,lv=0,d=null,t=Date.now()/1000;
+  x.clearRect(0,0,W,H);
+  if(VM.an&&VM.st=='listen'&&!VM.mute){VM.an.getByteFrequencyData(VM.buf);d=VM.buf;var s=0;for(var i=0;i<d.length;i++)s+=d[i];lv=s/d.length/255}
+  else if(VM.st=='listen'&&!VM.mute&&VM.sp)lv=.25+.2*Math.random();
+  VM.lv=VM.lv*.8+lv*.2;
+  if(VM.st=='listen'&&VM.txt&&VM.lv>.12)vmArm();
+  x.fillStyle=VM.col;
+  for(var j=0;j<N;j++){var a;
+    if(d)a=d[Math.floor(j*d.length*.55/N)]/255;
+    else if(VM.st=='speak')a=.2+.6*Math.abs(Math.sin(t*5+j*.6)*Math.sin(t*2.3+j*.21));
+    else if(VM.st=='think')a=.14+.12*Math.sin(t*4-j*.4);
+    else a=.05+VM.lv*.8*Math.abs(Math.sin(j+t));
+    var h=Math.max(5,a*H*.92);x.globalAlpha=.3+Math.min(1,a)*.7;x.fillRect(j*bw+bw*.2,(H-h)/2,bw*.6,h)}
+  x.globalAlpha=1}
+function vmOpen(){
+  if(!CH){toast('افتح محادثة أولاً');return}
+  if(VM.on)return;VM.on=1;T.VM_ON=1;VM.mute=0;VM._vs=T.VOICE_AUTO_SPEAK;T.VOICE_AUTO_SPEAK=false;VM.col=(getComputedStyle(document.body).getPropertyValue('--a')||'').trim()||'#d97757';
+  var p=document.createElement('div');p.id='vm';
+  p.innerHTML='<div class="vm-top"><span class="chip" id="vm-lat">⚡ —</span><b>وضع الصوت الحي</b><button class="x-btn" onclick="vmStop()">✕</button></div><div class="vm-mid"><div id="vm-st"></div><canvas id="vm-cv" width="640" height="240"></canvas><div id="vm-tx"></div></div><div class="row vm-ctl"><button class="btn g" id="vm-mb" onclick="vmMute()">🎙️ كتم</button><button class="btn g" onclick="vmInt()">⏭ قاطع</button><button class="btn" onclick="vmSend()">إرسال الآن</button></div>';
+  (document.querySelector('.phone')||document.body).appendChild(p);vmSt('idle');
+  ac();vmMic().then(function(){vmDraw();vmListen()})}
+function vmStop(){
+  VM.on=0;T.VM_ON=0;clearTimeout(VM.silT);cancelAnimationFrame(VM.raf);try{VM.rec&&VM.rec.abort()}catch(e){}vmKillMic();stopSpeaking();
+  T.VOICE_AUTO_SPEAK=VM._vs||localStorage.getItem('JAMI3ATI_VOICE_REPLY')==='1';var p=$('vm');if(p)p.remove();VM.st='idle'}
+X({vmStop:vmStop,vmSend:vmSend,toggleVLoop:function(){VM.on?vmStop():vmOpen()},
+ vmMute:function(){VM.mute=VM.mute?0:1;var b=$('vm-mb');if(b)b.textContent=VM.mute?'🔇 تشغيل':'🎙️ كتم';if(VM.mute){try{VM.rec&&VM.rec.abort()}catch(e){}vmSt('mute')}else vmListen()},
+ vmInt:function(){stopSpeaking();if(VM.on&&!VM.mute)vmListen()}});
+var oc=T.closeOv;T.closeOv=function(){if(VM.on)vmStop();return oc.apply(this,arguments)};
+var oo=T.openChat;T.openChat=function(){var r=oo.apply(this,arguments);var b=document.querySelector('#ov .ov-head [data-vloop]');if(b){b.textContent='🎙️';b.title='وضع الصوت الحي'}return r};
+var od=T.drawCh;T.drawCh=function(){od.apply(this,arguments);var b=$('ch-box');if(b&&T.AI_BUSY){b.insertAdjacentHTML('beforeend','<div class="am jt-typ"><i></i><i></i><i></i></div>');b.scrollTop=b.scrollHeight}};
 })();
 
 </script>
