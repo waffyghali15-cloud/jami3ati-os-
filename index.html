@@ -1359,5 +1359,43 @@ IDB.init().then(function(){
 })();
 
 </script>
+
+<div id="groqKeyModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:9999;align-items:center;justify-content:center;padding:16px">
+  <div style="background:#141821;color:#fff;border:1px solid #2d3548;border-radius:14px;padding:18px;width:100%;max-width:380px;font-family:inherit">
+    <div style="font-weight:700;margin-bottom:8px">إعداد مفتاح Groq (محلي فقط)</div>
+    <input id="groqKeyInput" type="password" placeholder="gsk_..." style="width:100%;padding:10px;border-radius:8px;border:1px solid #39435c;background:#0c0f16;color:#fff;margin-bottom:12px;box-sizing:border-box">
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button id="groqClearBtn" type="button" style="padding:8px 12px;border-radius:8px;border:0;background:#3a2226;color:#ffb4bc">مسح</button>
+      <button id="groqCancelBtn" type="button" style="padding:8px 12px;border-radius:8px;border:0;background:#262c3a;color:#fff">إغلاق</button>
+      <button id="groqSaveBtn" type="button" style="padding:8px 12px;border-radius:8px;border:0;background:#2563eb;color:#fff">حفظ</button>
+    </div>
+  </div>
+</div>
+<button id="groqSettingsFab" type="button" title="إعدادات المفتاح" style="position:fixed;left:12px;bottom:84px;z-index:9990;width:40px;height:40px;border-radius:50%;border:1px solid #39435c;background:#141821;color:#fff;font-size:18px">⚙️</button>
+<script>
+(function(){
+  const modal = document.getElementById('groqKeyModal');
+  const inp = document.getElementById('groqKeyInput');
+  const fab = document.getElementById('groqSettingsFab');
+  if (!modal || !inp || !fab) return;
+  window.getGroqApiKey = function() {
+    const localK = (localStorage.getItem('GROQ_API_KEY') || '').trim();
+    const cfgK = (window.APP_CONFIG && window.APP_CONFIG.GROQ_API_KEY) ? String(window.APP_CONFIG.GROQ_API_KEY).trim() : '';
+    return localK || cfgK;
+  };
+  fab.onclick = () => { inp.value = localStorage.getItem('GROQ_API_KEY') || ''; modal.style.display = 'flex'; };
+  document.getElementById('groqCancelBtn').onclick = () => { modal.style.display = 'none'; };
+  document.getElementById('groqSaveBtn').onclick = () => {
+    const v = inp.value.trim();
+    if (v) localStorage.setItem('GROQ_API_KEY', v);
+    modal.style.display = 'none';
+  };
+  document.getElementById('groqClearBtn').onclick = () => {
+    localStorage.removeItem('GROQ_API_KEY');
+    inp.value = '';
+  };
+})();
+</script>
+
 </body>
 </html>
