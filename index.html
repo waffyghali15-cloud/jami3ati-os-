@@ -1212,7 +1212,7 @@ function delLecture(id){
 /* --- محادثة خاصة بالمحاضرة فقط (لا تنتقل لبوابة المحادثات) --- */
 function lecCtx(l,q){
   var w=norm(q).split(/\s+/).filter(function(x){return x.length>2;});
-  return lecPages(l).map(function(p){var h=norm(p.text);return {p:p,s:w.reduce(function(a,x){return a+(h.indexOf(x)>-1?1:0);},0)+(p.n===CUR.n?1.5:0)};}).sort(function(a,b){return b.s-a.s;}).slice(0,4).sort(function(a,b){return a.p.n-b.p.n;}).map(function(x){return '[صفحة '+x.p.n+']\n'+x.p.text.slice(0,2600);}).join('\n\n');
+  return lecPages(l).map(function(p){var h=norm(p.text);return {p:p,s:w.reduce(function(a,x){return a+(h.indexOf(x)>-1?1:0);},0)+(p.n===CUR.n?1.5:0)};}).sort(function(a,b){return b.s-a.s;}).slice(0,2).sort(function(a,b){return a.p.n-b.p.n;}).map(function(x){return '[صفحة '+x.p.n+']\n'+x.p.text.slice(0,1800);}).join('\n\n');
 }
 function drawLc(l){var b=$('lc-box');if(!b)return;b.innerHTML=(l.chat.length?l.chat.map(function(m){return m.role==='user'?'<div class="msg me">'+esc(m.content)+'</div>':'<div class="am">'+md(m.content)+'</div>';}).join(''):'<div class="empty"><span class="mk" style="font-size:34px">✻</span><br>اسألني أي شيء عن «'+esc(l.title)+'» — أجيب من نصها فقط.</div><div class="sug"><button class="btn g" onclick="lecSend(\''+l.id+'\',\'اشرح لي الصفحة '+CUR.n+' بالتفصيل\')">اشرح الصفحة الحالية</button><button class="btn g" onclick="lecSend(\''+l.id+'\',\'لخّص المحاضرة كاملة في نقاط مرتبة\')">لخّص المحاضرة</button><button class="btn g" onclick="lecSend(\''+l.id+'\',\'ما أهم النقاط التي يُتوقع أن تأتي في الامتحان من هذه المحاضرة؟\')">أهم نقاط الامتحان</button></div>')+(AI_BUSY?'<div class="typing"><i></i><i></i><i></i></div>':'');b.scrollTop=b.scrollHeight;}
 function lecChat(id){
@@ -1225,7 +1225,7 @@ async function lecSend(id,txt){
   l.chat.push({role:'user',content:q});AI_BUSY=true;drawLc(l);
   try{
     var sys='أنت مساعد خاص بمحاضرة جامعية واحدة: «'+l.title+'» ('+l.subject+'). أجب حصراً من نص المحاضرة المرفق أدناه. إن لم تجد الجواب فيه فقل: «هذا غير موجود في نص المحاضرة» ولا تستعن بمعلومات خارجية ولا تتحدث عن محاضرات أخرى. اذكر رقم الصفحة بين قوسين عند الاستشهاد. اكتب بعربية واضحة منظمة.\n\nنص المحاضرة:\n'+lecCtx(l,q);
-    var a=await callGroqMessages([{role:'system',content:sys}].concat(l.chat.slice(-10).map(function(m){return {role:m.role,content:m.content};})),0.2,2048);
+    var a=await callGroqMessages([{role:'system',content:sys}].concat(l.chat.slice(-6).map(function(m){return {role:m.role,content:m.content};})),0.2,2048);
     l.chat.push({role:'assistant',content:a});
   }catch(e){l.chat.push({role:'assistant',content:'❌ '+e.message});}
   AI_BUSY=false;persistData();drawLc(l);
@@ -1317,7 +1317,7 @@ async function startTest(){
   if(TS.src==='bank'&&pool.length>=Math.min(n,5))return launchQuiz(title,shuffle(pool).slice(0,n),sub);
   ldShow('توليد اختبار جديد');
   try{
-    var Ls=shuffle(L).slice(0,n),per=Math.ceil(n/Ls.length),qs=[];
+    var Ls=shuffle(L).slice(0,Math.min(n,3)),per=Math.ceil(n/Ls.length),qs=[];
     for(var i=0;i<Ls.length&&qs.length<n;i++){ldSet(i/Ls.length*100,Ls[i].title);qs=qs.concat((await genQs(Ls[i],per)).slice(0,per));}
     qs=shuffle(qs).slice(0,n);d.myQuestions=d.myQuestions.concat(qs);await persistData();ldHide();launchQuiz(title,qs,sub);
   }catch(e){ldHide();toast('❌ '+e.message);}
@@ -1475,8 +1475,8 @@ async function chSend(txt){
   var d=getData();if(d.chats.indexOf(CH)<0)d.chats.unshift(CH);
   CH.messages.push({role:'user',content:q});CH.updated=Date.now();AI_BUSY=true;drawCh();var first=CH.messages.length===1,cur=CH;
   try{
-    var sys='أنت «جامعتي»، مساعد أكاديمي ودود للطالب الجامعي، تتحدث بعربية واضحة ومنظمة وبلا حشو. هذه محادثة عامة مستقلة. لا تتحدث عن نصوص محاضرات الطالب (لها بوابة خاصة)، وركّز على الدراسة والتنظيم والفهم والتحفيز.\n\nمعلومات عن الطالب:\n'+buildStudentMemoryPrompt()+(window.VM_ON?'\n\nأنت الآن في محادثة صوتية: أجب بجملتين إلى أربع جمل منطوقة طبيعية، بلا رموز ولا قوائم ولا عناوين.':'');
-    var a=await callGroqMessages([{role:'system',content:sys}].concat(cur.messages.slice(-14).map(function(m){return {role:m.role,content:m.content};})),0.5,2048);
+    var sys='أنت «جامعتي»، مساعد أكاديمي ودود للطالب الجامعي، تتحدث بعربية واضحة ومنظمة وبلا حشو. أجب بعمق ودقة كأستاذ خبير: اشرح الفكرة ثم مثالاً ثم نقطة امتحانية، وإن كان السؤال غامضاً فاسأل سؤالاً واحداً للتوضيح. استعن بمقتطفات ملخصات الطالب المرفقة عند الصلة، وإلا فبمعرفتك العامة مع التنبيه لذلك.\n\nمعلومات عن الطالب:\n'+buildStudentMemoryPrompt()+(window.VM_ON?'\n\nأنت الآن في محادثة صوتية: أجب بجملتين إلى أربع جمل منطوقة طبيعية، بلا رموز ولا قوائم ولا عناوين.':'')+(function(){try{var r=buildRagContext(q);return r.context?'\n\nمقتطفات من ملخصات الطالب (اذكر اسم المحاضرة عند الاستشهاد):\n'+r.context.slice(0,2200):'';}catch(e){return '';}})();
+    var a=await callGroqMessages([{role:'system',content:sys}].concat(cur.messages.slice(-8).map(function(m){return {role:m.role,content:m.content};})),0.5,2048);
     cur.messages.push({role:'assistant',content:a});if(VOICE_AUTO_SPEAK)speakText(a);
     if(first){cur.title=q.slice(0,40);callGroqMessages([{role:'system',content:'اكتب عنواناً من 2 إلى 5 كلمات فقط لهذه المحادثة بلا علامات ترقيم.'},{role:'user',content:q+'\n'+a.slice(0,300)}],0.3,30).then(function(t){cur.title=t.replace(/["«»\n]/g,'').trim().slice(0,40)||cur.title;persistData();if($('ch-t')&&CH===cur)$('ch-t').textContent=cur.title;}).catch(function(){});}
   }catch(e){cur.messages.push({role:'assistant',content:'❌ '+e.message});}
@@ -1698,9 +1698,9 @@ T.speakText=function(text,cb){
 T.stopSpeaking=function(){TTS++;if(T.speechSynthesis)speechSynthesis.cancel()};
 /* ---------- الواجهة العامة ---------- */
 T.vTools=function(){
-  var tabs=[['calc','🧮','حاسبة'],['wiki','📖','ويكيبيديا'],['timer','⏱️','مؤقت'],['alarm','⏰','منبه'],['refs','📚','مراجع']];
+  var tabs=[['calc','🧮','حاسبة'],['wiki','📖','ويكيبيديا'],['timer','⏱️','مؤقت'],['alarm','⏰','منبه'],['refs','📚','مراجع'],['ai','🧠','الذكاء']];
   $('view').innerHTML='<div class="hd"><h2>الأدوات</h2></div><div class="jt-tabs">'+tabs.map(function(t){return '<button class="'+(JS_.sub==t[0]?'on':'')+'" onclick="jtSub(\''+t[0]+'\')">'+t[1]+' '+t[2]+'</button>'}).join('')+'</div><div id="jt-b"></div>';
-  ({calc:cCalc,wiki:cWiki,timer:cTimer,alarm:cAlarm,refs:cRefs})[JS_.sub]()};
+  ({calc:cCalc,wiki:cWiki,timer:cTimer,alarm:cAlarm,refs:cRefs,ai:function(){cAi()}})[JS_.sub]()};
 X({jtSub:function(s){JS_.sub=s;vTools()}});
 /* ---------- حاسبة علمية ---------- */
 var CC={e:'',deg:1,ans:0,fresh:0,h:jg('JMT_CH',[])};
@@ -1925,6 +1925,113 @@ X({vmStop:vmStop,vmSend:vmSend,toggleVLoop:function(){VM.on?vmStop():vmOpen()},
 var oc=T.closeOv;T.closeOv=function(){if(VM.on)vmStop();return oc.apply(this,arguments)};
 var oo=T.openChat;T.openChat=function(){var r=oo.apply(this,arguments);var b=document.querySelector('#ov .ov-head [data-vloop]');if(b){b.textContent='🎙️';b.title='وضع الصوت الحي'}return r};
 var od=T.drawCh;T.drawCh=function(){od.apply(this,arguments);var b=$('ch-box');if(b&&T.AI_BUSY){b.insertAdjacentHTML('beforeend','<div class="am jt-typ"><i></i><i></i><i></i></div>');b.scrollTop=b.scrollHeight}};
+})();
+
+/* ===== JMT_LLM_V1 (v29): طبقة ذكاء مرنة ===== */
+(function(){
+var T=window,LS=localStorage;
+function jg(k,d){try{var v=LS.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function js(k,v){try{LS.setItem(k,JSON.stringify(v))}catch(e){}}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function hs(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36)}
+var NAMES={groq:'Groq',cerebras:'Cerebras',gemini:'Gemini',openrouter:'OpenRouter'};
+var HINT={cerebras:'مجاني: cloud.cerebras.ai',gemini:'مجاني: aistudio.google.com/apikey',openrouter:'مجاني (نماذج :free): openrouter.ai/keys'};
+var P={
+ groq:{url:'https://api.groq.com/openai/v1/chat/completions',key:function(){return (LS.getItem('GROQ_API_KEY')||APP_CONFIG.GROQ_API_KEY||'').trim()},models:function(){var u=LS.getItem('GROQ_MODEL')||APP_CONFIG.GROQ_MODEL;return [u,'openai/gpt-oss-20b','llama-3.1-8b-instant','openai/gpt-oss-120b'].filter(function(m,i,a){return m&&a.indexOf(m)==i})}},
+ cerebras:{url:'https://api.cerebras.ai/v1/chat/completions',key:function(){return (LS.getItem('JMT_K_cerebras')||'').trim()},models:function(){return [LS.getItem('JMT_M_cerebras')||'llama-4-scout-17b-16e-instruct']}},
+ gemini:{url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',key:function(){return (LS.getItem('JMT_K_gemini')||'').trim()},models:function(){return [LS.getItem('JMT_M_gemini')||'gemini-2.5-flash','gemini-2.5-flash-lite']}},
+ openrouter:{url:'https://openrouter.ai/api/v1/chat/completions',key:function(){return (LS.getItem('JMT_K_openrouter')||'').trim()},models:function(){return [LS.getItem('JMT_M_openrouter')||'meta-llama/llama-3.3-70b-instruct:free']}}};
+var CD=jg('JMT_CD',{}),US=jg('JMT_US',{d:'',n:{},t:{}}),NOEX={},last=0,Q=Promise.resolve();
+function sv(){js('JMT_CD',CD);js('JMT_US',US)}
+function day(){return new Date().toISOString().slice(0,10)}
+function use(id,u){if(US.d!=day()){US={d:day(),n:{},t:{}}}US.n[id]=(US.n[id]||0)+1;US.t[id]=(US.t[id]||0)+((u&&u.total_tokens)||0);sv()}
+function chain(){var c=[];['groq','cerebras','gemini','openrouter'].forEach(function(p){if(P[p].key())P[p].models().forEach(function(m){c.push({p:p,m:m})})});return c}
+function extras(s){if(NOEX[s.p+'|'+s.m])return null;if(s.p!='groq')return null;if(/qwen/i.test(s.m))return {reasoning_effort:'none'};if(/gpt-oss/i.test(s.m))return {reasoning_effort:'low'};return null}
+function waitSec(m){var r=/try again in\s*(?:(\d+)h)?\s*(?:(\d+)m(?!s))?\s*(?:([\d.]+)s)?/i.exec(m||'');return r?((+r[1]||0)*3600+(+r[2]||0)*60+(+r[3]||0)):0}
+async function one(s,msgs,temp,mx){
+  var body={model:s.m,messages:msgs,temperature:temp==null?.3:temp,max_tokens:mx},ex=extras(s);if(ex)Object.assign(body,ex);
+  var r=await fetch(P[s.p].url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+P[s.p].key()},body:JSON.stringify(body)});
+  var j={};try{j=await r.json()}catch(e){}
+  if(!r.ok){var er=(j.error||(j[0]&&j[0].error)||{}),e=new Error(er.message||('HTTP '+r.status));e.status=r.status;e.ra=parseFloat(r.headers.get('retry-after'))||0;e.ex=!!ex;throw e}
+  var m=j.choices&&j.choices[0]&&j.choices[0].message,tx=m&&m.content;
+  if(!tx){var e2=new Error('استجابة فارغة');e2.status=502;throw e2}
+  use(s.p+'|'+s.m,j.usage);
+  return tx.replace(/<think>[\s\S]*?<\/think>/gi,'').trim()}
+async function run(msgs,temp,mt,opt){
+  var ck=opt.cache?'JMT_C_'+hs(JSON.stringify(msgs)+temp):null;
+  if(ck){var c=jg(ck,null);if(c&&c.t)return c.t}
+  var ch=chain(),errs=[],t0=Date.now(),mx=opt.exact?mt:Math.min(mt||1024,1500),soon=0;
+  if(!ch.length)throw new Error('لا يوجد مفتاح ذكاء مفعّل. أضف مفتاح Groq من الإعدادات.');
+  for(var i=0;i<ch.length;i++){
+    var s=ch[i],id=s.p+'|'+s.m;
+    if((CD[id]||0)>Date.now()){var rem=CD[id]-Date.now();soon=soon?Math.min(soon,rem):rem;continue}
+    for(var tr=0;tr<3;tr++){
+      var g=last+700-Date.now();if(g>0)await sleep(g);last=Date.now();
+      try{
+        var out=await one(s,msgs,temp,mx);
+        T.JMT_LAST={p:s.p,m:s.m,ms:Date.now()-t0};
+        if(ck){var cs=jg('JMT_CK',[]);cs.push(ck);while(cs.length>40)LS.removeItem(cs.shift());js('JMT_CK',cs);js(ck,{t:out})}
+        return out
+      }catch(e){
+        var st=e.status||0,msg=e.message||'';
+        if(st==400&&e.ex&&!NOEX[id]){NOEX[id]=1;continue}
+        if(st==404||(st==400&&/model|not found|decommission/i.test(msg))){CD[id]=Date.now()+216e5;sv();errs.push(s.m+': غير متاح');break}
+        if(st==401||st==403){CD[id]=Date.now()+432e5;sv();errs.push(NAMES[s.p]+': المفتاح غير صالح');break}
+        if(st==429||st==502||st==503){
+          var dy=/per day|daily|TPD|RPD|quota/i.test(msg),w=e.ra||waitSec(msg)||20;
+          if(!dy&&w<=15&&tr<2&&Date.now()-t0<30000){await sleep(w*1000+300);continue}
+          CD[id]=Date.now()+(dy?3*36e5:Math.max(w,30)*1000);sv();errs.push(s.m+': '+(dy?'نفدت الحصة اليومية':'ضغط مؤقت'));break}
+        errs.push(msg.slice(0,60));break}}}
+  var mins=soon?Math.ceil(soon/6e4):0;
+  throw new Error('تعذّر الوصول للذكاء الآن ('+errs.slice(0,3).join('، ')+(mins?' — أقرب محاولة بعد '+mins+' د':'')+'). أضف مفتاح Gemini أو Cerebras المجاني من أدوات › الذكاء لمضاعفة الحصة.')}
+T.callGroqMessages=function(msgs,temp,mt,opt){opt=opt||{};return new Promise(function(res,rej){Q=Q.then(function(){return run(msgs,temp,mt,opt)}).then(res,rej)})};
+/* ---------- لوحة الذكاء ---------- */
+T.cAi=function(){
+  var now=Date.now();if(US.d!=day())US={d:day(),n:{},t:{}};
+  $('jt-b').innerHTML=Object.keys(P).map(function(p){var k=P[p].key();
+    return '<div class="card"><b>'+NAMES[p]+'</b> <span class="chip '+(k?'ok':'')+'">'+(k?'مفعّل':'بدون مفتاح')+'</span>'+
+    (p=='groq'?'<small>المفتاح من تبويب الإعدادات</small>':'<input class="in" type="password" id="ak-'+p+'" placeholder="الصق المفتاح" value="'+esc(k)+'" style="margin:8px 0"><button class="btn g sm" onclick="akSave(\''+p+'\')">حفظ</button><small>'+HINT[p]+'</small>')+
+    (k?P[p].models().map(function(m){var id=p+'|'+m,c=(CD[id]||0)>now;return '<div class="m" style="margin-top:6px;direction:ltr;text-align:left">'+esc(m)+' · '+(US.n[id]||0)+' req · '+(US.t[id]||0)+' tok · '+(c?'⏳ '+Math.ceil((CD[id]-now)/6e4)+'m':'✓')+'</div>'}).join(''):'')+'</div>'}).join('')+
+  '<div class="row"><button class="btn" onclick="akTest()">اختبار الاتصال</button><button class="btn g" onclick="CD_reset()">إعادة تفعيل النماذج</button></div><small>عند نفاد حصة نموذج ينتقل التطبيق تلقائياً للتالي. الحصص مفصولة لكل نموذج ولكل مزوّد.</small>'};
+T.akSave=function(p){LS.setItem('JMT_K_'+p,$('ak-'+p).value.trim());toast('حُفظ ✓');cAi()};
+T.CD_reset=function(){CD={};sv();cAi();toast('أُعيد التفعيل')};
+T.akTest=function(){toast('⏳ جاري الاختبار…');callGroqMessages([{role:'user',content:'قل كلمة واحدة: جاهز'}],0,20).then(function(){var l=T.JMT_LAST||{};toast('✅ '+l.m+' · '+l.ms+'ms');cAi()}).catch(function(e){toast('❌ '+e.message,6000)})};
+/* ---------- توليد الأسئلة: متين + مولّد محلي ---------- */
+function salvage(raw){
+  var s=raw.replace(/```json/gi,'').replace(/```/g,''),out=[],d=0,st=-1,inS=0,es=0;
+  for(var i=0;i<s.length;i++){var c=s[i];
+    if(inS){if(es)es=0;else if(c=='\\')es=1;else if(c=='"')inS=0;continue}
+    if(c=='"'){inS=1;continue}
+    if(c=='{'){if(!d)st=i;d++}else if(c=='}'){d--;if(!d&&st>-1){try{var o=JSON.parse(s.slice(st,i+1));if(o.questions&&o.questions.length)out=out.concat(o.questions);else out.push(o)}catch(e){}st=-1}}}
+  return out}
+var SW=/^(هذا|هذه|ذلك|التي|الذي|الذين|عندما|حيث|وذلك|كذلك|أيضا|أيضاً|والتي|والذي|عليها|منها|فيها|لديه|بينما|كانت|يمكن|يكون|تكون|بعض|جميع|خلال|بحيث|لذلك)$/;
+function localQs(l,pages,k){
+  var S=[];pages.forEach(function(p){String(p.text).split(/[.؟!؛\n]+/).forEach(function(x){x=x.trim();if(x.length<35||x.length>230)return;var w=x.split(/[\s،,:()«»"]+/).filter(function(z){return z.length>=5&&z.length<=14&&!/\d/.test(z)&&!SW.test(z)});if(w.length<3)return;w.sort(function(a,b){return b.length-a.length});var sc=(/(هو|هي|يعرف|تعرف|يسمى|تسمى|تعريف|عبارة عن|يتكون|تتكون|أهمية|وظيفة|يهدف|يعتبر|تعتبر|مصطلح)/.test(x)?2:0)+(/\d/.test(x)?1:0);S.push({s:x,a:w[0],n:p.n,sc:sc,r:Math.random()})})});
+  var pool=S.map(function(x){return x.a}).filter(function(a,i,A){return A.indexOf(a)==i});
+  S.sort(function(a,b){return b.sc-a.sc||a.r-b.r});var out=[];
+  for(var i=0;i<S.length&&out.length<k;i++){var x=S[i],ds=shuffle(pool.filter(function(a){return a!==x.a&&Math.abs(a.length-x.a.length)<=4})).slice(0,3);
+    if(ds.length<3)ds=shuffle(pool.filter(function(a){return a!==x.a})).slice(0,3);if(ds.length<3)continue;
+    var o=shuffle(ds.concat([x.a]));
+    out.push({q:'أكمل الفراغ: «'+x.s.replace(x.a,'_____')+'»',o:o,a:o.indexOf(x.a),e:'من نص المحاضرة: '+x.s,imp:x.sc>=2?3:x.sc?2:1,pg:x.n,t:l.title,src:'local'})}
+  return out}
+T.genQs=async function(l,n,onP){
+  var Pg=lecPages(l).filter(function(p){return p.text.length>20}),ch=[],c=[],len=0,all=[],bad=null;
+  Pg.forEach(function(p){if(len+p.text.length>7000&&c.length){ch.push(c);c=[];len=0}c.push(p);len+=p.text.length});if(c.length)ch.push(c);
+  if(ch.length>3){var st=ch.length/3,pk=[];for(var i=0;i<3;i++)pk.push(ch[Math.floor(i*st)]);ch=pk}
+  var sz=ch.map(function(s){return s.reduce(function(b,p){return b+p.text.length},0)}),tot=sz.reduce(function(a,b){return a+b},0)||1;
+  for(var i=0;i<ch.length;i++){
+    var k=Math.max(1,Math.min(12,Math.round(n*sz[i]/tot)));if(onP)onP(i,ch.length);
+    var txt=ch[i].map(function(p){return '[صفحة '+p.n+']\n'+p.text}).join('\n\n');
+    try{
+      var raw=await callGroqMessages([{role:'system',content:'أنت أستاذ جامعي صارم. من نص محاضرة «'+l.title+'» ('+l.subject+') فقط ولّد '+k+' أسئلة اختيار من متعدد صعبة تتطلب فهماً وتحليلاً وتمييزاً بين مفاهيم متشابهة، بمموّهات قوية ومعقولة، دون أي معلومة من خارج النص. imp: 3 الأهم والمرجّح جداً، 2 مهم، 1 محتمل. أرجع JSON فقط: [{"q":"","o":["","","",""],"a":0,"e":"تعليل من النص","imp":3,"pg":1,"t":"الموضوع"}]'},{role:'user',content:txt}],0.4,Math.min(3800,260*k+400),{cache:1,exact:1});
+      salvage(raw).forEach(function(x){if(!x||!x.q||!Array.isArray(x.o)||x.o.length<3)return;var a=parseInt(x.a,10);if(!(a>=0&&a<x.o.length))return;
+        all.push({id:uid(),lecId:l.id,subject:l.subject,lec:l.title,q:String(x.q),o:x.o.map(String),a:a,e:String(x.e||''),imp:Math.min(3,Math.max(1,parseInt(x.imp,10)||2)),pg:x.pg,t:String(x.t||'')})})
+    }catch(e){bad=e}}
+  var loc=0;
+  if(all.length<n){localQs(l,Pg,n-all.length).forEach(function(x){all.push({id:uid(),lecId:l.id,subject:l.subject,lec:l.title,q:x.q,o:x.o,a:x.a,e:x.e,imp:x.imp,pg:x.pg,t:x.t,src:'local'});loc++})}
+  if(!all.length)throw new Error(bad?bad.message:'النص قصير جداً لتوليد أسئلة');
+  if(loc&&bad)toast('⚠️ '+loc+' سؤال من المولّد المحلي (الذكاء غير متاح): '+bad.message.slice(0,70),6000);
+  return all};
 })();
 
 </script>
