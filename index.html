@@ -1360,42 +1360,210 @@ IDB.init().then(function(){
 
 </script>
 
-<div id="groqKeyModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:9999;align-items:center;justify-content:center;padding:16px">
-  <div style="background:#141821;color:#fff;border:1px solid #2d3548;border-radius:14px;padding:18px;width:100%;max-width:380px;font-family:inherit">
-    <div style="font-weight:700;margin-bottom:8px">إعداد مفتاح Groq (محلي فقط)</div>
-    <input id="groqKeyInput" type="password" placeholder="gsk_..." style="width:100%;padding:10px;border-radius:8px;border:1px solid #39435c;background:#0c0f16;color:#fff;margin-bottom:12px;box-sizing:border-box">
-    <div style="display:flex;gap:8px;justify-content:flex-end">
-      <button id="groqClearBtn" type="button" style="padding:8px 12px;border-radius:8px;border:0;background:#3a2226;color:#ffb4bc">مسح</button>
-      <button id="groqCancelBtn" type="button" style="padding:8px 12px;border-radius:8px;border:0;background:#262c3a;color:#fff">إغلاق</button>
-      <button id="groqSaveBtn" type="button" style="padding:8px 12px;border-radius:8px;border:0;background:#2563eb;color:#fff">حفظ</button>
+
+<!-- JAMI3ATI_FULL_SETTINGS_TAB -->
+<section id="tab-settings" class="jami3ati-settings-tab" data-bg="settings" style="display:none;padding:16px;max-width:760px;margin:0 auto;color:#f3f6fb">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;border-bottom:1px solid rgba(255,255,255,.12);padding-bottom:10px">
+    <h2 style="margin:0;font-size:1.15rem">إعدادات جامعتي OS الكاملة</h2>
+    <button type="button" id="jsCloseSettingsTab" style="padding:6px 12px;border-radius:8px;border:1px solid #39435c;background:#1b2230;color:#fff;cursor:pointer">رجوع</button>
+  </div>
+
+  <div style="display:grid;gap:14px">
+    <div style="background:rgba(20,24,33,.92);border:1px solid #2d3548;border-radius:12px;padding:14px">
+      <div style="font-weight:700;margin-bottom:8px">الذكاء الاصطناعي (Groq)</div>
+      <label style="display:block;font-size:.85rem;margin-bottom:4px">مفتاح Groq API (يُحفظ في localStorage فقط، لا يُرفع لـ Git)</label>
+      <input id="jsCfgGroqKey" type="password" placeholder="gsk_..." style="width:100%;padding:9px;border-radius:8px;border:1px solid #39435c;background:#0c0f16;color:#fff;margin-bottom:10px;box-sizing:border-box">
+      <label style="display:block;font-size:.85rem;margin-bottom:4px">النموذج (Model)</label>
+      <input id="jsCfgGroqModel" type="text" placeholder="qwen/qwen3.8-27b" style="width:100%;padding:9px;border-radius:8px;border:1px solid #39435c;background:#0c0f16;color:#fff;box-sizing:border-box">
+    </div>
+
+    <div style="background:rgba(20,24,33,.92);border:1px solid #2d3548;border-radius:12px;padding:14px">
+      <div style="font-weight:700;margin-bottom:8px">الصوت والمحادثة الحرة</div>
+      <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <input id="jsCfgVoiceReply" type="checkbox"> <span>تفعيل الرد الصوتي التلقائي (TTS)</span>
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <input id="jsCfgAutoSend" type="checkbox"> <span>إرسال تلقائي بعد التسجيل الصوتي</span>
+      </label>
+      <label style="display:flex;align-items:center;gap:8px">
+        <input id="jsCfgVloop" type="checkbox"> <span>تفعيل وضع المحادثة الحرة (VLOOP)</span>
+      </label>
+    </div>
+
+    <div style="background:rgba(20,24,33,.92);border:1px solid #2d3548;border-radius:12px;padding:14px">
+      <div style="font-weight:700;margin-bottom:8px">الواجهة والخلفيات (data-bg)</div>
+      <label style="display:block;font-size:.85rem;margin-bottom:4px">خلفية البوابة الافتراضية</label>
+      <input id="jsCfgBg" type="text" placeholder="default / gates / chat" style="width:100%;padding:9px;border-radius:8px;border:1px solid #39435c;background:#0c0f16;color:#fff;box-sizing:border-box">
+    </div>
+
+    <div style="background:rgba(20,24,33,.92);border:1px solid #2d3548;border-radius:12px;padding:14px">
+      <div style="font-weight:700;margin-bottom:8px">الربط السحابي (Supabase) والكاش</div>
+      <label style="display:block;font-size:.85rem;margin-bottom:4px">Supabase URL (اختياري لتجاوز القيمة الافتراضية)</label>
+      <input id="jsCfgSbUrl" type="text" placeholder="https://xxxx.supabase.co" style="width:100%;padding:9px;border-radius:8px;border:1px solid #39435c;background:#0c0f16;color:#fff;margin-bottom:10px;box-sizing:border-box">
+      <label style="display:block;font-size:.85rem;margin-bottom:4px">Supabase Anon Key (اختياري)</label>
+      <input id="jsCfgSbKey" type="password" placeholder="anon key" style="width:100%;padding:9px;border-radius:8px;border:1px solid #39435c;background:#0c0f16;color:#fff;box-sizing:border-box">
+      <div id="jsCfgStatus" style="margin-top:10px;font-size:.85rem;color:#93c5fd"></div>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end">
+      <button type="button" id="jsCfgTestGroq" style="padding:9px 14px;border-radius:8px;border:1px solid #3b82f6;background:#172554;color:#fff;cursor:pointer">اختبار Groq الآن</button>
+      <button type="button" id="jsCfgReset" style="padding:9px 14px;border-radius:8px;border:1px solid #7f1d1d;background:#450a0a;color:#fecaca;cursor:pointer">مسح الإعدادات المحلية</button>
+      <button type="button" id="jsCfgSave" style="padding:9px 16px;border-radius:8px;border:0;background:#2563eb;color:#fff;font-weight:700;cursor:pointer">حفظ كل الإعدادات</button>
     </div>
   </div>
-</div>
-<button id="groqSettingsFab" type="button" title="إعدادات المفتاح" style="position:fixed;left:12px;bottom:84px;z-index:9990;width:40px;height:40px;border-radius:50%;border:1px solid #39435c;background:#141821;color:#fff;font-size:18px">⚙️</button>
+</section>
+
 <script>
 (function(){
-  const modal = document.getElementById('groqKeyModal');
-  const inp = document.getElementById('groqKeyInput');
-  const fab = document.getElementById('groqSettingsFab');
-  if (!modal || !inp || !fab) return;
+  const KEYS = {
+    groqKey: 'GROQ_API_KEY',
+    groqModel: 'GROQ_MODEL',
+    voiceReply: 'JAMI3ATI_VOICE_REPLY',
+    autoSend: 'JAMI3ATI_AUTO_SEND',
+    vloop: 'JAMI3ATI_VLOOP',
+    bg: 'JAMI3ATI_BG',
+    sbUrl: 'SUPABASE_URL_OVERRIDE',
+    sbKey: 'SUPABASE_ANON_KEY_OVERRIDE'
+  };
+
   window.getGroqApiKey = function() {
-    const localK = (localStorage.getItem('GROQ_API_KEY') || '').trim();
-    const cfgK = (window.APP_CONFIG && window.APP_CONFIG.GROQ_API_KEY) ? String(window.APP_CONFIG.GROQ_API_KEY).trim() : '';
-    return localK || cfgK;
+    const k = (localStorage.getItem(KEYS.groqKey) || '').trim();
+    if (k) return k;
+    return (window.APP_CONFIG && window.APP_CONFIG.GROQ_API_KEY) ? String(window.APP_CONFIG.GROQ_API_KEY).trim() : '';
   };
-  fab.onclick = () => { inp.value = localStorage.getItem('GROQ_API_KEY') || ''; modal.style.display = 'flex'; };
-  document.getElementById('groqCancelBtn').onclick = () => { modal.style.display = 'none'; };
-  document.getElementById('groqSaveBtn').onclick = () => {
-    const v = inp.value.trim();
-    if (v) localStorage.setItem('GROQ_API_KEY', v);
-    modal.style.display = 'none';
+
+  window.getGroqModel = function() {
+    return (localStorage.getItem(KEYS.groqModel) || (window.APP_CONFIG && window.APP_CONFIG.GROQ_MODEL) || 'qwen/qwen3.8-27b').trim();
   };
-  document.getElementById('groqClearBtn').onclick = () => {
-    localStorage.removeItem('GROQ_API_KEY');
-    inp.value = '';
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = function(input, init) {
+    try {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (url.includes('api.groq.com')) {
+        const key = window.getGroqApiKey();
+        init = Object.assign({}, init);
+        const headers = new Headers(init.headers || (typeof input !== 'string' && input.headers) || {});
+        if (key) headers.set('Authorization', 'Bearer ' + key);
+        if (init.body && typeof init.body === 'string' && url.includes('/chat/completions')) {
+          const parsed = JSON.parse(init.body);
+          if (!parsed.model) parsed.model = window.getGroqModel();
+          init.body = JSON.stringify(parsed);
+        }
+        init.headers = headers;
+      }
+    } catch (_) {}
+    return origFetch(input, init).then(async (res) => {
+      try {
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        if (url.includes('api.groq.com') && !res.ok) {
+          const clone = res.clone();
+          const txt = await clone.text();
+          window.__LAST_GROQ_ERROR__ = 'HTTP ' + res.status + ': ' + txt.slice(0, 220);
+        }
+      } catch (_) {}
+      return res;
+    });
   };
+
+  function openSettingsTab() {
+    const sec = document.getElementById('tab-settings');
+    if (!sec) return;
+    document.querySelectorAll('#view, #ov, [data-tab], section[id^="tab-"]').forEach((el) => {
+      if (el !== sec && el.tagName === 'SECTION') el.style.display = 'none';
+    });
+    sec.style.display = 'block';
+    const bg = localStorage.getItem(KEYS.bg);
+    if (bg) {
+      const target = document.getElementById('view') || document.body;
+      target.setAttribute('data-bg', bg);
+    }
+    loadForm();
+  }
+
+  function closeSettingsTab() {
+    const sec = document.getElementById('tab-settings');
+    if (sec) sec.style.display = 'none';
+    document.querySelectorAll('section[id^="tab-"]').forEach((el) => {
+      if (el !== sec && el.dataset.prevDisplay !== undefined) {
+        el.style.display = el.dataset.prevDisplay;
+      }
+    });
+    if (typeof window.showView === 'function') {
+      try { window.showView('chat'); } catch (_) {}
+    }
+  }
+
+  function loadForm() {
+    const $ = (id) => document.getElementById(id);
+    if ($('jsCfgGroqKey')) $('jsCfgGroqKey').value = localStorage.getItem(KEYS.groqKey) || '';
+    if ($('jsCfgGroqModel')) $('jsCfgGroqModel').value = window.getGroqModel();
+    if ($('jsCfgVoiceReply')) $('jsCfgVoiceReply').checked = localStorage.getItem(KEYS.voiceReply) === '1';
+    if ($('jsCfgAutoSend')) $('jsCfgAutoSend').checked = localStorage.getItem(KEYS.autoSend) === '1';
+    if ($('jsCfgVloop')) $('jsCfgVloop').checked = localStorage.getItem(KEYS.vloop) === '1';
+    if ($('jsCfgBg')) $('jsCfgBg').value = localStorage.getItem(KEYS.bg) || '';
+    if ($('jsCfgSbUrl')) $('jsCfgSbUrl').value = localStorage.getItem(KEYS.sbUrl) || '';
+    if ($('jsCfgSbKey')) $('jsCfgSbKey').value = localStorage.getItem(KEYS.sbKey) || '';
+    if ($('jsCfgStatus')) $('jsCfgStatus').textContent = window.__LAST_GROQ_ERROR__ || (window.getGroqApiKey() ? 'مفتاح Groq محلي مضبوط' : 'لا يوجد مفتاح Groq محفوظ');
+  }
+
+  function bindUI() {
+    const navHost = document.querySelector('nav, .tabs, .tab-bar, header');
+    if (navHost && !document.getElementById('jsOpenSettingsTab')) {
+      const btn = document.createElement('button');
+      btn.id = 'jsOpenSettingsTab';
+      btn.type = 'button';
+      btn.textContent = 'الإعدادات';
+      btn.style.cssText = 'padding:6px 12px;border-radius:8px;border:1px solid #39435c;background:#141821;color:#fff;cursor:pointer';
+      btn.onclick = openSettingsTab;
+      navHost.appendChild(btn);
+    }
+    const closeBtn = document.getElementById('jsCloseSettingsTab');
+    if (closeBtn) closeBtn.onclick = closeSettingsTab;
+    const saveBtn = document.getElementById('jsCfgSave');
+    if (saveBtn) saveBtn.onclick = () => {
+      const $ = (id) => document.getElementById(id);
+      const gk = ($('jsCfgGroqKey').value || '').trim();
+      if (gk) localStorage.setItem(KEYS.groqKey, gk); else localStorage.removeItem(KEYS.groqKey);
+      localStorage.setItem(KEYS.groqModel, ($('jsCfgGroqModel').value || 'qwen/qwen3.8-27b').trim());
+      localStorage.setItem(KEYS.voiceReply, $('jsCfgVoiceReply').checked ? '1' : '0');
+      localStorage.setItem(KEYS.autoSend, $('jsCfgAutoSend').checked ? '1' : '0');
+      localStorage.setItem(KEYS.vloop, $('jsCfgVloop').checked ? '1' : '0');
+      const bg = ($('jsCfgBg').value || '').trim();
+      if (bg) localStorage.setItem(KEYS.bg, bg); else localStorage.removeItem(KEYS.bg);
+      const sbu = ($('jsCfgSbUrl').value || '').trim();
+      const sbk = ($('jsCfgSbKey').value || '').trim();
+      if (sbu) localStorage.setItem(KEYS.sbUrl, sbu); else localStorage.removeItem(KEYS.sbUrl);
+      if (sbk) localStorage.setItem(KEYS.sbKey, sbk); else localStorage.removeItem(KEYS.sbKey);
+      $('jsCfgStatus').textContent = 'تم حفظ جميع الإعدادات محلياً.';
+    };
+    const resetBtn = document.getElementById('jsCfgReset');
+    if (resetBtn) resetBtn.onclick = () => {
+      Object.values(KEYS).forEach((k) => localStorage.removeItem(k));
+      loadForm();
+      document.getElementById('jsCfgStatus').textContent = 'تم مسح الإعدادات المحلية.';
+    };
+    const testBtn = document.getElementById('jsCfgTestGroq');
+    if (testBtn) testBtn.onclick = async () => {
+      const st = document.getElementById('jsCfgStatus');
+      const key = window.getGroqApiKey();
+      if (!key) { st.textContent = 'أدخل مفتاح Groq أولاً ثم احفظ.'; return; }
+      st.textContent = 'جاري الاختبار...';
+      try {
+        const r = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: 'Bearer ' + key } });
+        st.textContent = r.ok ? 'اتصال Groq ناجح (HTTP 200).' : ('فشل الاتصال: HTTP ' + r.status);
+      } catch (e) {
+        st.textContent = 'خطأ شبكة: ' + e.message;
+      }
+    };
+  }
+
+  window.openJami3atiSettings = openSettingsTab;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindUI);
+  else bindUI();
 })();
 </script>
+<!-- /JAMI3ATI_FULL_SETTINGS_TAB -->
 
 </body>
 </html>
