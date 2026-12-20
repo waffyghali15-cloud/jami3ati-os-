@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jami3ati-v1';
+const CACHE_NAME = 'jami3ati-v2';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(['./', './index.html', './manifest.json'])));
 });
