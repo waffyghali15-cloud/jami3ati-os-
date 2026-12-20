@@ -265,29 +265,40 @@
     }
   </style>
 
-<style id="jmt-suite-css">
-  .dock { flex-wrap: wrap; gap: 4px; }
-  .dock button { font-size: 0.78rem; padding: 8px 6px; }
-  .suite-card { background: rgba(15,23,42,.62); border: 1px solid rgba(148,163,184,.2); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
-  .suite-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-  .suite-in, .suite-ta, .suite-sel { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(148,163,184,.25); background: #0b1222; color: #f8fafc; font-family: inherit; }
-  .suite-ta { min-height: 90px; resize: vertical; }
-  .suite-btn { padding: 9px 14px; border-radius: 12px; border: 1px solid rgba(56,189,248,.45); background: rgba(56,189,248,.16); color: #f8fafc; font-weight: 600; cursor: pointer; }
-  .suite-btn.sec { border-color: rgba(148,163,184,.3); background: rgba(30,41,59,.7); }
-  .suite-btn.warn { border-color: rgba(248,113,113,.45); background: rgba(127,29,29,.45); }
-  .suite-grid-hub { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-  .hub-tile { text-align: right; padding: 16px; border-radius: 16px; border: 1px solid rgba(148,163,184,.24); background: linear-gradient(145deg, rgba(30,41,59,.78), rgba(15,23,42,.92)); color: #f8fafc; cursor: pointer; }
-  .calc-screen { direction: ltr; text-align: right; font-size: 1.7rem; padding: 12px; border-radius: 14px; background: #020617; border: 1px solid rgba(148,163,184,.25); min-height: 54px; word-break: break-all; }
-  .calc-sub { direction: rtl; text-align: right; font-size: 0.82rem; color: #38bdf8; min-height: 20px; margin: 6px 0 10px; }
+<style id="jmt-iso-css">
+  #tl-fab, #tm-chip, #tl-ov, #tl-toast, #jmt-clean-css, #jmt-clean-js { display: none !important; }
+  .view { display: none !important; }
+  .view.active { display: block !important; }
+  body { padding-bottom: 84px !important; }
+  .dock {
+    position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 60;
+    display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important;
+    gap: 6px !important; padding: 6px !important; scrollbar-width: none;
+  }
+  .dock::-webkit-scrollbar { display: none; }
+  .dock button { flex: 0 0 auto !important; white-space: nowrap !important; font-size: 0.82rem !important; padding: 8px 12px !important; }
+  .gate-shell { background: rgba(15,23,42,.78); border: 1px solid rgba(148,163,184,.24); border-radius: 18px; padding: 14px; margin-bottom: 12px; }
+  .gate-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .gate-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .gate-in, .gate-ta { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(148,163,184,.25); background: #090f1d; color: #f8fafc; font-family: inherit; }
+  .gate-ta { min-height: 88px; resize: vertical; }
+  .gate-btn { padding: 9px 14px; border-radius: 12px; border: 1px solid rgba(56,189,248,.48); background: rgba(56,189,248,.18); color: #f8fafc; font-weight: 600; cursor: pointer; }
+  .gate-btn.ghost { border-color: rgba(148,163,184,.3); background: rgba(30,41,59,.75); }
+  .gate-btn.danger { border-color: rgba(248,113,113,.5); background: rgba(127,29,29,.55); }
+  .gate-spin-wrap { display: flex; align-items: center; gap: 10px; padding: 14px; color: #7dd3fc; font-size: 0.9rem; }
+  .gate-spinner { width: 22px; height: 22px; border-radius: 50%; border: 3px solid rgba(56,189,248,.22); border-top-color: #38bdf8; animation: jmtSpin 0.8s linear infinite; }
+  @keyframes jmtSpin { to { transform: rotate(360deg); } }
+  .gate-item { padding: 11px; border-radius: 12px; border: 1px solid rgba(148,163,184,.18); background: rgba(2,6,23,.6); margin-top: 8px; }
+  .gate-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; background: rgba(56,189,248,.16); color: #7dd3fc; }
+  .calc-lcd { direction: ltr; text-align: right; font-size: 1.65rem; padding: 12px; border-radius: 12px; background: #020617; border: 1px solid rgba(148,163,184,.25); min-height: 52px; word-break: break-all; }
+  .calc-meta { direction: rtl; text-align: right; font-size: 0.82rem; color: #38bdf8; min-height: 20px; margin: 6px 0 8px; }
   .calc-sci { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; direction: ltr; margin-bottom: 8px; }
   .calc-pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; direction: ltr; }
-  .calc-sci button, .calc-pad button { padding: 12px 4px; border-radius: 12px; border: 1px solid rgba(148,163,184,.22); background: #111827; color: #f8fafc; font-size: 1rem; cursor: pointer; }
+  .calc-sci button, .calc-pad button { padding: 11px 4px; border-radius: 11px; border: 1px solid rgba(148,163,184,.22); background: #111827; color: #f8fafc; font-size: 0.98rem; cursor: pointer; }
   .calc-pad button.op { background: #1e293b; color: #7dd3fc; font-weight: 700; }
   .calc-pad button.eq { background: #38bdf8; color: #04101f; font-weight: 800; border-color: #38bdf8; }
-  .timer-num { font-size: 3.4rem; text-align: center; font-variant-numeric: tabular-nums; font-weight: 700; margin: 10px 0; }
-  .story-item { padding: 12px; border-radius: 14px; border: 1px solid rgba(148,163,184,.18); background: rgba(2,6,23,.55); margin-top: 8px; }
-  .pill-tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.75rem; background: rgba(56,189,248,.16); color: #7dd3fc; margin-left: 6px; }
-  .reader-box { max-height: 280px; overflow: auto; padding: 12px; border-radius: 12px; background: #020617; border: 1px solid rgba(148,163,184,.2); white-space: pre-wrap; line-height: 1.7; font-size: 0.9rem; }
+  .timer-lcd { font-size: 3.3rem; text-align: center; font-variant-numeric: tabular-nums; font-weight: 700; margin: 12px 0; }
+  .reader-box { max-height: 240px; overflow: auto; padding: 10px; border-radius: 10px; background: #020617; border: 1px solid rgba(148,163,184,.2); white-space: pre-wrap; font-size: 0.86rem; }
 </style>
 
 </head>
@@ -388,62 +399,75 @@
   <div class="dock-wrap">
     
       <section class="view" id="view-subjects">
-        <div class="suite-card">
-          <h3>المواد والمحاضرات</h3>
-          <div class="suite-row">
-            <input class="suite-in" id="sub-name" placeholder="اسم المادة" />
-            <input class="suite-in" id="sub-code" placeholder="الرمز أو الدكتور" />
-            <button class="suite-btn" onclick="jmtAddSubject()">+ إضافة مادة</button>
+        <div class="gate-shell">
+          <div class="gate-head"><h3>بوابة المواد والمحاضرات</h3><span class="gate-tag">مستقلة</span></div>
+          <div class="gate-row">
+            <input class="gate-in" id="sub-name" placeholder="اسم المادة" />
+            <input class="gate-in" id="sub-code" placeholder="الرمز أو الدكتور" />
+            <button class="gate-btn" onclick="gAddSub()">+ إضافة مادة</button>
           </div>
         </div>
         <div id="subjects-tree"></div>
       </section>
+
       <section class="view" id="view-refs">
-        <div class="suite-card">
-          <h3>المراجع والكتب (PDF / TXT / OCR)</h3>
-          <div class="suite-row">
-            <input class="suite-in" id="ref-search-q" placeholder="ابحث في ويكيبيديا..." style="flex:1" />
-            <button class="suite-btn" onclick="jmtSearchWiki()">بحث</button>
+        <div class="gate-shell">
+          <div class="gate-head"><h3>بوابة المراجع والكتب</h3><span class="gate-tag">PDF / TXT / OCR</span></div>
+          <div class="gate-row">
+            <input class="gate-in" id="ref-q" placeholder="بحث في ويكيبيديا..." style="flex:1" />
+            <button class="gate-btn" onclick="gSearchWiki()">بحث</button>
           </div>
-          <div class="suite-row">
-            <input type="file" id="ref-file-in" accept=".pdf,.txt,.md" class="suite-in" />
-            <button class="suite-btn sec" onclick="jmtImportDoc()">استيراد وقراءة</button>
+          <div class="gate-row">
+            <input type="file" id="ref-file" accept=".pdf,.txt,.md" class="gate-in" />
+            <button class="gate-btn ghost" onclick="gImportRef()">استيراد وقراءة</button>
           </div>
-          <div id="ref-ocr-status" class="calc-sub"></div>
+          <div id="ref-loader"></div>
         </div>
         <div id="refs-results"></div>
-        <div class="suite-card"><h4>المكتبة</h4><div id="refs-library"></div></div>
+        <div class="gate-shell"><h4>المكتبة المحفوظة</h4><div id="refs-lib"></div></div>
       </section>
+
       <section class="view" id="view-life">
-        <div class="suite-card">
-          <h3>حياة الطالب</h3>
-          <div class="suite-row">
-            <input class="suite-in" id="life-name" placeholder="الاسم" />
-            <input class="suite-in" id="life-age" type="number" placeholder="العمر" />
-            <input class="suite-in" id="life-year" placeholder="السنة الدراسية" />
+        <div class="gate-shell">
+          <div class="gate-head"><h3>بوابة حياة الطالب</h3><span class="gate-tag">تنسيق اليوم</span></div>
+          <div class="gate-row">
+            <input class="gate-in" id="lf-name" placeholder="الاسم" />
+            <input class="gate-in" id="lf-age" type="number" placeholder="العمر" />
+            <input class="gate-in" id="lf-year" placeholder="السنة الدراسية" />
           </div>
-          <div class="suite-row">
-            <input class="suite-in" id="life-free" placeholder="وقت الفراغ" />
-            <input class="suite-in" id="life-peak" placeholder="وقت الذروة" />
-            <input class="suite-in" id="life-rest" placeholder="وقت الراحة" />
+          <div class="gate-row">
+            <input class="gate-in" id="lf-peak" placeholder="وقت الذروة والنشاط" />
+            <input class="gate-in" id="lf-free" placeholder="وقت الفراغ" />
+            <input class="gate-in" id="lf-rest" placeholder="وقت الراحة والنوم" />
           </div>
-          <textarea class="suite-ta" id="life-notes" placeholder="ملاحظات اليوم"></textarea>
-          <div class="suite-row"><button class="suite-btn" onclick="jmtSaveLife()">حفظ</button></div>
+          <textarea class="gate-ta" id="lf-notes" placeholder="خطة اليوم والأهداف"></textarea>
+          <div class="gate-row"><button class="gate-btn" onclick="gSaveLife()">حفظ الملف</button></div>
         </div>
-        <div class="suite-card" id="life-summary"></div>
+        <div class="gate-shell" id="lf-card"></div>
       </section>
-      <section class="view" id="view-tools">
-        <div class="suite-card" id="tools-hub">
-          <h3>مركز الأدوات</h3>
-          <div class="suite-grid-hub">
-            <button class="hub-tile" onclick="jmtOpenTool('calc')"><b>🧮 الآلة الحاسبة</b><small>علمية وأسس</small></button>
-            <button class="hub-tile" onclick="jmtOpenTool('timer')"><b>⏱ المؤقت</b><small>رنين نظامي</small></button>
-            <button class="hub-tile" onclick="jmtOpenTool('stories')"><b>📖 القصص</b><small>حكايا الدراسة</small></button>
-          </div>
+
+      <section class="view" id="view-calc">
+        <div class="gate-shell">
+          <div class="gate-head"><h3>بوابة الآلة الحاسبة</h3><span class="gate-tag">علمية وأسس</span></div>
+          <div id="calc-mount"></div>
         </div>
-        <div id="tool-panel-calc" class="suite-card" style="display:none"></div>
-        <div id="tool-panel-timer" class="suite-card" style="display:none"></div>
-        <div id="tool-panel-stories" class="suite-card" style="display:none"></div>
+      </section>
+
+      <section class="view" id="view-timer">
+        <div class="gate-shell">
+          <div class="gate-head"><h3>بوابة المؤقت الزمني</h3><span class="gate-tag">رنين نظامي</span></div>
+          <div id="timer-mount"></div>
+        </div>
+      </section>
+
+      <section class="view" id="view-stories">
+        <div class="gate-shell">
+          <div class="gate-head"><h3>بوابة القصص والحكايا</h3><span class="gate-tag">دفتر مستقل</span></div>
+          <input class="gate-in" id="st-t" placeholder="عنوان الحكاية" />
+          <textarea class="gate-ta" id="st-b" placeholder="اكتب القصة أو الحكاية..." style="margin-top:8px"></textarea>
+          <div class="gate-row"><button class="gate-btn" onclick="gAddStory()">+ حفظ الحكاية</button></div>
+        </div>
+        <div id="stories-mount"></div>
       </section>
 
     <nav class="dock" aria-label="التنقل الرئيسي">
@@ -451,7 +475,9 @@
       <button data-tab="subjects" onclick="switchTab('subjects')">المواد</button>
       <button data-tab="refs" onclick="switchTab('refs')">المراجع</button>
       <button data-tab="life" onclick="switchTab('life')">حياتي</button>
-      <button data-tab="tools" onclick="switchTab('tools')">الأدوات</button>
+      <button data-tab="calc" onclick="switchTab('calc')">الحاسبة</button>
+      <button data-tab="timer" onclick="switchTab('timer')">المؤقت</button>
+      <button data-tab="stories" onclick="switchTab('stories')">القصص</button>
       <button data-tab="schedule" onclick="switchTab('schedule')">الجدول</button>
       <button data-tab="tasks" onclick="switchTab('tasks')">المهام</button>
     </nav>
@@ -539,135 +565,129 @@ function draw(){var b=document.getElementById('tl-body');if(!b)return;if(TL.tab=
 window.openTools=function(t){if(t)TL.tab=t;if(!document.getElementById('tl-body')){openOv('<div class="ov-head"><button class="x-btn" onclick="closeOv()">✕</button><b>🧰 الأدوات</b></div><div class="seg"><button class="'+(TL.tab==='tm'?'on':'')+'" onclick="openTools(\'tm\')">⏱ مؤقت</button><button class="'+(TL.tab==='rf'?'on':'')+'" onclick="openTools(\'rf\')">🔎 مراجع</button><button class="'+(TL.tab==='cc'?'on':'')+'" onclick="openTools(\'cc\')">🧮 حاسبة</button></div><div class="ov-body" id="tl-body"></div>')}document.querySelectorAll('#tl-ov .seg button').forEach(function(btn,i){btn.classList.toggle('on',['tm','rf','cc'][i]===TL.tab)});draw()};
 var fab=document.createElement('button');fab.id='tl-fab';fab.textContent='🧰';fab.onclick=function(){openTools()};document.body.appendChild(fab);
 })();
+</script>
 
-/* JAMI3ATI_SUITE_V1 */
+<script id="jmt-iso-js">
 (function(){
-  const STORE_KEY = 'jami3ati_suite_v1';
-  const S = Object.assign({ subjects:[], refs:[], stories:[{id:'s1',title:'حكاية البداية',body:'ابدأ بخمس دقائق فقط.'}], life:{} }, JSON.parse(localStorage.getItem(STORE_KEY)||'{}'));
-  window.__JMT_S = S;
-  window.__JMT_SAVE = () => localStorage.setItem(STORE_KEY, JSON.stringify(S));
-  const escH = v => String(v||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-  window.__JMT_ESC = escH;
+  const KEY = 'jami3ati_iso_v1';
+  const S = Object.assign({
+    subjects: [],
+    refs: [],
+    life: {},
+    stories: [
+      { title: 'حكاية الورقة الأولى', body: 'ابدأ بصفحة واحدة فقط؛ الاستمرارية تهزم التراكم.' }
+    ]
+  }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+  const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+  const esc = v => String(v||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  const spinHtml = txt => `<div class="gate-spin-wrap"><span class="gate-spinner"></span><span>${esc(txt)}</span></div>`;
 
-  const prevSwitch = window.switchTab;
   window.switchTab = function(tab){
-    if (typeof prevSwitch === 'function') prevSwitch(tab);
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
     document.querySelectorAll('.dock button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-    const el = document.getElementById('view-' + tab);
+    const el = document.getElementById('view-' + tab) || document.getElementById('view-home');
     if (el) el.classList.add('active');
-    if (tab === 'subjects' && window.jmtRenderSubjects) jmtRenderSubjects();
-    if (tab === 'refs' && window.jmtRenderRefs) jmtRenderRefs();
-    if (tab === 'life' && window.jmtRenderLife) jmtRenderLife();
-    if (tab === 'tools' && window.jmtRenderTools) jmtRenderTools();
+    if (tab === 'subjects') renderSub();
+    if (tab === 'refs') renderRefs();
+    if (tab === 'life') renderLife();
+    if (tab === 'calc') renderCalc();
+    if (tab === 'timer') renderTimer();
+    if (tab === 'stories') renderStories();
+    if (tab === 'tasks' && typeof renderTasks === 'function') renderTasks();
   };
 
-  window.jmtAddSubject = function(){
+  window.gAddSub = function(){
     const name = (document.getElementById('sub-name').value||'').trim();
     const code = (document.getElementById('sub-code').value||'').trim();
     if (!name) return;
-    S.subjects.push({ id:'sub_'+Date.now(), name, code, lectures:[] });
-    __JMT_SAVE(); jmtRenderSubjects();
+    S.subjects.push({ id:'s_'+Date.now(), name, code, lectures:[] });
+    save(); renderSub();
   };
-  window.jmtDelSubject = function(id){ S.subjects = S.subjects.filter(x=>x.id!==id); __JMT_SAVE(); jmtRenderSubjects(); };
-  window.jmtAddLecture = function(id){
-    const t = (document.getElementById('lec-t-'+id).value||'').trim();
-    const n = (document.getElementById('lec-n-'+id).value||'').trim();
-    const sub = S.subjects.find(x=>x.id===id);
-    if (!sub || !t) return;
-    sub.lectures.push({ id:'lec_'+Date.now(), title:t, notes:n, date:new Date().toLocaleDateString('ar') });
-    __JMT_SAVE(); jmtRenderSubjects();
+  window.gDelSub = function(id){ S.subjects = S.subjects.filter(x=>x.id!==id); save(); renderSub(); };
+  window.gAddLec = function(id){
+    const t=(document.getElementById('lt-'+id).value||'').trim(), n=(document.getElementById('ln-'+id).value||'').trim();
+    const sub=S.subjects.find(x=>x.id===id); if(!sub||!t)return;
+    sub.lectures.push({ title:t, notes:n, date:new Date().toLocaleDateString('ar') });
+    save(); renderSub();
   };
-  window.jmtRenderSubjects = function(){
-    const box = document.getElementById('subjects-tree'); if (!box) return;
-    box.innerHTML = S.subjects.length ? S.subjects.map(sub => `
-      <div class="suite-card">
-        <div style="display:flex;justify-content:space-between"><b>${escH(sub.name)}</b><button class="suite-btn warn" onclick="jmtDelSubject('${sub.id}')">حذف</button></div>
-        <div class="suite-row">
-          <input class="suite-in" id="lec-t-${sub.id}" placeholder="عنوان المحاضرة" />
-          <textarea class="suite-ta" id="lec-n-${sub.id}" placeholder="ملخص المحاضرة"></textarea>
-          <button class="suite-btn" onclick="jmtAddLecture('${sub.id}')">+ محاضرة</button>
+  function renderSub(){
+    const box=document.getElementById('subjects-tree'); if(!box)return;
+    box.innerHTML = S.subjects.length ? S.subjects.map(sub=>`
+      <div class="gate-shell">
+        <div class="gate-head"><b>${esc(sub.name)}</b><button class="gate-btn danger" onclick="gDelSub('${sub.id}')">حذف</button></div>
+        <div class="gate-row">
+          <input class="gate-in" id="lt-${sub.id}" placeholder="عنوان المحاضرة" />
+          <textarea class="gate-ta" id="ln-${sub.id}" placeholder="ملخص المحاضرة"></textarea>
+          <button class="gate-btn" onclick="gAddLec('${sub.id}')">+ محاضرة</button>
         </div>
-        ${(sub.lectures||[]).map(l=>`<div class="story-item"><b>${escH(l.title)}</b><p style="margin:6px 0 0">${escH(l.notes)}</p></div>`).join('')}
+        ${(sub.lectures||[]).map(l=>`<div class="gate-item"><b>${esc(l.title)}</b><p style="margin:6px 0 0">${esc(l.notes)}</p></div>`).join('')}
       </div>
-    `).join('') : '<div class="suite-card">لا توجد مواد بعد.</div>';
-  };
+    `).join('') : '<div class="gate-shell">لا توجد مواد بعد.</div>';
+  }
 
-  window.jmtSearchWiki = async function(){
-    const q = (document.getElementById('ref-search-q').value||'').trim(); if (!q) return;
-    const out = document.getElementById('refs-results'); out.innerHTML = '<div class="suite-card">جارٍ البحث...</div>';
-    try {
-      const r = await fetch('https://ar.wikipedia.org/w/api.php?action=query&list=search&srsearch='+encodeURIComponent(q)+'&srlimit=5&format=json&origin=*');
-      const j = await r.json();
-      const arr = (j.query&&j.query.search)||[];
+  window.gSearchWiki = async function(){
+    const q=(document.getElementById('ref-q').value||'').trim(); if(!q)return;
+    const loader=document.getElementById('ref-loader'), out=document.getElementById('refs-results');
+    loader.innerHTML = spinHtml('جارٍ البحث في ويكيبيديا...'); out.innerHTML='';
+    try{
+      const r=await fetch('https://ar.wikipedia.org/w/api.php?action=query&list=search&srsearch='+encodeURIComponent(q)+'&srlimit=5&format=json&origin=*');
+      const j=await r.json(); const arr=(j.query&&j.query.search)||[];
       out.innerHTML = arr.map(x=>{
-        const u = 'https://ar.wikipedia.org/wiki/'+encodeURIComponent(x.title.replace(/ /g,'_'));
-        return `<div class="suite-card"><b>${escH(x.title)}</b><div class="suite-row"><a class="suite-btn sec" href="${u}" target="_blank" rel="noopener noreferrer">فتح ↗</a><button class="suite-btn" onclick="jmtSaveRef('${encodeURIComponent(x.title)}','${encodeURIComponent(u)}')">حفظ</button></div></div>`;
+        const u='https://ar.wikipedia.org/wiki/'+encodeURIComponent(x.title.replace(/ /g,'_'));
+        return `<div class="gate-shell"><b>${esc(x.title)}</b><div class="gate-row"><a class="gate-btn ghost" href="${u}" target="_blank" rel="noopener noreferrer">فتح ↗</a><button class="gate-btn" onclick="gSaveRef('${encodeURIComponent(x.title)}','${encodeURIComponent(u)}')">حفظ</button></div></div>`;
       }).join('');
-    } catch(e){ out.innerHTML = '<div class="suite-card">تعذّر البحث.</div>'; }
+    }catch(e){ out.innerHTML='<div class="gate-shell">تعذّر الاتصال.</div>'; }
+    loader.innerHTML='';
   };
-  window.jmtSaveRef = function(t,u){ S.refs.unshift({title:decodeURIComponent(t),kind:'ويكيبيديا',url:decodeURIComponent(u),text:''}); __JMT_SAVE(); jmtRenderRefs(); };
-  window.jmtImportDoc = async function(){
-    const f = document.getElementById('ref-file-in').files[0];
-    const st = document.getElementById('ref-ocr-status');
-    if (!f) return;
-    if (/\.(txt|md)$/i.test(f.name)) {
-      S.refs.unshift({title:f.name,kind:'TXT',text:(await f.text()).slice(0,60000)});
-      __JMT_SAVE(); jmtRenderRefs(); st.textContent='تم الاستيراد.'; return;
-    }
-    st.textContent='تحميل PDF/OCR...';
-    const load = src => new Promise((res,rej)=>{ if(document.querySelector(`script[src="${src}"]`))return res(); const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=rej; document.head.appendChild(s); });
-    try {
+  window.gSaveRef = function(t,u){ S.refs.unshift({title:decodeURIComponent(t),kind:'Wiki',url:decodeURIComponent(u),text:''}); save(); renderRefs(); };
+  window.gImportRef = async function(){
+    const f=document.getElementById('ref-file').files[0], loader=document.getElementById('ref-loader'); if(!f)return;
+    loader.innerHTML = spinHtml('جارٍ قراءة الملف...');
+    try{
+      if(/\.(txt|md)$/i.test(f.name)){
+        S.refs.unshift({title:f.name,kind:'TXT',text:(await f.text()).slice(0,60000)});
+        save(); renderRefs(); loader.innerHTML=''; return;
+      }
+      const load=src=>new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`))return res();const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s);});
       await load('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
-      if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      if(window.pdfjsLib)window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
       await load('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
-      const pdf = await window.pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+      const pdf=await window.pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
       let txt=''; const n=Math.min(pdf.numPages,8);
       for(let i=1;i<=n;i++){
-        const page=await pdf.getPage(i); const tc=await page.getTextContent();
+        loader.innerHTML = spinHtml(`استخراج الصفحة ${i} من ${n}...`);
+        const page=await pdf.getPage(i), tc=await page.getTextContent();
         let pt=tc.items.map(x=>x.str).join(' ').trim();
         if(!pt && window.Tesseract){
-          const vp=page.getViewport({scale:1.5}); const cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height;
+          loader.innerHTML = spinHtml(`تشغيل OCR على الصفحة ${i}...`);
+          const vp=page.getViewport({scale:1.5}), cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height;
           await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
           pt=((await window.Tesseract.recognize(cv,'ara+eng')).data||{}).text||'';
         }
         txt+=`\n--- ${i} ---\n`+pt;
       }
       S.refs.unshift({title:f.name,kind:'PDF/OCR',text:txt.slice(0,80000)});
-      __JMT_SAVE(); jmtRenderRefs(); st.textContent='اكتمل.';
-    } catch(e){ st.textContent='تعذّر القراءة.'; }
+      save(); renderRefs();
+    }catch(e){ loader.innerHTML='<div class="gate-meta">تعذّر استخراج PDF/OCR.</div>'; return; }
+    loader.innerHTML='';
   };
-  window.jmtRenderRefs = function(){
-    const box=document.getElementById('refs-library'); if(!box) return;
-    box.innerHTML = S.refs.map(r=>`<div class="story-item"><b>${escH(r.title)}</b> <span class="pill-tag">${escH(r.kind)}</span>${r.text?`<div class="reader-box" style="margin-top:8px">${escH(r.text.slice(0,4000))}</div>`:''}</div>`).join('') || '<small>لا توجد مراجع.</small>';
-  };
+  function renderRefs(){
+    const box=document.getElementById('refs-lib'); if(!box)return;
+    box.innerHTML = S.refs.map(r=>`<div class="gate-item"><b>${esc(r.title)}</b> <span class="gate-tag">${esc(r.kind)}</span>${r.text?`<div class="reader-box" style="margin-top:8px">${esc(r.text.slice(0,4000))}</div>`:''}</div>`).join('') || '<small>لا توجد مراجع محفوظة.</small>';
+  }
 
-  window.jmtSaveLife = function(){
-    S.life = {
-      name:document.getElementById('life-name').value.trim(),
-      age:document.getElementById('life-age').value.trim(),
-      year:document.getElementById('life-year').value.trim(),
-      free:document.getElementById('life-free').value.trim(),
-      peak:document.getElementById('life-peak').value.trim(),
-      rest:document.getElementById('life-rest').value.trim(),
-      notes:document.getElementById('life-notes').value.trim()
-    };
-    __JMT_SAVE(); jmtRenderLife();
+  window.gSaveLife = function(){
+    S.life={name:lf-name.value.trim(),age:lf-age.value.trim(),year:lf-year.value.trim(),peak:lf-peak.value.trim(),free:lf-free.value.trim(),rest:lf-rest.value.trim(),notes:lf-notes.value.trim()};
+    save(); renderLife();
   };
-  window.jmtRenderLife = function(){
-    const l=S.life||{}; const el=document.getElementById('life-summary'); if(!el) return;
-    ['name','age','year','free','peak','rest','notes'].forEach(k=>{const i=document.getElementById('life-'+k); if(i)i.value=l[k]||'';});
-    el.innerHTML=`<b>${escH(l.name||'طالب')}</b> · ${escH(l.year||'')} · ذروة: ${escH(l.peak||'-')} · فراغ: ${escH(l.free||'-')}`;
-  };
-})();
+  function renderLife(){
+    const l=S.life||{}, el=document.getElementById('lf-card'); if(!el)return;
+    ['name','age','year','peak','free','rest','notes'].forEach(k=>{const i=document.getElementById('lf-'+k);if(i)i.value=l[k]||'';});
+    el.innerHTML=`<b>${esc(l.name||'طالب')}</b> · ${esc(l.year||'')} · ذروة: ${esc(l.peak||'-')} · فراغ: ${esc(l.free||'-')} · راحة: ${esc(l.rest||'-')}<p style="margin:6px 0 0">${esc(l.notes||'')}</p>`;
+  }
 
-
-/* JAMI3ATI_TOOLS_PANEL_V1 */
-(function(){
-  const S = window.__JMT_S || { stories: [] };
-  const escH = window.__JMT_ESC || (v => String(v||''));
-  let activeTool=null, calc={e:'',err:'',deg:true,ans:0,h:[]}, tmSec=1500, tmRun=false, tmInt=null;
   const FNS={sin:Math.sin,cos:Math.cos,tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,ln:Math.log,log:Math.log10,sqrt:Math.sqrt,abs:Math.abs,exp:Math.exp};
+  let calc={e:'',err:'',deg:true,ans:0,h:[]};
   function evalMath(raw,deg){
     let s=String(raw||'').replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/π/g,'pi').replace(/√/g,'sqrt').replace(/\s+/g,'');
     if(!s)return 0;
@@ -699,47 +719,52 @@ var fab=document.createElement('button');fab.id='tl-fab';fab.textContent='🧰';
     }
     return parseFloat(v[0].toPrecision(12));
   }
-  window.jmtOpenTool = t => { activeTool = t; jmtRenderTools(); };
-  window.jmtBackHub = () => { activeTool = null; jmtRenderTools(); };
-  window.jmtCalcKey = k => {
+  window.gCalcKey=function(k){
     calc.err='';
     if(k==='C')calc.e='';
-    else if(k==='⌫')calc.e=calc.e.slice(0,-1);
+    else if(k==='⌫')calc.e=calc.e.replace(/(asin|acos|atan|sin|cos|tan|ln|log|sqrt|abs|exp)\($|.$/,'');
     else if(k==='DEG')calc.deg=!calc.deg;
-    else if(k==='='){try{const r=evalMath(calc.e,calc.deg);calc.ans=r;calc.h.unshift(calc.e+' = '+r);calc.e=String(r);}catch(e){calc.err=e.message;}}
+    else if(k==='='){try{const r=evalMath(calc.e,calc.deg);calc.ans=r;calc.h.unshift(calc.e+' = '+r);calc.h=calc.h.slice(0,8);calc.e=String(r);}catch(e){calc.err=e.message;}}
     else calc.e+=k;
-    jmtRenderTools();
+    renderCalc();
   };
-  function ring(){
-    try{const C=window.AudioContext||window.webkitAudioContext,c=new C();[880,1174,880,1318].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.setValueAtTime(0.2,c.currentTime+i*0.25);g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+i*0.25+0.22);o.connect(g);g.connect(c.destination);o.start(c.currentTime+i*0.25);o.stop(c.currentTime+i*0.25+0.23);});}catch(e){}
-    if(navigator.vibrate)navigator.vibrate([300,150,300]);
+  function renderCalc(){
+    const m=document.getElementById('calc-mount'); if(!m)return;
+    const sci=['^','√(','%','!','DEG','sin(','cos(','tan(','ln(','log(','abs(','π','e','ans','('];
+    const pad=['C',')','÷','×','7','8','9','−','4','5','6','+','1','2','3','⌫','0','.','ans','='];
+    m.innerHTML=`<div class="calc-lcd">${esc(calc.e||'0')}</div><div class="calc-meta">${esc(calc.err||(calc.deg?'DEG':'RAD'))}</div><div class="calc-sci">${sci.map(k=>`<button data-ck="${k}">${k==='DEG'?(calc.deg?'DEG':'RAD'):k.replace('(','')}</button>`).join('')}</div><div class="calc-pad">${pad.map(k=>`<button class="${/^[÷×−+]$/.test(k)?'op':k==='='?'eq':''}" data-ck="${k}">${k}</button>`).join('')}</div>${calc.h.map(x=>`<div class="gate-item" style="direction:ltr;text-align:left">${esc(x)}</div>`).join('')}`;
+    m.querySelectorAll('[data-ck]').forEach(b=>b.onclick=()=>window.gCalcKey(b.dataset.ck));
   }
-  window.jmtTimerToggle = () => {
-    if(tmRun){clearInterval(tmInt);tmRun=false;jmtRenderTools();return;}
-    tmRun=true;tmInt=setInterval(()=>{if(tmSec>0){tmSec--;const e=document.getElementById('jmt-tm-num');if(e)e.textContent=String(Math.floor(tmSec/60)).padStart(2,'0')+':'+String(tmSec%60).padStart(2,'0');}else{clearInterval(tmInt);tmRun=false;ring();jmtRenderTools();}},1000);
-    jmtRenderTools();
-  };
-  window.jmtTimerSet = m => {clearInterval(tmInt);tmRun=false;tmSec=m*60;jmtRenderTools();};
-  window.jmtAddStory = () => {const t=document.getElementById('st-title').value.trim(),b=document.getElementById('st-body').value.trim();if(!t||!b)return;S.stories.unshift({title:t,body:b});if(window.__JMT_SAVE)__JMT_SAVE();jmtRenderTools();};
-  window.jmtRenderTools = function(){
-    const hub=document.getElementById('tools-hub'),pc=document.getElementById('tool-panel-calc'),pt=document.getElementById('tool-panel-timer'),ps=document.getElementById('tool-panel-stories');
-    if(!hub)return;
-    hub.style.display=activeTool?'none':'block'; pc.style.display=activeTool==='calc'?'block':'none'; pt.style.display=activeTool==='timer'?'block':'none'; ps.style.display=activeTool==='stories'?'block':'none';
-    if(activeTool==='calc'){
-      const sci=['^','√(','%','!','DEG','sin(','cos(','tan(','ln(','log(','abs(','π','e','ans','('], pad=['C',')','÷','×','7','8','9','−','4','5','6','+','1','2','3','⌫','0','.','ans','='];
-      pc.innerHTML=`<div style="display:flex;justify-content:space-between"><b>🧮 الآلة الحاسبة</b><button class="suite-btn sec" onclick="jmtBackHub()">←</button></div><div class="calc-screen">${escH(calc.e||'0')}</div><div class="calc-sub">${escH(calc.err||(calc.deg?'DEG':'RAD'))}</div><div class="calc-sci">${sci.map(k=>`<button data-ck="${k}">${k==='DEG'?(calc.deg?'DEG':'RAD'):k.replace('(','')}</button>`).join('')}</div><div class="calc-pad">${pad.map(k=>`<button class="${/^[÷×−+]$/.test(k)?'op':k==='='?'eq':''}" data-ck="${k}">${k}</button>`).join('')}</div>`;
-      pc.querySelectorAll('[data-ck]').forEach(b=>b.onclick=()=>window.jmtCalcKey(b.dataset.ck));
-    }
-    if(activeTool==='timer'){
-      pt.innerHTML=`<div style="display:flex;justify-content:space-between"><b>⏱ المؤقت</b><button class="suite-btn sec" onclick="jmtBackHub()">←</button></div><div class="timer-num" id="jmt-tm-num">${String(Math.floor(tmSec/60)).padStart(2,'0')}:${String(tmSec%60).padStart(2,'0')}</div><div class="suite-row"><button class="suite-btn" onclick="jmtTimerToggle()">${tmRun?'إيقاف':'بدء'}</button><button class="suite-btn sec" onclick="jmtTimerSet(25)">25 د</button><button class="suite-btn sec" onclick="jmtTimerSet(5)">5 د</button></div>`;
-    }
-    if(activeTool==='stories'){
-      ps.innerHTML=`<div style="display:flex;justify-content:space-between"><b>📖 القصص</b><button class="suite-btn sec" onclick="jmtBackHub()">←</button></div><input class="suite-in" id="st-title" placeholder="العنوان" /><textarea class="suite-ta" id="st-body" placeholder="النص" style="margin-top:8px"></textarea><div class="suite-row"><button class="suite-btn" onclick="jmtAddStory()">حفظ</button></div>${(S.stories||[]).map(s=>`<div class="story-item"><b>${escH(s.title)}</b><p style="margin:6px 0 0">${escH(s.body)}</p></div>`).join('')}`;
-    }
-  };
-})();
 
+  let tmSec=1500, tmRun=false, tmInt=null;
+  function ring(){
+    try{const C=window.AudioContext||window.webkitAudioContext,c=new C();[880,1174,880,1318].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.setValueAtTime(0.25,c.currentTime+i*0.25);g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+i*0.25+0.22);o.connect(g);g.connect(c.destination);o.start(c.currentTime+i*0.25);o.stop(c.currentTime+i*0.25+0.23);});}catch(e){}
+    if(navigator.vibrate)navigator.vibrate([300,150,300,150,500]);
+  }
+  window.gTmToggle=function(){
+    if(tmRun){clearInterval(tmInt);tmRun=false;renderTimer();return;}
+    if('Notification' in window && Notification.permission==='default')Notification.requestPermission().catch(()=>{});
+    tmRun=true;tmInt=setInterval(()=>{if(tmSec>0){tmSec--;const e=document.getElementById('tm-lcd');if(e)e.textContent=String(Math.floor(tmSec/60)).padStart(2,'0')+':'+String(tmSec%60).padStart(2,'0');}else{clearInterval(tmInt);tmRun=false;ring();if('Notification' in window && Notification.permission==='granted')new Notification('جامعتي OS',{body:'انتهى المؤقت الزمني!'});renderTimer();}},1000);
+    renderTimer();
+  };
+  window.gTmSet=function(m){clearInterval(tmInt);tmRun=false;tmSec=m*60;renderTimer();};
+  function renderTimer(){
+    const m=document.getElementById('timer-mount'); if(!m)return;
+    m.innerHTML=`<div class="timer-lcd" id="tm-lcd">${String(Math.floor(tmSec/60)).padStart(2,'0')}:${String(tmSec%60).padStart(2,'0')}</div><div class="gate-row"><button class="gate-btn" onclick="gTmToggle()">${tmRun?'⏸ إيقاف':'▶ تشغيل'}</button><button class="gate-btn ghost" onclick="gTmSet(25)">25 د</button><button class="gate-btn ghost" onclick="gTmSet(5)">5 د</button><button class="gate-btn ghost" onclick="gTmSet(50)">50 د</button></div>`;
+  }
+
+  window.gAddStory=function(){
+    const t=(document.getElementById('st-t').value||'').trim(), b=(document.getElementById('st-b').value||'').trim();
+    if(!t||!b)return;
+    S.stories.unshift({title:t,body:b}); save(); renderStories();
+  };
+  function renderStories(){
+    const m=document.getElementById('stories-mount'); if(!m)return;
+    m.innerHTML=S.stories.map(s=>`<div class="gate-shell"><b>${esc(s.title)}</b><p style="margin:6px 0 0">${esc(s.body)}</p></div>`).join('');
+  }
+})();
 </script>
+
 </body>
 </html>
 
