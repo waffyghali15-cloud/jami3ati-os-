@@ -1310,6 +1310,54 @@ IDB.init().then(function(){
   }
   showAuth();
 });
+
+/* JMT_VLOOP_V1 */
+(function(){
+  window.VLOOP = false;
+  function listenLoop(){
+    if(!window.VLOOP || !window.CH) return;
+    setTimeout(function(){
+      if(typeof toggleVoiceInput === "function"){
+        toggleVoiceInput("ch-in", function(t){
+          if(t && typeof chSend === "function") chSend(t);
+        });
+      }
+    }, 450);
+  }
+  window.toggleVLoop = function(){
+    window.VLOOP = !window.VLOOP;
+    window.VOICE_AUTO_SPEAK = window.VLOOP;
+    if(typeof toast === "function"){
+      toast(window.VLOOP ? "🎧 المحادثة الصوتية الحرة مفعّلة" : "تم إيقاف المحادثة الصوتية");
+    }
+    if(window.VLOOP) listenLoop();
+    else {
+      try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); }catch(e){}
+      try{ if(window.recognition && window.isListening) window.recognition.stop(); }catch(e){}
+    }
+  };
+  var origOpenChat = window.openChat;
+  if(typeof origOpenChat === "function"){
+    window.openChat = function(c){
+      var r = origOpenChat.apply(this, arguments);
+      var h = document.querySelector("#ov .ov-head");
+      if(h && !h.querySelector("[data-vloop]")){
+        h.insertAdjacentHTML("beforeend", '<button class="x-btn" data-vloop="1" onclick="toggleVLoop()" title="محادثة صوتية حرة">🎧</button>');
+      }
+      return r;
+    };
+  }
+  var origCloseOv = window.closeOv;
+  if(typeof origCloseOv === "function"){
+    window.closeOv = function(){
+      window.VLOOP = false;
+      window.VOICE_AUTO_SPEAK = false;
+      try{ if(window.recognition && window.isListening) window.recognition.stop(); }catch(e){}
+      return origCloseOv.apply(this, arguments);
+    };
+  }
+})();
+
 </script>
 </body>
 </html>
