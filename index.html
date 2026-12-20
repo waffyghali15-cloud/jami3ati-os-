@@ -543,7 +543,7 @@ function buildRagContext(query, specificLectureId){
 }
 
 function callGroqMessages(messages, temperature, maxTokens){
-  var key = (APP_CONFIG.GROQ_API_KEY||'').trim();
+  var key = (localStorage.getItem('GROQ_API_KEY')||APP_CONFIG.GROQ_API_KEY||'').trim();
   if(!key || key.indexOf('YOUR_GROQ') > -1){
     return Promise.reject(new Error('الخدمة الذكية غير مفعّلة في إعدادات التطبيق'));
   }
@@ -554,7 +554,7 @@ function callGroqMessages(messages, temperature, maxTokens){
       'Authorization': 'Bearer ' + key
     },
     body: JSON.stringify({
-      model: APP_CONFIG.GROQ_MODEL || 'qwen/qwen3.8-27b',
+      model: localStorage.getItem('GROQ_MODEL')||APP_CONFIG.GROQ_MODEL||'qwen/qwen3.8-27b',
       temperature: temperature === undefined ? 0.3 : temperature,
       max_tokens: maxTokens || 2048,
       messages: messages
