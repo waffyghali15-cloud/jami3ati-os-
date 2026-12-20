@@ -307,6 +307,42 @@ nav button i svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-wid
 .ld-pc{position:absolute;inset:0;display:grid;place-items:center;font:700 44px 'Noto Naskh Arabic',serif;color:var(--ink)}
 @keyframes pl{50%{transform:scale(1.12);opacity:.45}}
 
+
+/* JMT_BG_V1 */
+body[data-bg="aurora"],body[data-bg="aurora"] .phone{background-image:linear-gradient(160deg,rgba(67,97,238,.22),rgba(6,182,164,.22));background-attachment:fixed}
+body[data-bg="sunset"],body[data-bg="sunset"] .phone{background-image:linear-gradient(160deg,rgba(245,158,11,.22),rgba(229,72,77,.22));background-attachment:fixed}
+body[data-bg="forest"],body[data-bg="forest"] .phone{background-image:linear-gradient(160deg,rgba(22,169,107,.22),rgba(6,182,164,.18));background-attachment:fixed}
+body[data-bg="mono"],body[data-bg="mono"] .phone{background-image:linear-gradient(160deg,rgba(120,130,150,.2),rgba(60,70,90,.2));background-attachment:fixed}
+
+/* JMT_SUBJ_V1 */
+.sj-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.sj-card{position:relative;overflow:hidden;border:0;border-radius:20px;padding:14px;min-height:152px;color:#fff;text-align:right;display:flex;flex-direction:column;justify-content:flex-end;gap:3px;box-shadow:0 10px 22px rgba(15,23,42,.2);transition:transform .15s}
+.sj-card:active{transform:scale(.97)}
+.sj-wm{position:absolute;inset-inline-start:-20px;top:-16px;opacity:.15;pointer-events:none;line-height:0}
+.sj-wm svg{stroke-width:1.1}
+.sj-tile{position:absolute;top:12px;inset-inline-end:12px;width:40px;height:40px;border-radius:13px;background:rgba(255,255,255,.2);display:grid;place-items:center;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.3)}
+.sj-tile.big{width:54px;height:54px;border-radius:17px;top:16px}
+.sj-name{position:relative;font-size:15.5px;font-weight:800;line-height:1.5;text-shadow:0 1px 8px rgba(0,0,0,.28)}
+.sj-meta{position:relative;font-size:11px;opacity:.92}
+.sj-bar{display:block;height:5px;border-radius:9px;background:rgba(255,255,255,.3);overflow:hidden;margin-top:6px}
+.sj-bar i{display:block;height:100%;background:#fff;border-radius:9px}
+.sj-bar.dk{background:var(--line)}.sj-bar.dk i{background:linear-gradient(90deg,var(--a),var(--b))}
+.sj-ex{position:absolute;top:14px;inset-inline-start:12px;font-size:10.5px;font-weight:700;background:rgba(0,0,0,.3);padding:3px 9px;border-radius:99px}
+.sj-ex.static{position:static;display:inline-block;margin-top:8px}
+.sj-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.sj-banner{position:relative;overflow:hidden;border-radius:22px;padding:18px;color:#fff;min-height:132px;display:flex;align-items:flex-end;margin-bottom:12px;box-shadow:0 12px 26px rgba(15,23,42,.22)}
+.sj-bn{font-size:21px;font-weight:800;line-height:1.5;text-shadow:0 1px 10px rgba(0,0,0,.3)}.sj-bm{font-size:12px;opacity:.93;margin-top:2px}
+.lc{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:9px;cursor:pointer}
+.lc-th{width:54px;height:70px;border-radius:10px;object-fit:cover;flex:none;border:1px solid var(--line);background:var(--c2)}
+.lc-th.ph{display:grid;place-items:center;border:0;background:transparent}
+.lc-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.lc-b b{font-size:14px;line-height:1.6}.lc-b small{color:var(--mut)}
+.lc-x{border:0;background:none;color:var(--bad);padding:8px;border-radius:10px;flex:none;display:grid;place-items:center}
+.sf-icons{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.sf-icons button{aspect-ratio:1;border:1.5px solid var(--line);background:var(--card);border-radius:12px;color:var(--ink);display:grid;place-items:center}
+.sf-icons button.on{border-color:var(--a);background:var(--c2);color:var(--a)}
+.sf-cols{display:flex;flex-wrap:wrap;gap:10px}
+.sf-cols button{width:34px;height:34px;border-radius:50%;border:3px solid transparent;outline:1.5px solid var(--line)}
+.sf-cols button.on{border-color:var(--card);outline:2.5px solid var(--a)}
 </style>
 </head>
 <body>
@@ -331,7 +367,7 @@ var APP_CONFIG = {
 
 var sb = null;
 if(window.supabase && APP_CONFIG.SUPABASE_URL.indexOf('YOUR_PROJECT_ID') === -1){
-  sb = window.supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY);
+  sb = (function(){ try { return window.supabase.createClient(localStorage.getItem('SUPABASE_URL_OVERRIDE')||APP_CONFIG.SUPABASE_URL, localStorage.getItem('SUPABASE_ANON_KEY_OVERRIDE')||APP_CONFIG.SUPABASE_ANON_KEY); } catch(e) { return null; } })();
 }
 
 /* ============================================================================
@@ -577,7 +613,7 @@ function extractJsonArray(raw){
 }
 
 /* --- المحرك الصوتي (استماع + نطق عربي) --- */
-var VOICE_AUTO_SPEAK = false;
+var VOICE_AUTO_SPEAK = (function(){ try { return localStorage.getItem('JAMI3ATI_VOICE_REPLY')==='1'; } catch(e) { return false; } })();
 var recognition = null;
 var isListening = false;
 
@@ -776,9 +812,9 @@ function logout(){
    6. التنقل
 ============================================================================ */
 var TAB='home';
-var IC={home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',lec:'<path d="M4 4h10a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 20a4 4 0 0 1-4-4"/>',life:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',test:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',ai:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'};
+var IC={home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',lec:'<path d="M4 4h10a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 20a4 4 0 0 1-4-4"/>',life:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',test:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',ai:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',set:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'};
 function svg(k){return '<svg viewBox="0 0 24 24">'+IC[k]+'</svg>';}
-var TABS=[['home',svg('home'),'الرئيسية'],['lec',svg('lec'),'المحاضرات'],['life',svg('life'),'حياتي'],['test',svg('test'),'اختبار'],['ai',svg('ai'),'المحادثات'],['me',svg('me'),'حسابي']];
+var TABS=[['home',svg('home'),'الرئيسية'],['lec',svg('lec'),'المواد'],['life',svg('life'),'حياتي'],['test',svg('test'),'اختبار'],['ai',svg('ai'),'المحادثات'],['me',svg('me'),'حسابي'],['set',svg('set'),'الإعدادات']];
 
 
 function enterApp(){
@@ -788,10 +824,10 @@ function enterApp(){
   render();
   startTickers();
 }
-function go(t){ killQuiz(); TAB=t; closeOv(); render(); }
+function go(t){ killQuiz(); if(t==='lec'){ if(jmtKeep) jmtKeep=0; else jmtSubjOpen=null; } TAB=t; closeOv(); render(); }
 function render(){
   if(!STATE.user){ showAuth(); return; }
-  ({home:vHome, lec:vLectures, life:vLife, test:vTests, ai:vChats, me:vProfile})[TAB]();
+  ({home:vHome, lec:vLectures, life:vLife, test:vTests, ai:vChats, me:vProfile, set:vSettings})[TAB]();
   renderNav();
   var fb=$('ai-fab');if(fb)fb.style.display=(TAB==='home'||TAB==='ai')?'flex':'none';
   $('view').scrollTop = 0;
@@ -866,11 +902,151 @@ function loadScriptOnce(src,chk){if(chk())return Promise.resolve();return new Pr
 function loadPdfJs(){return loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',function(){return !!window.pdfjsLib;}).then(function(){window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';return window.pdfjsLib;});}
 function loadTesseract(){return loadScriptOnce('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',function(){return !!window.Tesseract;}).then(function(){return window.Tesseract;});}
 
-function vLectures(){
-  var d=getData();
-  $('view').innerHTML='<div class="hd"><h2>المحاضرات</h2><span class="chip">'+d.lectures.length+'</span></div><button class="btn" onclick="lecForm()">＋ إضافة محاضرة</button><input class="in" style="margin:10px 0" placeholder="🔍 بحث في المحاضرات…" oninput="lecSearch(this.value)"><div id="lec-list"></div>';
-  lecSearch('');
+/* ===== JMT_SUBJECTS_V1 : بوابة المواد ===== */
+var jmtSubjOpen=null, jmtKeep=0, jmtSubjList=[], jmtFrm=null;
+var JMT_SJ_COLORS=['#4361ee','#0d9488','#d97706','#dc2626','#7c3aed','#db2777','#059669','#0284c7','#ea580c','#475569'];
+var JMT_SJ_ICONS={
+ book:'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M8 8h8M8 12h6"/>',
+ flask:'<path d="M9 3h6M10 3v6.5L4.6 18.4a2 2 0 0 0 1.7 3.1h11.4a2 2 0 0 0 1.7-3.1L14 9.5V3"/><path d="M7.5 15h9"/>',
+ atom:'<circle cx="12" cy="12" r="1.6"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/>',
+ sigma:'<path d="M18 5H6l6 7-6 7h12"/>',
+ dna:'<path d="M8 3c0 5 8 5 8 9s-8 4-8 9"/><path d="M16 3c0 5-8 5-8 9s8 4 8 9"/><path d="M9.5 6.5h5M9 17.5h6M8.6 12h6.8"/>',
+ heart:'<path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z"/><path d="M7 12h3l1.5-3 2 6 1.5-3H17"/>',
+ code:'<path d="M8 8l-5 4 5 4M16 8l5 4-5 4M14 5l-4 14"/>',
+ scale:'<path d="M12 3v18M6 21h12M5 7h14"/><path d="M5 7l-3 7a3.5 3.5 0 0 0 6 0zM19 7l-3 7a3.5 3.5 0 0 0 6 0z"/>',
+ chart:'<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+ bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+ globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+ brain:'<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3V4zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3V4z"/>'
+};
+var JMT_UI_ICONS={
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+ chevR:'<path d="M9 6l6 6-6 6"/>',
+ x:'<path d="M6 6l12 12M18 6L6 18"/>',
+ pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'
+};
+var JMT_SJ_KEYS=[['flask',/كيمي|chem/],['atom',/فيزي|physic|ميكانيك|كمي/],['sigma',/رياض|math|تفاضل|تكامل|جبر|احصاء|إحصاء|stat|calcul/],['dna',/احياء|أحياء|bio|خلي|وراث|جين/],['heart',/طب|تشريح|جراح|صيدل|تمريض|med|anat|pharm|فيزيولوج|مرض/],['code',/برمج|حاسب|حاسوب|خوارزم|code|program|comput|data|شبكات|معلوماتي/],['scale',/قانون|حقوق|law|شريع/],['chart',/اقتصاد|محاسب|ادار|إدار|تسويق|econ|account|market|مال/],['bolt',/هندس|كهرب|دارات|الكترون|إلكترون|eng|circuit/],['globe',/تاريخ|جغراف|history|geo|سياس/],['brain',/نفس|فلسف|اجتماع|psych|philos|socio|تربي/],['book',/لغ|ادب|أدب|انجليز|إنجليز|عربي|english|arab|lang|literat/]];
+function jmtIc(n,size,extra){ return '<svg viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" '+(extra||'')+'>'+(JMT_SJ_ICONS[n]||JMT_UI_ICONS[n]||JMT_SJ_ICONS.book)+'</svg>'; }
+function jmtSjHash(t){ var h=0; for(var i=0;i<t.length;i++) h=(h*31+t.charCodeAt(i))>>>0; return h; }
+function jmtShade(hex,k){ var n=parseInt(hex.slice(1),16),r=Math.round(((n>>16)&255)*k),g=Math.round(((n>>8)&255)*k),b=Math.round((n&255)*k); return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1); }
+function jmtSjMeta(name){
+  var d=getData(), m=(d.subjectMeta&&d.subjectMeta[name])||{}, ic=m.icon, low=String(name).toLowerCase();
+  if(!ic||!JMT_SJ_ICONS[ic]){ ic='book'; for(var i=0;i<JMT_SJ_KEYS.length;i++){ if(JMT_SJ_KEYS[i][1].test(low)){ ic=JMT_SJ_KEYS[i][0]; break; } } }
+  var col=/^#[0-9a-f]{6}$/i.test(m.color||'')?m.color:JMT_SJ_COLORS[jmtSjHash(String(name))%JMT_SJ_COLORS.length];
+  return {icon:ic,color:col};
 }
+function jmtSubjects(){
+  var d=getData(), map={};
+  function add(n){ n=String(n||'').trim(); if(!n) return null; if(!map[n]) map[n]={name:n,lecs:[],exams:[],weekly:0}; return map[n]; }
+  Object.keys(d.subjectMeta||{}).forEach(add);
+  d.lectures.forEach(function(l){ var s=add(l.subject); if(s) s.lecs.push(l); });
+  d.exams.forEach(function(e){ var s=add(e.subject); if(s) s.exams.push(e); });
+  d.weekly.forEach(function(w){ var s=add(w.subject); if(s) s.weekly++; });
+  return Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){ return a.name.localeCompare(b.name,'ar'); });
+}
+function jmtSjStats(s){ var pages=0,seen=0; s.lecs.forEach(function(l){ var n=lecPages(l).length; pages+=n; seen+=Math.min(n,l.maxPage||0); }); return {n:s.lecs.length,pages:pages,pct:pages?Math.round(seen/pages*100):0}; }
+function jmtNextExam(s){
+  var best=null, now=Date.now();
+  s.exams.forEach(function(e){ var t=new Date(e.date+'T'+(e.time||'09:00')+':00').getTime(); if(t+3*36e5>now&&(!best||t<best)) best=t; });
+  if(!best) return null;
+  var dd=Math.ceil((best-now)/864e5);
+  return dd<=0?'امتحان اليوم':dd===1?'امتحان غداً':dd===2?'امتحان بعد يومين':dd<=10?'امتحان بعد '+dd+' أيام':'امتحان بعد '+dd+' يوماً';
+}
+function jmtThumbFrom(src){
+  return new Promise(function(res){
+    var im=new Image();
+    im.onload=function(){ try{ var sc=Math.min(1,220/im.width),c=document.createElement('canvas'); c.width=Math.max(1,Math.round(im.width*sc)); c.height=Math.max(1,Math.round(im.height*sc)); c.getContext('2d').drawImage(im,0,0,c.width,c.height); res(c.toDataURL('image/jpeg',.6)); }catch(e){ res(null); } };
+    im.onerror=function(){ res(null); };
+    im.src=src;
+  });
+}
+function vLectures(){
+  if(jmtSubjOpen!==null) return jmtVSubject();
+  var d=getData(); jmtSubjList=jmtSubjects();
+  var cards=jmtSubjList.map(function(s,i){
+    var m=jmtSjMeta(s.name), st=jmtSjStats(s), ex=jmtNextExam(s);
+    return '<button class="sj-card" style="background:linear-gradient(150deg,'+m.color+','+jmtShade(m.color,.6)+')" onclick="jmtOpenSubj('+i+')">'+
+      '<span class="sj-wm">'+jmtIc(m.icon,130)+'</span><span class="sj-tile">'+jmtIc(m.icon,22)+'</span>'+
+      (ex?'<span class="sj-ex">'+ex+'</span>':'')+
+      '<span class="sj-name">'+esc(s.name)+'</span><span class="sj-meta">'+st.n+' محاضرة · '+st.pages+' صفحة</span>'+
+      '<span class="sj-bar"><i style="width:'+st.pct+'%"></i></span></button>';
+  }).join('');
+  $('view').innerHTML='<div class="hd"><div><h2>المواد</h2><small>'+jmtSubjList.length+' مادة · '+d.lectures.length+' محاضرة</small></div>'+
+    '<button class="btn" style="width:auto;padding:9px 14px;display:inline-flex;gap:6px;align-items:center" onclick="jmtSubjForm(false)">'+jmtIc('plus',16)+' مادة</button></div>'+
+    '<input class="in" id="sj-q" placeholder="ابحث في كل محاضراتك…" oninput="jmtSjSearch(this.value)" style="margin:0 0 12px">'+
+    '<div id="sj-grid">'+(cards?'<div class="sj-grid">'+cards+'</div>':'<div class="empty">'+jmtIc('book',46)+'<br>ابدأ بإضافة مادتك الأولى<br><small>ثم أضف لها محاضراتك من نص أو PDF أو صور</small></div>')+'</div>'+
+    '<div id="lec-list" style="display:none"></div>';
+}
+function jmtSjSearch(q){
+  var g=$('sj-grid'), l=$('lec-list'); if(!g||!l) return;
+  if(!String(q).trim()){ g.style.display=''; l.style.display='none'; l.innerHTML=''; return; }
+  g.style.display='none'; l.style.display=''; lecSearch(q);
+}
+function jmtOpenSubj(i){ var s=jmtSubjList[i]; if(!s) return; jmtSubjOpen=s.name; render(); }
+function jmtSubjBack(){ jmtSubjOpen=null; render(); }
+function jmtDocThumb(color){
+  return '<span class="lc-th ph" style="color:'+color+'"><svg viewBox="0 0 40 52" width="54" height="70" aria-hidden="true"><rect x="1" y="1" width="38" height="50" rx="6" fill="currentColor" opacity=".13"/><path d="M8 13h24M8 20h24M8 27h24M8 34h15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity=".6"/></svg></span>';
+}
+function jmtLecRow(l,color){
+  var n=lecPages(l).length, m=l.maxPage||0, pct=n?Math.round(Math.min(n,m)/n*100):0, id=esc(l.id), im=l.thumb||l.img;
+  return '<div class="lc" onclick="viewLecture(\''+id+'\')">'+(im?'<img class="lc-th" alt="" src="'+esc(im)+'">':jmtDocThumb(color))+
+    '<span class="lc-b"><b>'+esc(l.title)+'</b><small>'+n+' صفحة'+(l.proof?' · منقّحة':'')+(pct?' · '+pct+'% مقروء':'')+'</small><span class="sj-bar dk"><i style="width:'+pct+'%"></i></span></span>'+
+    '<button class="lc-x" aria-label="حذف المحاضرة" onclick="event.stopPropagation();delLecture(\''+id+'\')">'+jmtIc('trash',17)+'</button></div>';
+}
+function jmtVSubject(){
+  var name=jmtSubjOpen, s=null;
+  jmtSubjects().forEach(function(x){ if(x.name===name) s=x; });
+  if(!s){ jmtSubjOpen=null; return vLectures(); }
+  var m=jmtSjMeta(name), st=jmtSjStats(s), ex=jmtNextExam(s);
+  var lecs=s.lecs.slice().sort(function(a,b){ return a.title.localeCompare(b.title,'ar',{numeric:true})||a.created-b.created; });
+  $('view').innerHTML='<div class="sj-top"><button class="chip" style="display:inline-flex;gap:4px;align-items:center" onclick="jmtSubjBack()">'+jmtIc('chevR',14)+' المواد</button>'+
+    '<button class="x-btn" aria-label="تعديل المادة" onclick="jmtSubjForm(true)">'+jmtIc('pen',16)+'</button></div>'+
+    '<div class="sj-banner" style="background:linear-gradient(150deg,'+m.color+','+jmtShade(m.color,.6)+')"><span class="sj-wm" style="top:-24px">'+jmtIc(m.icon,170)+'</span><span class="sj-tile big">'+jmtIc(m.icon,28)+'</span>'+
+    '<div style="position:relative"><div class="sj-bn">'+esc(name)+'</div><div class="sj-bm">'+st.n+' محاضرة · '+st.pages+' صفحة'+(st.pct?' · '+st.pct+'% مقروء':'')+'</div>'+(ex?'<span class="sj-ex static">'+ex+'</span>':'')+'</div></div>'+
+    '<button class="btn" style="margin-bottom:12px;display:flex;gap:8px;align-items:center;justify-content:center" onclick="jmtAddLec()">'+jmtIc('plus',18)+' محاضرة جديدة</button>'+
+    (lecs.length?lecs.map(function(l){ return jmtLecRow(l,m.color); }).join(''):'<div class="empty">'+jmtIc(m.icon,46)+'<br>لا محاضرات في هذه المادة بعد</div>');
+}
+function jmtAddLec(){ lecDraftImg=null; lecState={subject:jmtSubjOpen}; lecForm(true); }
+function jmtSubjForm(edit){
+  var cur=edit?jmtSubjOpen:null, m=cur?jmtSjMeta(cur):{icon:'book',color:JMT_SJ_COLORS[jmtSubjects().length%JMT_SJ_COLORS.length]};
+  jmtFrm={old:cur,icon:m.icon,color:m.color};
+  openOv('<div class="ov-head"><button class="x-btn" aria-label="إغلاق" onclick="closeOv()">'+jmtIc('x',16)+'</button><b>'+(cur?'تعديل المادة':'مادة جديدة')+'</b></div><div class="ov-body">'+
+    fld('اسم المادة *','<input class="in" id="sf-name" maxlength="60" value="'+esc(cur||'')+'">')+
+    '<div class="field"><label>الأيقونة</label><div class="sf-icons" id="sf-icons"></div></div>'+
+    '<div class="field"><label>اللون</label><div class="sf-cols" id="sf-cols"></div></div>'+
+    '<div id="sf-prev"></div><button class="btn" onclick="jmtSubjSave()">حفظ</button>'+
+    (cur?'<button class="btn" style="margin-top:8px;background:var(--bad)" onclick="jmtSubjDel()">حذف المادة</button>':'')+'</div>');
+  jmtFrmDraw();
+}
+function jmtFrmDraw(){
+  $('sf-icons').innerHTML=Object.keys(JMT_SJ_ICONS).map(function(k){ return '<button type="button" aria-label="أيقونة" class="'+(k===jmtFrm.icon?'on':'')+'" onclick="jmtFrm.icon=\''+k+'\';jmtFrmDraw()">'+jmtIc(k,22)+'</button>'; }).join('');
+  $('sf-cols').innerHTML=JMT_SJ_COLORS.map(function(c){ return '<button type="button" aria-label="لون" class="'+(c===jmtFrm.color?'on':'')+'" style="background:'+c+'" onclick="jmtFrm.color=\''+c+'\';jmtFrmDraw()"></button>'; }).join('');
+  $('sf-prev').innerHTML='<div class="sj-banner" style="min-height:90px;background:linear-gradient(150deg,'+jmtFrm.color+','+jmtShade(jmtFrm.color,.6)+')"><span class="sj-wm">'+jmtIc(jmtFrm.icon,130)+'</span><span class="sj-tile big">'+jmtIc(jmtFrm.icon,28)+'</span></div>';
+}
+function jmtSubjSave(){
+  var name=($('sf-name').value||'').trim(); if(!name) return toast('اكتب اسم المادة');
+  var d=getData(), old=jmtFrm.old; d.subjectMeta=d.subjectMeta||{};
+  if(old&&name!==old&&jmtSubjects().some(function(s){ return s.name===name; })) return toast('يوجد مادة بهذا الاسم');
+  if(old&&old!==name){
+    d.lectures.forEach(function(l){ if(l.subject===old) l.subject=name; });
+    d.exams.forEach(function(e){ if(e.subject===old) e.subject=name; });
+    d.weekly.forEach(function(w){ if(w.subject===old) w.subject=name; });
+    ['myQuestions','results','cards'].forEach(function(k){ (d[k]||[]).forEach(function(x){ if(x&&x.subject===old) x.subject=name; }); });
+    delete d.subjectMeta[old]; jmtSubjOpen=name;
+  }
+  d.subjectMeta[name]={icon:jmtFrm.icon,color:jmtFrm.color};
+  persistData().then(function(){ closeOv(); toast('تم الحفظ'); render(); });
+}
+function jmtSubjDel(){
+  var s=null; jmtSubjects().forEach(function(x){ if(x.name===jmtSubjOpen) s=x; });
+  if(!s) return;
+  if(s.lecs.length||s.exams.length||s.weekly) return toast('لا يمكن حذف مادة فيها محاضرات أو امتحانات أو مواعيد');
+  if(!confirm('حذف هذه المادة؟')) return;
+  var d=getData(); if(d.subjectMeta) delete d.subjectMeta[s.name];
+  jmtSubjOpen=null; persistData().then(function(){ closeOv(); toast('تم الحذف'); render(); });
+}
+/* ===== /JMT_SUBJECTS_V1 ===== */
 function lecSearch(q){
   var d=getData(),nq=norm(q),g={};
   d.lectures.filter(function(l){return !nq||norm(l.title+' '+l.subject+' '+lecText(l)).indexOf(nq)>-1;}).forEach(function(l){(g[l.subject]=g[l.subject]||[]).push(l);});
@@ -919,7 +1095,7 @@ async function importPdfFile(inp){
       pages.push({n:i,text:t,src:src});
     }
     if(worker)await worker.terminate();
-    lecState.pages=pages;lecState.fname=f.name;if(!lecState.title)lecState.title=f.name.replace(/\.pdf$/i,'');
+    try{var p1=await pdf.getPage(1),v1=p1.getViewport({scale:1}),vp1=p1.getViewport({scale:Math.min(1,220/v1.width)}),c1=document.createElement('canvas');c1.width=vp1.width;c1.height=vp1.height;await p1.render({canvasContext:c1.getContext('2d'),viewport:vp1}).promise;lecState.thumb=c1.toDataURL('image/jpeg',.6);c1.width=0;}catch(e){}lecState.pages=pages;lecState.fname=f.name;if(!lecState.title)lecState.title=f.name.replace(/\.pdf$/i,'');
     ldSet(100,'اكتمل');await new Promise(function(r){setTimeout(r,350);});ldHide();lecForm(true);toast('تم نقل '+N+' صفحة كاملة ✓');
   }catch(e){ldHide();toast('خطأ في قراءة PDF: '+e.message);}
 }
@@ -946,8 +1122,8 @@ async function saveLecture(){
   if((s.text||'').trim()){if(pages.length)pages.push({n:pages.length+1,text:s.text.trim()});else pages=splitPages(s.text);}
   if(!pages.length&&lecDraftImg)pages=[{n:1,text:''}];
   if(!pages.length)return toast('أضف نصاً أو ملفاً');
-  var l={id:uid(),subject:s.subject.trim(),title:s.title.trim(),date:iso(),pages:pages,img:lecDraftImg,hl:{},chat:[],created:Date.now(),maxPage:0};
-  getData().lectures.push(l);await persistData();closeOv();go('lec');toast('تم الحفظ والمزامنة ✓');
+  var th=s.thumb||(lecDraftImg?await jmtThumbFrom(lecDraftImg):null);var l={id:uid(),subject:s.subject.trim(),title:s.title.trim(),date:iso(),pages:pages,img:lecDraftImg,thumb:th,hl:{},chat:[],created:Date.now(),maxPage:0};
+  getData().lectures.push(l);await persistData();closeOv();jmtSubjOpen=l.subject;jmtKeep=1;go('lec');toast('تم الحفظ والمزامنة ✓');
   if(ai)proofLecture(l.id);
 }
 /* --- التنقيح بالذكاء الاصطناعي (بلا حذف) --- */
@@ -1311,6 +1487,107 @@ IDB.init().then(function(){
   showAuth();
 });
 
+/* ===== JMT_SETTINGS_V1 : تبويب الإعدادات الأصلي ===== */
+var JMT_KEYS={groqKey:'GROQ_API_KEY',groqModel:'GROQ_MODEL',voiceReply:'JAMI3ATI_VOICE_REPLY',bg:'JAMI3ATI_BG',sbUrl:'SUPABASE_URL_OVERRIDE',sbKey:'SUPABASE_ANON_KEY_OVERRIDE'};
+var JMT_BGS=[['','الافتراضية'],['aurora','أورورا'],['sunset','غروب'],['forest','غابة'],['mono','رمادي']];
+var JMT_IN='width:100%;box-sizing:border-box;padding:11px 13px;border-radius:12px;border:1.5px solid var(--line,#dbe3f2);background:var(--card,#fff);color:inherit;font:inherit;margin-bottom:8px';
+function jmtGet(k){ try { return localStorage.getItem(k)||''; } catch(e) { return ''; } }
+function jmtSet(k,v){ try { if(!v) localStorage.removeItem(k); else localStorage.setItem(k,v); return true; } catch(e) { toast('تعذّر الحفظ في هذا المتصفح'); return false; } }
+function jmtApplyBg(){ try { document.body.setAttribute('data-bg', jmtGet(JMT_KEYS.bg)); } catch(e) {} }
+function jmtBox(title,body){ return '<div style="background:var(--card,#fff);border:1px solid var(--line,#dbe3f2);border-radius:16px;padding:14px;margin-bottom:12px"><b style="display:block;margin-bottom:10px">'+title+'</b>'+body+'</div>'; }
+function jmtBtn(label,fn,extra){ return '<button class="btn" style="width:100%;margin-bottom:8px;'+(extra||'')+'" onclick="'+fn+'">'+label+'</button>'; }
+function vSettings(){
+  var key=jmtGet(JMT_KEYS.groqKey), model=jmtGet(JMT_KEYS.groqModel)||APP_CONFIG.GROQ_MODEL;
+  var bg=jmtGet(JMT_KEYS.bg), voice=jmtGet(JMT_KEYS.voiceReply)==='1';
+  var sbOn=!!(jmtGet(JMT_KEYS.sbUrl)&&jmtGet(JMT_KEYS.sbKey));
+  var h=[];
+  h.push('<div class="hd"><div><h2>الإعدادات</h2><small>تُحفظ على جهازك فقط</small></div></div>');
+  h.push(jmtBox('الذكاء الاصطناعي (Groq)',
+    '<small>'+(key?'المفتاح محفوظ — ينتهي بـ ••••'+esc(key.slice(-4)):'لم يُحفظ مفتاح بعد')+'</small>'+
+    '<input id="jm-key" type="password" autocomplete="off" placeholder="'+(key?'اتركه فارغاً للإبقاء على المفتاح الحالي':'gsk_...')+'" style="'+JMT_IN+';margin-top:8px">'+
+    '<input id="jm-model" type="text" dir="ltr" value="'+esc(model)+'" style="'+JMT_IN+'">'+
+    '<div id="jm-gst" style="font-size:12.5px;min-height:20px;margin-bottom:8px"></div>'+
+    jmtBtn('اختبار الاتصال','jmtTestGroq()','opacity:.85')+jmtBtn('حفظ','jmtSaveGroq()')+(key?jmtBtn('حذف المفتاح','jmtClearGroq()','background:#e5484d'):'')));
+  h.push(jmtBox('الصوت',
+    '<div class="set"><span class="grow">الرد الصوتي التلقائي<small>ينطق الذكاء الاصطناعي ردوده</small></span>'+
+    '<label class="switch"><input type="checkbox" aria-label="الرد الصوتي" '+(voice?'checked':'')+' onchange="jmtVoice(this.checked)"><span class="sw"></span></label></div>'+
+    '<small>المحادثة الصوتية الحرة تُفعَّل من الزر داخل شاشة المحادثة.</small>'));
+  h.push(jmtBox('الخلفية',
+    '<div style="display:flex;flex-wrap:wrap;gap:8px">'+JMT_BGS.map(function(b){
+      var on=(bg===b[0]);
+      return '<button onclick="jmtBg(\''+b[0]+'\')" style="padding:8px 14px;border-radius:99px;border:1.5px solid '+(on?'var(--a,#4361ee)':'var(--line,#dbe3f2)')+';background:'+(on?'var(--a,#4361ee)':'transparent')+';color:'+(on?'#fff':'inherit')+';font:inherit;cursor:pointer">'+b[1]+'</button>';
+    }).join('')+'</div>'));
+  h.push(jmtBox('Supabase ('+(sbOn?'مخصّص':'الافتراضي')+')',
+    '<small>تغيير المشروع يتطلب إعادة تحميل وتسجيل دخول جديد.</small>'+
+    '<input id="jm-sbu" type="text" dir="ltr" placeholder="https://xxxx.supabase.co" value="'+esc(jmtGet(JMT_KEYS.sbUrl))+'" style="'+JMT_IN+';margin-top:8px">'+
+    '<input id="jm-sbk" type="password" dir="ltr" autocomplete="off" placeholder="'+(sbOn?'اتركه فارغاً للإبقاء على المفتاح الحالي':'anon / publishable key')+'" style="'+JMT_IN+'">'+
+    jmtBtn('حفظ وإعادة التحميل','jmtSaveSb()')+(sbOn?jmtBtn('العودة للمشروع الافتراضي','jmtResetSb()','background:#e5484d'):'')));
+  h.push(jmtBox('الصيانة',
+    jmtBtn('تحديث التطبيق وتفريغ الكاش','jmtRefreshApp()','opacity:.85')+jmtBtn('مسح إعدادات هذا الجهاز','jmtReset()','background:#e5484d')+
+    '<small>مسح الإعدادات لا يحذف محاضراتك ولا حسابك.</small>'));
+  $('view').innerHTML=h.join('');
+}
+function jmtSaveGroq(){
+  var k=($('jm-key').value||'').trim(), m=($('jm-model').value||'').trim();
+  if(k){
+    if(!/^gsk_[A-Za-z0-9_-]{20,}$/.test(k)){ toast('المفتاح غير صالح — يجب أن يبدأ بـ gsk_'); return; }
+    if(!jmtSet(JMT_KEYS.groqKey,k)) return;
+  }
+  if(m && !/^[\w.\/:-]{3,80}$/.test(m)){ toast('اسم النموذج غير صالح'); return; }
+  jmtSet(JMT_KEYS.groqModel, (m && m!==APP_CONFIG.GROQ_MODEL) ? m : '');
+  toast('تم حفظ إعدادات الذكاء الاصطناعي '); vSettings();
+}
+function jmtClearGroq(){
+  if(!confirm('حذف مفتاح Groq من هذا الجهاز؟')) return;
+  jmtSet(JMT_KEYS.groqKey,''); toast('حُذف المفتاح'); vSettings();
+}
+function jmtTestGroq(){
+  var typed=($('jm-key').value||'').trim(), key=typed||jmtGet(JMT_KEYS.groqKey)||(APP_CONFIG.GROQ_API_KEY||'');
+  var st=$('jm-gst');
+  if(!key){ st.textContent='أدخل المفتاح أولاً'; return; }
+  st.textContent='جارٍ الاختبار…';
+  fetch('https://api.groq.com/openai/v1/models',{headers:{'Authorization':'Bearer '+key}})
+    .then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(j){
+        if(!r.ok){ st.textContent='فشل ('+r.status+'): '+((j.error&&j.error.message)||''); return; }
+        var ids=(j.data||[]).map(function(x){ return x.id; });
+        var m=($('jm-model').value||'').trim()||APP_CONFIG.GROQ_MODEL;
+        st.textContent='الاتصال ناجح'+(ids.indexOf(m)>-1?' والنموذج متاح':' — لكن النموذج «'+m+'» غير موجود في حسابك');
+      });
+    })
+    .catch(function(){ st.textContent='تعذّر الوصول للشبكة'; });
+}
+function jmtVoice(on){
+  jmtSet(JMT_KEYS.voiceReply, on?'1':'');
+  window.VOICE_AUTO_SPEAK = !!on || !!window.VLOOP;
+  toast(on?'فُعّل الرد الصوتي':'أُوقف الرد الصوتي');
+}
+function jmtBg(v){ jmtSet(JMT_KEYS.bg,v); jmtApplyBg(); vSettings(); }
+function jmtSaveSb(){
+  var u=($('jm-sbu').value||'').trim().replace(/\/$/,''), k=($('jm-sbk').value||'').trim();
+  if(!k) k=jmtGet(JMT_KEYS.sbKey);
+  if(u && !/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(u)){ toast('رابط Supabase غير صالح'); return; }
+  if(!!u !== !!k){ toast('أدخل الرابط والمفتاح معاً أو اتركهما فارغين'); return; }
+  jmtSet(JMT_KEYS.sbUrl,u); jmtSet(JMT_KEYS.sbKey,u?k:'');
+  toast('سيُعاد تحميل التطبيق…'); setTimeout(function(){ location.reload(); },900);
+}
+function jmtResetSb(){
+  if(!confirm('العودة إلى مشروع Supabase الافتراضي؟')) return;
+  jmtSet(JMT_KEYS.sbUrl,''); jmtSet(JMT_KEYS.sbKey,''); location.reload();
+}
+function jmtReset(){
+  if(!confirm('مسح إعدادات هذا الجهاز (المفتاح، النموذج، الصوت، الخلفية، Supabase)؟')) return;
+  Object.keys(JMT_KEYS).forEach(function(n){ jmtSet(JMT_KEYS[n],''); });
+  location.reload();
+}
+function jmtRefreshApp(){
+  var p=[];
+  if('serviceWorker' in navigator) p.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.map(function(r){ return r.unregister(); })); }));
+  if(window.caches) p.push(caches.keys().then(function(ks){ return Promise.all(ks.map(function(k){ return caches.delete(k); })); }));
+  Promise.all(p).catch(function(){}).then(function(){ location.reload(); });
+}
+jmtApplyBg();
+/* ===== /JMT_SETTINGS_V1 ===== */
 /* JMT_VLOOP_V1 */
 (function(){
   window.VLOOP = false;
@@ -1326,7 +1603,7 @@ IDB.init().then(function(){
   }
   window.toggleVLoop = function(){
     window.VLOOP = !window.VLOOP;
-    window.VOICE_AUTO_SPEAK = window.VLOOP;
+    window.VOICE_AUTO_SPEAK = window.VLOOP || localStorage.getItem('JAMI3ATI_VOICE_REPLY')==='1';
     if(typeof toast === "function"){
       toast(window.VLOOP ? "🎧 المحادثة الصوتية الحرة مفعّلة" : "تم إيقاف المحادثة الصوتية");
     }
@@ -1351,7 +1628,7 @@ IDB.init().then(function(){
   if(typeof origCloseOv === "function"){
     window.closeOv = function(){
       window.VLOOP = false;
-      window.VOICE_AUTO_SPEAK = false;
+      window.VOICE_AUTO_SPEAK = localStorage.getItem('JAMI3ATI_VOICE_REPLY')==='1';
       try{ if(window.recognition && window.isListening) window.recognition.stop(); }catch(e){}
       return origCloseOv.apply(this, arguments);
     };
@@ -1364,181 +1641,8 @@ IDB.init().then(function(){
 
 
 
-<!-- JAMI3ATI_FULL_SETTINGS_TAB -->
-<section id="tab-settings" class="jami3ati-settings-tab" data-bg="settings" style="display:none;padding:16px;max-width:760px;margin:0 auto;color:#f3f6fb">
-  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;border-bottom:1px solid rgba(255,255,255,.12);padding-bottom:10px">
-    <h2 style="margin:0;font-size:1.15rem">إعدادات جامعتي OS الكاملة</h2>
-    <button type="button" id="jsCloseSettingsTab" style="padding:6px 12px;border-radius:8px;border:1px solid #39435c;background:#1b2230;color:#fff;cursor:pointer">رجوع</button>
-  </div>
-  <div style="display:grid;gap:14px">
-    <div style="background:rgba(20,24,33,.92);border:1px solid #2d3548;border-radius:12px;padding:14px">
-      <div style="font-weight:700;margin-bottom:8px">الذكاء الاصطناعي (Groq)</div>
-      <label style="display:block;font-size:.85rem;margin-bottom:4px">مفتاح Groq API (محلي في localStorage فقط)</label>
-      <input id="jsCfgGroqKey" type="password" placeholder="gsk_..." style="width:100%;padding:9px;border-radius:8px;border:1px solid #39435c;background:#0c0f16;color:#fff;margin-bottom:10px;box-sizing:border-box">
-      <label style="display:block;font-size:.85rem;margin-bottom:4px">النموذج (Model)</label>
-      <input id="jsCfgGroqModel" type="text" placeholder="qwen/qwen3.8-27b" style="width:100%;padding:9px;border-radius:8px;border:1px solid #39435c;background:#0c0f16;color:#fff;box-sizing:border-box">
-    </div>
-    <div style="background:rgba(20,24,33,.92);border:1px solid #2d3548;border-radius:12px;padding:14px">
-      <div style="font-weight:700;margin-bottom:8px">الصوت والمحادثة الحرة</div>
-      <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><input id="jsCfgVoiceReply" type="checkbox"> <span>تفعيل الرد الصوتي التلقائي (TTS)</span></label>
-      <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><input id="jsCfgAutoSend" type="checkbox"> <span>إرسال تلقائي بعد التسجيل الصوتي</span></label>
-      <label style="display:flex;align-items:center;gap:8px"><input id="jsCfgVloop" type="checkbox"> <span>تفعيل وضع المحادثة الحرة (VLOOP)</span></label>
-    </div>
-    <div style="background:rgba(20,24,33,.92);border:1px solid #2d3548;border-radius:12px;padding:14px">
-      <div style="font-weight:700;margin-bottom:8px">الواجهة والخلفيات (data-bg)</div>
-      <input id="jsCfgBg" type="text" placeholder="default / gates / chat" style="width:100%;padding:9px;border-radius:8px;border:1px solid #39435c;background:#0c0f16;color:#fff;box-sizing:border-box">
-    </div>
-    <div style="background:rgba(20,24,33,.92);border:1px solid #2d3548;border-radius:12px;padding:14px">
-      <div style="font-weight:700;margin-bottom:8px">الربط السحابي (Supabase) والكاش</div>
-      <input id="jsCfgSbUrl" type="text" placeholder="https://xxxx.supabase.co" style="width:100%;padding:9px;border-radius:8px;border:1px solid #39435c;background:#0c0f16;color:#fff;margin-bottom:10px;box-sizing:border-box">
-      <input id="jsCfgSbKey" type="password" placeholder="anon key" style="width:100%;padding:9px;border-radius:8px;border:1px solid #39435c;background:#0c0f16;color:#fff;box-sizing:border-box">
-      <div id="jsCfgStatus" style="margin-top:10px;font-size:.85rem;color:#93c5fd"></div>
-    </div>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end">
-      <button type="button" id="jsCfgTestGroq" style="padding:9px 14px;border-radius:8px;border:1px solid #3b82f6;background:#172554;color:#fff;cursor:pointer">اختبار Groq الآن</button>
-      <button type="button" id="jsCfgReset" style="padding:9px 14px;border-radius:8px;border:1px solid #7f1d1d;background:#450a0a;color:#fecaca;cursor:pointer">مسح الإعدادات المحلية</button>
-      <button type="button" id="jsCfgSave" style="padding:9px 16px;border-radius:8px;border:0;background:#2563eb;color:#fff;font-weight:700;cursor:pointer">حفظ كل الإعدادات</button>
-    </div>
-  </div>
-</section>
 
-<script>
-(function(){
-  const KEYS = {
-    groqKey: 'GROQ_API_KEY',
-    groqModel: 'GROQ_MODEL',
-    voiceReply: 'JAMI3ATI_VOICE_REPLY',
-    autoSend: 'JAMI3ATI_AUTO_SEND',
-    vloop: 'JAMI3ATI_VLOOP',
-    bg: 'JAMI3ATI_BG',
-    sbUrl: 'SUPABASE_URL_OVERRIDE',
-    sbKey: 'SUPABASE_ANON_KEY_OVERRIDE'
-  };
-  window.getGroqApiKey = () => (localStorage.getItem(KEYS.groqKey) || (window.APP_CONFIG && window.APP_CONFIG.GROQ_API_KEY) || '').trim();
-  window.getGroqModel = () => (localStorage.getItem(KEYS.groqModel) || (window.APP_CONFIG && window.APP_CONFIG.GROQ_MODEL) || 'qwen/qwen3.8-27b').trim();
 
-  const origFetch = window.fetch.bind(window);
-  window.fetch = function(input, init) {
-    try {
-      const url = typeof input === 'string' ? input : (input && input.url) || '';
-      if (url.includes('api.groq.com')) {
-        const key = window.getGroqApiKey();
-        init = Object.assign({}, init);
-        const headers = new Headers(init.headers || (typeof input !== 'string' && input.headers) || {});
-        if (key) headers.set('Authorization', 'Bearer ' + key);
-        if (init.body && typeof init.body === 'string' && url.includes('/chat/completions')) {
-          const parsed = JSON.parse(init.body);
-          if (!parsed.model) parsed.model = window.getGroqModel();
-          init.body = JSON.stringify(parsed);
-        }
-        init.headers = headers;
-      }
-    } catch (_) {}
-    return origFetch(input, init).then(async (res) => {
-      try {
-        const url = typeof input === 'string' ? input : (input && input.url) || '';
-        if (url.includes('api.groq.com') && !res.ok) {
-          const txt = await res.clone().text();
-          window.__LAST_GROQ_ERROR__ = 'HTTP ' + res.status + ': ' + txt.slice(0, 220);
-        }
-      } catch (_) {}
-      return res;
-    });
-  };
-
-  function openSettingsTab() {
-    const sec = document.getElementById('tab-settings');
-    if (!sec) return;
-    document.querySelectorAll('section[id^="tab-"]').forEach((el) => {
-      if (el !== sec) {
-        if (el.dataset.prevDisplay === undefined) el.dataset.prevDisplay = el.style.display || '';
-        el.style.display = 'none';
-      }
-    });
-    sec.style.display = 'block';
-    const bg = localStorage.getItem(KEYS.bg);
-    if (bg) (document.getElementById('view') || document.body).setAttribute('data-bg', bg);
-    loadForm();
-  }
-
-  function closeSettingsTab() {
-    const sec = document.getElementById('tab-settings');
-    if (sec) sec.style.display = 'none';
-    document.querySelectorAll('section[id^="tab-"]').forEach((el) => {
-      if (el !== sec && el.dataset.prevDisplay !== undefined) el.style.display = el.dataset.prevDisplay;
-    });
-  }
-
-  function loadForm() {
-    const $ = (id) => document.getElementById(id);
-    if ($('jsCfgGroqKey')) $('jsCfgGroqKey').value = localStorage.getItem(KEYS.groqKey) || '';
-    if ($('jsCfgGroqModel')) $('jsCfgGroqModel').value = window.getGroqModel();
-    if ($('jsCfgVoiceReply')) $('jsCfgVoiceReply').checked = localStorage.getItem(KEYS.voiceReply) === '1';
-    if ($('jsCfgAutoSend')) $('jsCfgAutoSend').checked = localStorage.getItem(KEYS.autoSend) === '1';
-    if ($('jsCfgVloop')) $('jsCfgVloop').checked = localStorage.getItem(KEYS.vloop) === '1';
-    if ($('jsCfgBg')) $('jsCfgBg').value = localStorage.getItem(KEYS.bg) || '';
-    if ($('jsCfgSbUrl')) $('jsCfgSbUrl').value = localStorage.getItem(KEYS.sbUrl) || '';
-    if ($('jsCfgSbKey')) $('jsCfgSbKey').value = localStorage.getItem(KEYS.sbKey) || '';
-    if ($('jsCfgStatus')) $('jsCfgStatus').textContent = window.__LAST_GROQ_ERROR__ || (window.getGroqApiKey() ? 'مفتاح Groq محلي مضبوط' : 'لا يوجد مفتاح Groq محفوظ');
-  }
-
-  function bindUI() {
-    const navHost = document.querySelector('nav, .tabs, .tab-bar, header');
-    if (navHost && !document.getElementById('jsOpenSettingsTab')) {
-      const btn = document.createElement('button');
-      btn.id = 'jsOpenSettingsTab';
-      btn.type = 'button';
-      btn.textContent = 'الإعدادات';
-      btn.style.cssText = 'padding:6px 12px;border-radius:8px;border:1px solid #39435c;background:#141821;color:#fff;cursor:pointer';
-      btn.onclick = openSettingsTab;
-      navHost.appendChild(btn);
-    }
-    const closeBtn = document.getElementById('jsCloseSettingsTab');
-    if (closeBtn) closeBtn.onclick = closeSettingsTab;
-    const saveBtn = document.getElementById('jsCfgSave');
-    if (saveBtn) saveBtn.onclick = () => {
-      const $ = (id) => document.getElementById(id);
-      const gk = ($('jsCfgGroqKey').value || '').trim();
-      if (gk) localStorage.setItem(KEYS.groqKey, gk); else localStorage.removeItem(KEYS.groqKey);
-      localStorage.setItem(KEYS.groqModel, ($('jsCfgGroqModel').value || 'qwen/qwen3.8-27b').trim());
-      localStorage.setItem(KEYS.voiceReply, $('jsCfgVoiceReply').checked ? '1' : '0');
-      localStorage.setItem(KEYS.autoSend, $('jsCfgAutoSend').checked ? '1' : '0');
-      localStorage.setItem(KEYS.vloop, $('jsCfgVloop').checked ? '1' : '0');
-      const bg = ($('jsCfgBg').value || '').trim();
-      if (bg) localStorage.setItem(KEYS.bg, bg); else localStorage.removeItem(KEYS.bg);
-      const sbu = ($('jsCfgSbUrl').value || '').trim();
-      const sbk = ($('jsCfgSbKey').value || '').trim();
-      if (sbu) localStorage.setItem(KEYS.sbUrl, sbu); else localStorage.removeItem(KEYS.sbUrl);
-      if (sbk) localStorage.setItem(KEYS.sbKey, sbk); else localStorage.removeItem(KEYS.sbKey);
-      $('jsCfgStatus').textContent = 'تم حفظ جميع الإعدادات محلياً.';
-    };
-    const resetBtn = document.getElementById('jsCfgReset');
-    if (resetBtn) resetBtn.onclick = () => {
-      Object.values(KEYS).forEach((k) => localStorage.removeItem(k));
-      loadForm();
-      document.getElementById('jsCfgStatus').textContent = 'تم مسح الإعدادات المحلية.';
-    };
-    const testBtn = document.getElementById('jsCfgTestGroq');
-    if (testBtn) testBtn.onclick = async () => {
-      const st = document.getElementById('jsCfgStatus');
-      const key = window.getGroqApiKey();
-      if (!key) { st.textContent = 'أدخل مفتاح Groq أولاً ثم احفظ.'; return; }
-      st.textContent = 'جاري الاختبار...';
-      try {
-        const r = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: 'Bearer ' + key } });
-        st.textContent = r.ok ? 'اتصال Groq ناجح (HTTP 200).' : ('فشل الاتصال: HTTP ' + r.status);
-      } catch (e) {
-        st.textContent = 'خطأ شبكة: ' + e.message;
-      }
-    };
-  }
-  window.openJami3atiSettings = openSettingsTab;
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindUI);
-  else bindUI();
-})();
-</script>
-
-<!-- /JAMI3ATI_FULL_SETTINGS_TAB -->
-
+<script>try{document.body.setAttribute('data-bg',localStorage.getItem('JAMI3ATI_BG')||'')}catch(e){}</script>
 </body>
 </html>
