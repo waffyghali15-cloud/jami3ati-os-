@@ -52,7 +52,7 @@ async function startOralExam() {
     ORAL = { active: true, lec: l, qs: qs, i: 0, log: [], busy: false, summary: false };
     ldHide();
     cOral();
-    if (typeof speakText === 'function') speakText(qs[0].q);
+    if (typeof speakText === 'function') speakText(qs[0].q, null, { styleKey: 'exam' });
   } catch (e) {
     ldHide();
     toast('❌ ' + (e.message || e), 4500);
@@ -68,7 +68,7 @@ function renderOralStep(box) {
     '<div class="bar"><i style="width:' + Math.round((ORAL.i / ORAL.qs.length) * 100) + '%"></i></div>' +
     '<div class="card" style="margin-top:10px">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>👨‍🏫 سؤال الأستاذ:</b>' +
-        '<button type="button" class="x-btn" onclick="speakText(ORAL.qs[ORAL.i].q)">🔊 استماع</button></div>' +
+        '<button type="button" class="x-btn" onclick="speakText(ORAL.qs[ORAL.i].q,null,{styleKey:\'exam\'})">🔊 استماع</button></div>' +
       '<p class="q-text" style="margin:4px 0 0">' + esc(q.q) + '</p>' +
     '</div>' +
     '<div class="card">' +
@@ -104,7 +104,7 @@ async function submitOralAns() {
     ORAL.busy = false;
     cOral();
     if (ORAL.active && ORAL.qs[ORAL.i] && typeof speakText === 'function') {
-      setTimeout(function () { if (ORAL && ORAL.active && ORAL.qs[ORAL.i]) speakText(ORAL.qs[ORAL.i].q); }, 350);
+      setTimeout(function () { if (ORAL && ORAL.active && ORAL.qs[ORAL.i]) speakText(ORAL.qs[ORAL.i].q, null, { styleKey: 'exam' }); }, 350);
     }
   } catch (e) {
     ORAL.busy = false;
@@ -125,7 +125,7 @@ function finishOralExam() {
   }
   bump(Math.max(1, Math.round(avg / 20)));
   persistData();
-  if (typeof speakText === 'function') speakText('انتهى الامتحان الشفهي. علامتك النهائية هي ' + avg + ' من مئة.');
+  if (typeof speakText === 'function') speakText('انتهى الامتحان الشفهي. علامتك النهائية هي ' + avg + ' من مئة.', null, { styleKey: 'exam' });
   cOral();
 }
 

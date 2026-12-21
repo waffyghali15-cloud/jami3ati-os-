@@ -39,13 +39,27 @@ function playAlarmTone() { for (var i = 0; i < 3; i++) playBeep(1000, 0.16, i * 
 
 document.addEventListener('click', function () { getAudioCtx(); }, { once: true });
 
-function speakText(text, cb) {
-  if (!window.speechSynthesis) { if (cb) cb(); return; }
-  speechSynthesis.cancel();
-  var tk = ++_ttsToken;
-  var clean = String(text || '').replace(/[#*_`>]/g, ' ').replace(/\s+/g, ' ').slice(0, 1500);
+var _cachedVoices = [];
+function _refreshBrowserVoices() {
+  try {
+    if (window.speechSynthesis && window.speechSynthesis.getVoices) {
+      _cachedVoices = window.speechSynthesis.getVoices() || [];
+    }
+  } catch (e) {}
+}
+if (typeof window !== 'undefined' && window.speechSynthesis) {
+  _refreshBrowserVoices();
+  if (typeof window.speechSynthesis.addEventListener === 'function') {
+    window.speechSynthesis.addEventListener('voiceschanged', _refreshBrowserVoices);
+  }
+}
+
+function _speakBrowserFallback(text, tk, cb, rate) {
+  if (!window.speechSynthesis || tk !== _ttsToken) { if (cb && tk === _ttsToken) cb(); return; }
+  window.speechSynthesis.cancel();
+  var clean = String(text || '').replace(/```[\s\S]*?```/g, ' مثال برمجي. ').replace(/[#*_`>]/g, ' ').replace(/\s+/g, ' ').slice(0, 1500);
   var parts = clean.match(/[^.!?؟۔\n]+[.!?؟۔]?/g) || [clean];
-  var vs = speechSynthesis.getVoices();
+  var vs = (_cachedVoices && _cachedVoices.length) ? _cachedVoices : (window.speechSynthesis.getVoices() || []);
   var v = vs.filter(function (x) { return /^ar/i.test(x.lang); })[0];
   var i = 0;
 
@@ -57,17 +71,39 @@ function speakText(text, cb) {
     var u = new SpeechSynthesisUtterance(p);
     u.lang = v ? v.lang : 'ar-SA';
     if (v) u.voice = v;
-    u.rate = 1.02;
+    u.rate = rate || 1.02;
     u.onend = next;
     u.onerror = next;
-    speechSynthesis.speak(u);
+    window.speechSynthesis.speak(u);
   }
   next();
 }
 
+function speakText(text, cb, opt) {
+  opt = opt || {};
+  stopSpeaking();
+  var tk = _ttsToken;
+  var rate = opt.rate || 1.02;
+
+  if (!opt.forceBrowser && typeof GeminiTTS !== 'undefined' && (GeminiTTS.isActive() || opt.forceGemini)) {
+    var started = GeminiTTS.speak(
+      text,
+      opt,
+      function () { if (tk === _ttsToken && cb) cb(); },
+      function () {
+        if (tk !== _ttsToken) return;
+        _speakBrowserFallback(text, tk, cb, rate);
+      }
+    );
+    if (started) return;
+  }
+  _speakBrowserFallback(text, tk, cb, rate);
+}
+
 function stopSpeaking() {
   _ttsToken++;
-  if (window.speechSynthesis) speechSynthesis.cancel();
+  if (typeof GeminiTTS !== 'undefined' && GeminiTTS.stop) GeminiTTS.stop();
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
 }
 
 function toggleVoiceInput(targetInputId, onDone) {
@@ -248,7 +284,7 @@ function vmOpen() {
   p.innerHTML =
     '<div class="vm-top">' +
       '<button type="button" class="x-btn danger" onclick="vmStop()">✕ إنهاء</button>' +
-      '<b>وضع الصوت الحي</b>' +
+      '<b>وضع الصوت الحي' + ((typeof GeminiTTS !== 'undefined' && GeminiTTS.isActive()) ? ' · ✨ Gemini' : '') + '</b>' +
       '<span class="chip" id="vm-lat">⚡ —</span>' +
     '</div>' +
     '<div class="vm-mid"><div id="vm-st"></div><canvas id="vm-cv" width="640" height="240"></canvas><div id="vm-tx"></div></div>' +

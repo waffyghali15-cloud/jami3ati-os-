@@ -66,12 +66,8 @@ function vSettings() {
       '</div>' +
     '</div>' +
 
-    /* الصوت */
-    '<div class="card">' +
-      '<b style="display:block;margin-bottom:8px">الصوت</b>' +
-      '<div class="set" style="margin-bottom:4px"><span class="grow">الرد الصوتي التلقائي<small>ينطق المساعد ردوده تلقائياً</small></span>' +
-      '<label class="switch"><input type="checkbox" ' + (voice ? 'checked' : '') + ' onchange="jmtVoice(this.checked)"><span class="sw"></span></label></div>' +
-    '</div>' +
+    /* الصوت وأصوات Gemini الحديثة */
+    renderVoiceSettingsCard(voice) +
 
     /* Supabase */
     '<div class="card">' +
@@ -136,6 +132,94 @@ function jmtTestGroq() {
       });
     })
     .catch(function () { st.textContent = '❌ تعذّر الوصول للشبكة'; });
+}
+
+function renderVoiceSettingsCard(voice) {
+  var hasG = typeof GeminiTTS !== 'undefined';
+  var cfg = hasG ? GeminiTTS.getConfig() : { engine: 'browser', model: 'gemini-3.8-flash-lite-tts', voice: 'Charon', voice2: 'Zephyr', styleKey: 'professor' };
+  var st = hasG ? GeminiTTS.statusInfo() : { mode: 'browser', ready: true, label: 'صوت المتصفح' };
+  var cacheN = hasG ? GeminiTTS.cacheCount() : 0;
+  var voices = (hasG && typeof GEMINI_VOICES !== 'undefined') ? GEMINI_VOICES : [];
+  var models = (hasG && typeof GEMINI_TTS_MODELS !== 'undefined') ? GEMINI_TTS_MODELS : [];
+  var styles = (hasG && typeof GEMINI_TTS_STYLES !== 'undefined') ? GEMINI_TTS_STYLES : {};
+  var isGemini = cfg.engine !== 'browser';
+
+  return '<div class="card">' +
+    '<div class="hd" style="margin-bottom:8px"><b>الصوت وأصوات Gemini الحديثة</b>' +
+      '<span class="chip ' + (st.ready && st.mode !== 'browser' ? 'ok' : (st.mode === 'fallback' ? '' : 'ok')) + '">' +
+      (st.mode === 'gateway' ? '☁️ Gateway' : st.mode === 'direct' ? '✨ Gemini' : st.mode === 'browser' ? '📱 أوفلاين' : '⚠ يحتاج مفتاح') +
+      '</span></div>' +
+    '<div class="set" style="margin-bottom:10px"><span class="grow">الرد الصوتي التلقائي<small>ينطق المساعد ردوده تلقائياً</small></span>' +
+      '<label class="switch"><input type="checkbox" ' + (voice ? 'checked' : '') + ' onchange="jmtVoice(this.checked)"><span class="sw"></span></label></div>' +
+    '<div class="row-wrap" style="margin-bottom:8px">' +
+      '<button type="button" class="pill ' + (isGemini ? 'on' : '') + '" onclick="jmtTtsSet(JMT_KEYS.ttsEngine,\'gemini\')">✨ أصوات Gemini الحديثة</button>' +
+      '<button type="button" class="pill ' + (!isGemini ? 'on' : '') + '" onclick="jmtTtsSet(JMT_KEYS.ttsEngine,\'browser\')">📱 صوت المتصفح (أوفلاين)</button>' +
+    '</div>' +
+    '<small style="display:block;margin-bottom:10px;color:var(--m)">' + esc(st.label) + '</small>' +
+    (isGemini
+      ? fld('نموذج الصوت', '<select class="in" id="jm-tts-model" onchange="jmtTtsSet(JMT_KEYS.ttsModel,this.value)">' +
+          models.map(function (m) {
+            return '<option value="' + esc(m.id) + '" ' + (cfg.model === m.id ? 'selected' : '') + '>' + esc(m.label) + '</option>';
+          }).join('') +
+        '</select>') +
+        fld('الصوت الأساسي (للمحادثة والأستاذ الشفهي)', '<select class="in" id="jm-tts-voice" onchange="jmtTtsSet(JMT_KEYS.ttsVoice,this.value)">' +
+          voices.map(function (v) {
+            return '<option value="' + esc(v.id) + '" ' + (cfg.voice === v.id ? 'selected' : '') + '>' + esc(v.name) + ' · ' + esc(v.gender) + ' (' + esc(v.role) + ')</option>';
+          }).join('') +
+        '</select>') +
+        fld('صوت المذيع الثاني (للبودكاست الثنائي)', '<select class="in" id="jm-tts-voice2" onchange="jmtTtsSet(JMT_KEYS.ttsVoice2,this.value)">' +
+          voices.map(function (v) {
+            return '<option value="' + esc(v.id) + '" ' + (cfg.voice2 === v.id ? 'selected' : '') + '>' + esc(v.name) + ' · ' + esc(v.gender) + '</option>';
+          }).join('') +
+        '</select>') +
+        fld('نبرة وأسلوب الإلقاء', '<select class="in" id="jm-tts-style" onchange="jmtTtsSet(JMT_KEYS.ttsStyle,this.value)">' +
+          Object.keys(styles).map(function (k) {
+            return '<option value="' + esc(k) + '" ' + (cfg.styleKey === k ? 'selected' : '') + '>' + esc(styles[k].label) + '</option>';
+          }).join('') +
+        '</select>') +
+        '<div id="jm-tts-st" style="font-size:12px;min-height:18px;margin-bottom:8px;color:var(--a)"></div>' +
+        '<div class="row-wrap">' +
+          '<button type="button" class="btn sm" onclick="jmtTtsPreview()">🔊 تجربة الصوت</button>' +
+          '<button type="button" class="btn g sm" onclick="stopSpeaking()">⏹ إيقاف</button>' +
+          (!st.ready ? '<button type="button" class="btn g sm" onclick="openTool(\'ai\')">🔑 مفتاح Gemini</button>' : '') +
+          (cacheN ? '<button type="button" class="btn g sm" onclick="jmtClearTtsCache()">🧹 مسح الكاش (' + cacheN + ')</button>' : '') +
+        '</div>'
+      : '<button type="button" class="btn g sm" onclick="speakText(\'مرحباً بك في جامعتي، أنا مساعدك الدراسي الذكي.\',null,{forceBrowser:true})">🔊 تجربة صوت المتصفح</button>') +
+  '</div>';
+}
+
+function jmtTtsSet(key, val) {
+  jmtSet(key, val);
+  vSettings();
+}
+
+function jmtTtsPreview() {
+  var stEl = $('jm-tts-st');
+  if (typeof GeminiTTS === 'undefined') return;
+  if (!GeminiTTS.isActive()) {
+    if (stEl) stEl.textContent = '⚠ أضف مفتاح Gemini (أو فعّل ai-gateway) لتجربة أصوات Gemini الحديثة';
+    speakText('مرحباً بك في جامعتي، أعمل حالياً بصوت المتصفح.', null, { forceBrowser: true });
+    return;
+  }
+  var cfg = GeminiTTS.getConfig();
+  var sample = 'أهلاً بك في جامعتي. أنا صوت ' + cfg.voice + ' من جيمناي، جاهز لمساعدتك في المذاكرة وشرح المحاضرات بوضوح.';
+  if (stEl) stEl.textContent = '⏳ جارٍ توليد عيّنة بصوت ' + cfg.voice + '…';
+  GeminiTTS.speak(
+    sample,
+    { model: cfg.model, voice: cfg.voice, styleKey: cfg.styleKey, noCache: true },
+    function () { if (stEl) stEl.textContent = '✅ تم تشغيل صوت ' + cfg.voice + ' (' + cfg.model + ')'; },
+    function (reason) {
+      if (stEl) stEl.textContent = '⚠ تعذّر الاتصال بـ Gemini (' + (reason || '') + ') — تحقق من المفتاح أو VPN أو البوابة';
+    }
+  );
+}
+
+function jmtClearTtsCache() {
+  if (typeof GeminiTTS === 'undefined') return;
+  GeminiTTS.clearCache().then(function (n) {
+    toast('تم مسح ' + n + ' مقطع صوتي من الذاكرة المحلية ✓');
+    vSettings();
+  });
 }
 
 function jmtVoice(on) {
