@@ -78,8 +78,22 @@ function finishAuthSession(userObj) {
   ]).then(function (res) {
     var localData = res[0];
     var cloudRow = res[1];
-    if (cloudRow && cloudRow.payload && (!localData || (cloudRow.payload.updatedAt || 0) >= (localData.updatedAt || 0))) {
+    if (cloudRow && cloudRow.payload && (!localData || (cloudRow.payload.updatedAt || 0) > (localData.updatedAt || 0))) {
       STATE.data = Object.assign(emptyUserData(), cloudRow.payload);
+      if (localData && Array.isArray(localData.lectures)) {
+        (STATE.data.lectures || []).forEach(function (cl) {
+          var loc = localData.lectures.find(function (x) {
+            return x.id === cl.id || (x.title === cl.title && (x.subject || '') === (cl.subject || ''));
+          });
+          if (loc) {
+            cl.pdfId = cl.pdfId || loc.pdfId || null;
+            cl.thumb = cl.thumb || loc.thumb || null;
+            cl.img = cl.img || loc.img || null;
+            cl.hl = Object.assign({}, loc.hl || {}, cl.hl || {});
+            cl.chat = (cl.chat && cl.chat.length) ? cl.chat : (loc.chat || []);
+          }
+        });
+      }
       if (cloudRow.profile && cloudRow.profile.name) STATE.user = Object.assign(STATE.user, cloudRow.profile);
       IDB.set('jmt_data_' + userObj.id, STATE.data, 'kv');
       STATE.syncState = 'synced';
