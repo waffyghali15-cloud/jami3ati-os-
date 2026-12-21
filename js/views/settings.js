@@ -1,0 +1,201 @@
+/* ============================================================================
+   تبويب الإعدادات والحساب الموحّد (مفاتيح، صوت، ألوان، مزامنة، مسح شامل، خروج)
+============================================================================ */
+var JMT_BGS = [['', 'الافتراضية'], ['aurora', 'أورورا'], ['sunset', 'غروب'], ['forest', 'غابة'], ['mono', 'رمادي']];
+
+function jmtGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+function jmtSet(k, v) {
+  try {
+    if (!v) localStorage.removeItem(k);
+    else localStorage.setItem(k, v);
+    return true;
+  } catch (e) { toast('تعذّر الحفظ في هذا المتصفح'); return false; }
+}
+
+function vSettings() {
+  setTopbar(
+    'الإعدادات والحساب',
+    '<button type="button" class="tb-btn" onclick="go(\'home\')">← رجوع</button>',
+    '<button type="button" class="tb-btn danger" onclick="requestAppExit()">خروج</button>'
+  );
+
+  var u = STATE.user, d = getData();
+  var theme = document.documentElement.getAttribute('data-theme');
+  var key = jmtGet(JMT_KEYS.groqKey);
+  var model = jmtGet(JMT_KEYS.groqModel) || APP_CONFIG.GROQ_MODEL;
+  var bg = jmtGet(JMT_KEYS.bg);
+  var voice = jmtGet(JMT_KEYS.voiceReply) === '1';
+  var sbOn = !!(jmtGet(JMT_KEYS.sbUrl) && jmtGet(JMT_KEYS.sbKey));
+
+  $('view').innerHTML =
+    /* بطاقة الحساب */
+    '<div class="card">' +
+      '<div class="hd" style="margin-bottom:8px"><div><b style="font-size:16px">' + esc(u.name) + '</b><small style="display:block">' + esc(u.email) + '</small></div>' +
+      '<span class="tag ' + (u.localOnly ? 'w' : 'g') + '">' + (u.localOnly ? 'محلي' : 'سحابي') + '</span></div>' +
+      '<div class="stat3" style="margin:6px 0 10px"><div><b>' + d.lectures.length + '</b>محاضرة</div><div><b>' + d.chats.length + '</b>محادثة</div><div><b>' + d.myQuestions.length + '</b>سؤال</div></div>' +
+      (!u.localOnly ? '<button type="button" class="btn g" onclick="scheduleCloudSync();toast(\'تمت المزامنة السحابية ✓\')">☁️ مزامنة سحابية فورية</button>' : '') +
+    '</div>' +
+
+    /* المظهر والألوان (متزامنة مع الأعلى والأسفل) */
+    '<div class="card">' +
+      '<b style="display:block;margin-bottom:10px">المظهر والألوان</b>' +
+      '<div class="set" style="margin-bottom:10px"><span class="ic">' + (theme === 'dark' ? '🌙' : '☀️') + '</span><span class="grow">الوضع الداكن</span>' +
+        '<label class="switch"><input type="checkbox" ' + (theme === 'dark' ? 'checked' : '') + ' onchange="toggleTheme()"><span class="sw"></span></label></div>' +
+      '<small style="display:block;margin-bottom:6px">لون الخلفية والأشرطة (أعلى وأسفل):</small>' +
+      '<div class="row-wrap">' + JMT_BGS.map(function (b) {
+        return '<button type="button" class="pill ' + (bg === b[0] ? 'on' : '') + '" onclick="jmtBg(\'' + b[0] + '\')">' + b[1] + '</button>';
+      }).join('') + '</div>' +
+    '</div>' +
+
+    /* إعدادات الذكاء الاصطناعي */
+    '<div class="card">' +
+      '<b style="display:block;margin-bottom:6px">الذكاء الاصطناعي (Groq)</b>' +
+      '<small>' + (key ? 'المفتاح محفوظ — ينتهي بـ ••••' + esc(key.slice(-4)) : 'لم يُحفظ مفتاح بعد (يُحفظ محلياً فقط)') + '</small>' +
+      '<input id="jm-key" class="in" type="password" autocomplete="off" placeholder="' + (key ? 'اتركه فارغاً للإبقاء على المفتاح الحالي' : 'gsk_...') + '" style="margin:8px 0">' +
+      '<input id="jm-model" class="in" type="text" dir="ltr" value="' + esc(model) + '" style="margin-bottom:8px">' +
+      '<div id="jm-gst" style="font-size:12px;min-height:18px;margin-bottom:8px;color:var(--a)"></div>' +
+      '<div class="row" style="margin-bottom:8px">' +
+        '<button type="button" class="btn g" onclick="jmtTestGroq()">اختبار</button>' +
+        '<button type="button" class="btn" onclick="jmtSaveGroq()">حفظ</button>' +
+      '</div>' +
+      '<div class="row">' +
+        '<button type="button" class="btn g sm" onclick="openTool(\'ai\')">🧠 مزوّدون إضافيون</button>' +
+        (key ? '<button type="button" class="btn d sm" onclick="jmtClearGroq()">حذف المفتاح</button>' : '') +
+      '</div>' +
+    '</div>' +
+
+    /* الصوت */
+    '<div class="card">' +
+      '<b style="display:block;margin-bottom:8px">الصوت</b>' +
+      '<div class="set" style="margin-bottom:4px"><span class="grow">الرد الصوتي التلقائي<small>ينطق المساعد ردوده تلقائياً</small></span>' +
+      '<label class="switch"><input type="checkbox" ' + (voice ? 'checked' : '') + ' onchange="jmtVoice(this.checked)"><span class="sw"></span></label></div>' +
+    '</div>' +
+
+    /* Supabase */
+    '<div class="card">' +
+      '<b style="display:block;margin-bottom:6px">Supabase (' + (sbOn ? 'مخصّص' : 'الافتراضي') + ')</b>' +
+      '<input id="jm-sbu" class="in" type="text" dir="ltr" placeholder="https://xxxx.supabase.co" value="' + esc(jmtGet(JMT_KEYS.sbUrl)) + '" style="margin-bottom:8px">' +
+      '<input id="jm-sbk" class="in" type="password" dir="ltr" autocomplete="off" placeholder="' + (sbOn ? 'اتركه فارغاً للإبقاء على المفتاح' : 'anon / publishable key') + '" style="margin-bottom:8px">' +
+      '<div class="row">' +
+        '<button type="button" class="btn" onclick="jmtSaveSb()">حفظ وإعادة تحميل</button>' +
+        (sbOn ? '<button type="button" class="btn d" onclick="jmtResetSb()">الافتراضي</button>' : '') +
+      '</div>' +
+    '</div>' +
+
+    /* الصيانة والخروج المؤكّد */
+    '<div class="card">' +
+      '<b style="display:block;margin-bottom:8px">الصيانة والخروج</b>' +
+      '<button type="button" class="btn g" style="margin-bottom:8px" onclick="jmtRefreshApp()">🔄 تحديث التطبيق وتفريغ الكاش</button>' +
+      '<button type="button" class="btn d" style="margin-bottom:8px" onclick="jmtReset()">🧹 مسح جميع المفاتيح والإعدادات المحلية</button>' +
+      '<div class="row">' +
+        '<button type="button" class="btn d" onclick="logout()">🚪 تسجيل الخروج</button>' +
+        '<button type="button" class="btn g" onclick="requestAppExit()">✕ إغلاق التطبيق</button>' +
+      '</div>' +
+    '</div>';
+}
+
+function jmtSaveGroq() {
+  var k = ($('jm-key').value || '').trim(), m = ($('jm-model').value || '').trim();
+  if (k) {
+    if (!/^gsk_[A-Za-z0-9_-]{20,}$/.test(k)) { toast('المفتاح غير صالح — يجب أن يبدأ بـ gsk_'); return; }
+    if (!jmtSet(JMT_KEYS.groqKey, k)) return;
+  }
+  if (m && !/^[\w.\/:-]{3,80}$/.test(m)) { toast('اسم النموذج غير صالح'); return; }
+  jmtSet(JMT_KEYS.groqModel, (m && m !== APP_CONFIG.GROQ_MODEL) ? m : '');
+  resetLlmCooldowns();
+  toast('تم حفظ إعدادات الذكاء الاصطناعي ✓');
+  vSettings();
+}
+
+function jmtClearGroq() {
+  openConfirmModal({
+    title: 'حذف مفتاح Groq',
+    message: 'هل تريد حذف مفتاح Groq من هذا الجهاز؟',
+    confirmText: 'حذف',
+    cancelText: 'إلغاء',
+    danger: true,
+    onConfirm: function () { jmtSet(JMT_KEYS.groqKey, ''); toast('تم حذف المفتاح'); vSettings(); }
+  });
+}
+
+function jmtTestGroq() {
+  var typed = ($('jm-key').value || '').trim();
+  var key = typed || jmtGet(JMT_KEYS.groqKey) || (APP_CONFIG.GROQ_API_KEY || '');
+  var st = $('jm-gst');
+  if (!key) { st.textContent = 'أدخل المفتاح أولاً'; return; }
+  st.textContent = 'جارٍ الاختبار…';
+  fetch('https://api.groq.com/openai/v1/models', { headers: { 'Authorization': 'Bearer ' + key } })
+    .then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { st.textContent = 'فشل (' + r.status + '): ' + ((j.error && j.error.message) || ''); return; }
+        var ids = (j.data || []).map(function (x) { return x.id; });
+        var m = ($('jm-model').value || '').trim() || APP_CONFIG.GROQ_MODEL;
+        st.textContent = '✅ الاتصال ناجح' + (ids.indexOf(m) > -1 ? ' والنموذج متاح' : ' — النموذج «' + m + '» غير متوفر في حسابك');
+      });
+    })
+    .catch(function () { st.textContent = '❌ تعذّر الوصول للشبكة'; });
+}
+
+function jmtVoice(on) {
+  jmtSet(JMT_KEYS.voiceReply, on ? '1' : '');
+  VOICE_AUTO_SPEAK = !!on;
+  toast(on ? 'فُعّل الرد الصوتي' : 'أُوقف الرد الصوتي');
+}
+
+function jmtBg(v) {
+  jmtSet(JMT_KEYS.bg, v);
+  applyTheme();
+  vSettings();
+}
+
+function jmtSaveSb() {
+  var u = ($('jm-sbu').value || '').trim().replace(/\/$/, ''), k = ($('jm-sbk').value || '').trim();
+  if (!k) k = jmtGet(JMT_KEYS.sbKey);
+  if (u && !/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(u)) { toast('رابط Supabase غير صالح'); return; }
+  if (!!u !== !!k) { toast('أدخل الرابط والمفتاح معاً أو اتركهما فارغين'); return; }
+  jmtSet(JMT_KEYS.sbUrl, u);
+  jmtSet(JMT_KEYS.sbKey, u ? k : '');
+  toast('سيُعاد تحميل التطبيق…');
+  setTimeout(function () { location.reload(); }, 800);
+}
+
+function jmtResetSb() {
+  openConfirmModal({
+    title: 'استعادة Supabase الافتراضي',
+    message: 'العودة إلى مشروع Supabase الافتراضي وإعادة التحميل؟',
+    confirmText: 'متابعة',
+    cancelText: 'إلغاء',
+    danger: true,
+    onConfirm: function () { jmtSet(JMT_KEYS.sbUrl, ''); jmtSet(JMT_KEYS.sbKey, ''); location.reload(); }
+  });
+}
+
+function jmtReset() {
+  openConfirmModal({
+    title: 'مسح الإعدادات المحلية',
+    message: 'سيتم مسح جميع مفاتيح الذكاء (Groq, Gemini, Cerebras, OpenRouter) والصوت والخلفية وإعدادات Supabase من هذا الجهاز دون حذف محاضراتك.',
+    confirmText: 'مسح الكل',
+    cancelText: 'إلغاء',
+    danger: true,
+    onConfirm: function () {
+      Object.keys(JMT_KEYS).forEach(function (n) { jmtSet(JMT_KEYS[n], ''); });
+      clearAllAiLocalStorage();
+      location.reload();
+    }
+  });
+}
+
+function jmtRefreshApp() {
+  var p = [];
+  if ('serviceWorker' in navigator) {
+    p.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+      return Promise.all(rs.map(function (r) { return r.unregister(); }));
+    }));
+  }
+  if (window.caches) {
+    p.push(caches.keys().then(function (ks) {
+      return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+    }));
+  }
+  Promise.all(p).catch(function () {}).then(function () { location.reload(); });
+}

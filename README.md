@@ -1,44 +1,49 @@
-# جامعتي OS — النظام الأكاديمي الذكي
+# جامعتي OS — الإصدار المفكّك v31
 
-مشروع مقسّم معمارياً (Modular ES Modules) مع فصل كامل بين الواجهة (`src/`) والخادم وقاعدة البيانات (`supabase/`).
-مفتاح Groq محمي بالكامل داخل Supabase Edge Function (`ai-gateway`) بحيث يعمل التطبيق في سوريا **بدون VPN**.
+تم تفكيك التطبيق بالكامل إلى وحدات مستقلة بحيث يمكن إصلاح أو تطوير أي قسم أو تبويب أو أداة دون لمس باقي الملفات.
 
-## 1. إعداد قاعدة البيانات (Supabase)
-1. افتح لوحة مشروعك في Supabase وانتقل إلى **SQL Editor**.
-2. انسخ محتوى الملف `supabase/migrations/001_initial_schema.sql` ونفّذه (**Run**).
+## خريطة الملفات
 
-## 2. نشر بوابة الذكاء الاصطناعي (`ai-gateway`) بدون VPN
-1. أضف المتغير السري `GROQ_API_KEY` في Supabase:
-   - من اللوحة: **Edge Functions** ← **Secrets** ← أضف `GROQ_API_KEY` بقيمة مفتاح Groq الخاص بك.
-   - أو عبر الطرفية:
-     ```bash
-     supabase login
-     supabase link --project-ref pkgolwkbfryxrhkpczye
-     supabase secrets set GROQ_API_KEY=gsk_YOUR_KEY_HERE
-     ```
-2. انشر الدالة `supabase/functions/ai-gateway/index.ts`:
-   ```bash
-   supabase functions deploy ai-gateway
-   ```
-   (أو عبر المحرر المباشر في لوحة Supabase باسم `ai-gateway`).
+### الهيكل والـ PWA
+- `index.html`: الهيكل النظيف فقط (Topbar + View + Bottom Nav + Overlays + Modal Root).
+- `manifest.json`: تعريف تطبيق PWA.
+- `sw.js`: Service Worker (`jami3ati-v31`) يخزّن جميع الملفات المفككة.
 
-## 3. التشغيل المحلي
-بما أن المشروع يستخدم ES Modules، شغّله عبر خادم محلي (وليس بفتح `index.html` مباشرة كملف):
-```bash
-npm install
-npm run dev
-```
-أو عبر Python مباشرة دون npm:
-```bash
-python3 -m http.server 8080
-```
-ثم افتح `http://localhost:8080`.
+### الأنماط (CSS)
+- `css/tokens.css`: الألوان الفاتحة والداكنة وألوان الخلفيات المتناسقة مع الأعلى والأسفل.
+- `css/layout.css`: التناسب التام مع الشاشة (`100dvh`/`100vw`) بدون تمرير أفقي أو تمدد عمودي + `safe-area-inset`.
+- `css/components.css`: البطاقات، الأزرار، الحقول، التنبيهات، ونافذة تأكيد الخروج.
+- `css/views.css`: أنماط المواد، قارئ PDF، المحادثة، الاختبار، الأدوات، ووضع الصوت.
 
-## 4. البناء لتطبيق أندرويد (Capacitor)
-```bash
-npm run build
-npm install @capacitor/core @capacitor/cli @capacitor/android
-npx cap init "جامعتي" "com.jami3ati.os" --web-dir=dist
-npx cap add android
-npx cap sync
-```
+### النواة والخدمات (Core & Services)
+- `js/core/config.js`: إعدادات التطبيق (خالٍ من أي مفاتيح سرية).
+- `js/core/utils.js`: أدوات التنسيق، Markdown، Toast، نافذة التأكيد، ومزامنة ألوان شريط النظام (`theme-color`).
+- `js/core/storage.js`: IndexedDB (`kv`, `pdfs`, `files`) + عزل الحسابات + مزامنة Supabase.
+- `js/core/router.js`: التنقل بين التبويبات الخمسة + زر الرجوع في أندرويد + نافذة تأكيد الخروج.
+- `js/services/auth.js`: المصادقة السحابية والدخول المحلي.
+- `js/services/llm.js`: محرك الذكاء المرن (Groq, Cerebras, Gemini, OpenRouter).
+- `js/services/pdf-engine.js`: استخراج PDF عربي RTL مصحّح + كاشف تشويه + OCR + قارئ PDF مدمج + تصدير PDF.
+- `js/services/voice.js`: النطق والتعرف الصوتي ووضع الصوت الحي.
+- `js/services/fsrs.js`: المراجعة المتباعدة FSRS والـ XP والشارات.
+
+### التبويبات الرئيسية (Views)
+- `js/views/home.js` — الرئيسية
+- `js/views/subjects.js` — المواد
+- `js/views/lectures.js` — المحاضرات وقارئ ومصدّر PDF
+- `js/views/chats.js` — المحادثات العامة
+- `js/views/tools-hub.js` — شبكة الأدوات
+- `js/views/settings.js` — الإعدادات والحساب
+
+### الأدوات المستقلة (Tools)
+- `js/tools/tests.js` — الاختبارات
+- `js/tools/life.js` — حياتي والجدول والتذكيرات
+- `js/tools/cards.js` — بطاقات FSRS
+- `js/tools/progress.js` — إنجازاتي والشارات
+- `js/tools/homework.js` — الواجبات
+- `js/tools/gpa.js` — المعدل التراكمي
+- `js/tools/calculator.js` — الحاسبة العلمية
+- `js/tools/wikipedia.js` — ويكيبيديا
+- `js/tools/timer.js` — مؤقت البومودورو
+- `js/tools/alarm.js` — المنبّه
+- `js/tools/refs.js` — الكتب والمراجع
+- `js/tools/ai-providers.js` — مزوّدو الذكاء

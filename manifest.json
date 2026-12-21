@@ -1,21 +1,27 @@
 {
-  "name": "جامعتي OS",
+  "name": "جامعتي OS · رفيقك الأكاديمي الذكي",
   "short_name": "جامعتي",
-  "start_url": "./",
+  "description": "مساعد أكاديمي جامعي مع قارئ ومصدّر PDF، محاضرات، اختبارات، بطاقات FSRS، ومحادثة ذكية.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
+  "orientation": "portrait",
+  "background_color": "#faf9f5",
+  "theme_color": "#f5f2ea",
   "icons": [
     {
-      "src": "icon-192.png",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%23c6613f'/%3E%3Ctext x='96' y='126' text-anchor='middle' font-size='96'%3E%F0%9F%8E%93%3C/text%3E%3C/svg%3E",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     },
     {
-      "src": "icon-512.png",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23c6613f'/%3E%3Ctext x='256' y='330' text-anchor='middle' font-size='250'%3E%F0%9F%8E%93%3C/text%3E%3C/svg%3E",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ]
 }

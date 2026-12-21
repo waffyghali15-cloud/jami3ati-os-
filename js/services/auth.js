@@ -1,0 +1,158 @@
+/* ============================================================================
+   المصادقة السحابية (Supabase Auth) وإدارة الجلسة وتسجيل الخروج المؤكّد
+============================================================================ */
+var authMode = 'login';
+
+function showAuth() {
+  $('topbar').style.display = 'none';
+  $('nav').style.display = 'none';
+  $('ai-fab').style.display = 'none';
+  var isL = authMode === 'login';
+  $('view').innerHTML =
+    '<div class="auth-wrap">' +
+      '<div class="logo">🎓</div>' +
+      '<h2 style="text-align:center">جامعتي OS</h2>' +
+      '<p class="m" style="text-align:center;margin-bottom:14px">رفيقك الأكاديمي الذكي مع قارئ PDF ومزامنة سحابية</p>' +
+      '<div class="seg">' +
+        '<button type="button" class="' + (isL ? 'on' : '') + '" onclick="authMode=\'login\';showAuth()">تسجيل الدخول</button>' +
+        '<button type="button" class="' + (isL ? '' : 'on') + '" onclick="authMode=\'signup\';showAuth()">إنشاء حساب</button>' +
+      '</div>' +
+      '<div class="err" id="aerr"></div><div class="ok-msg" id="aok"></div>' +
+      (isL ?
+        fld('البريد الإلكتروني', '<input class="in" id="l-email" type="email" placeholder="name@example.com">') +
+        fld('كلمة المرور', '<input class="in" id="l-pass" type="password" placeholder="••••••••" onkeydown="if(event.key===\'Enter\')doLogin()">')
+      :
+        fld('الاسم الكامل *', '<input class="in" id="s-name" placeholder="اسمك الكامل">') +
+        fld('البريد الإلكتروني *', '<input class="in" id="s-email" type="email" placeholder="name@example.com">') +
+        '<div class="row">' +
+          fld('السنة الدراسية *', '<select class="in" id="s-year"><option value="">اختر…</option><option>السنة الأولى</option><option>السنة الثانية</option><option>السنة الثالثة</option><option>السنة الرابعة</option><option>السنة الخامسة</option><option>دراسات عليا</option></select>') +
+          fld('المعدل المستهدف %', '<input class="in" id="s-goal" type="number" min="50" max="100" value="85">') +
+        '</div>' +
+        '<div class="row">' +
+          fld('الجامعة', '<input class="in" id="s-uni" placeholder="اسم الجامعة">') +
+          fld('الكلية', '<input class="in" id="s-fac" placeholder="اسم الكلية">') +
+        '</div>' +
+        fld('التخصص', '<input class="in" id="s-maj" placeholder="تخصصك الجامعي">') +
+        '<div class="row">' +
+          fld('كلمة المرور * (6+)', '<input class="in" id="s-pass" type="password">') +
+          fld('تأكيد المرور *', '<input class="in" id="s-pass2" type="password" onkeydown="if(event.key===\'Enter\')doSignup()">') +
+        '</div>'
+      ) +
+      '<button class="btn" id="auth-btn" onclick="' + (isL ? 'doLogin()' : 'doSignup()') + '">' + (isL ? 'تسجيل الدخول' : 'إنشاء الحساب') + '</button>' +
+      '<button class="btn g" style="margin-top:8px" onclick="enterGuestMode()">الدخول محلياً بدون إنترنت</button>' +
+    '</div>';
+}
+
+function aErr(m) {
+  var e = $('aerr');
+  if (e) { e.textContent = m; e.style.display = 'block'; }
+  if ($('aok')) $('aok').style.display = 'none';
+}
+
+function aOk(m) {
+  var e = $('aok');
+  if (e) { e.textContent = m; e.style.display = 'block'; }
+  if ($('aerr')) $('aerr').style.display = 'none';
+}
+
+function enterGuestMode() {
+  finishAuthSession({
+    id: 'local_guest',
+    email: 'محلي على هذا الجهاز',
+    name: 'طالب جامعتي',
+    year: '',
+    uni: '',
+    fac: '',
+    maj: '',
+    goal: 85,
+    localOnly: true
+  });
+}
+
+function finishAuthSession(userObj) {
+  STATE.user = userObj;
+  localStorage.setItem('jmt_user_cache', JSON.stringify(userObj));
+  return Promise.all([
+    IDB.get('jmt_data_' + userObj.id, 'kv'),
+    userObj.localOnly ? Promise.resolve(null) : pullFromCloud(userObj.id)
+  ]).then(function (res) {
+    var localData = res[0];
+    var cloudRow = res[1];
+    if (cloudRow && cloudRow.payload && (!localData || (cloudRow.payload.updatedAt || 0) >= (localData.updatedAt || 0))) {
+      STATE.data = Object.assign(emptyUserData(), cloudRow.payload);
+      if (cloudRow.profile && cloudRow.profile.name) STATE.user = Object.assign(STATE.user, cloudRow.profile);
+      IDB.set('jmt_data_' + userObj.id, STATE.data, 'kv');
+      STATE.syncState = 'synced';
+    } else {
+      STATE.data = Object.assign(emptyUserData(), localData || {});
+      if (!userObj.localOnly) scheduleCloudSync();
+    }
+    enterApp();
+  });
+}
+
+function doLogin() {
+  var email = ($('l-email').value || '').trim().toLowerCase();
+  var pw = $('l-pass').value || '';
+  if (!email || !pw) { aErr('أدخل البريد الإلكتروني وكلمة المرور'); return; }
+  if (!sb) { aErr('الربط السحابي غير مهيأ — يمكنك الدخول محلياً'); return; }
+  $('auth-btn').disabled = true;
+  sb.auth.signInWithPassword({ email: email, password: pw }).then(function (res) {
+    if (res.error) { aErr('بيانات الدخول غير صحيحة أو الحساب غير مؤكد'); $('auth-btn').disabled = false; return; }
+    var u = res.data.user, meta = u.user_metadata || {};
+    finishAuthSession({
+      id: u.id, email: u.email,
+      name: meta.name || email.split('@')[0],
+      year: meta.year || '', uni: meta.uni || '', fac: meta.fac || '', maj: meta.maj || '', goal: meta.goal || 85
+    });
+  }).catch(function (e) { aErr(e.message); $('auth-btn').disabled = false; });
+}
+
+function doSignup() {
+  var name = $('s-name').value.trim(), email = ($('s-email').value || '').trim().toLowerCase();
+  var year = $('s-year').value, uni = $('s-uni').value.trim(), fac = $('s-fac').value.trim();
+  var maj = $('s-maj').value.trim(), goal = parseInt($('s-goal').value, 10) || 85;
+  var pw = $('s-pass').value, pw2 = $('s-pass2').value;
+  if (!name) { aErr('أدخل الاسم الكامل'); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { aErr('أدخل بريداً إلكترونياً صحيحاً'); return; }
+  if (!year) { aErr('اختر السنة الدراسية'); return; }
+  if (pw.length < 6) { aErr('كلمة المرور 6 أحرف على الأقل'); return; }
+  if (pw !== pw2) { aErr('كلمتا المرور غير متطابقتين'); return; }
+  if (!sb) { aErr('الربط السحابي غير مهيأ'); return; }
+
+  $('auth-btn').disabled = true;
+  sb.auth.signUp({
+    email: email, password: pw,
+    options: { data: { name: name, year: year, uni: uni, fac: fac, maj: maj, goal: goal } }
+  }).then(function (res) {
+    if (res.error) { aErr(res.error.message); $('auth-btn').disabled = false; return; }
+    if (!res.data.session) {
+      aOk('تم إنشاء الحساب! تحقق من بريدك الإلكتروني لتأكيد الحساب ثم سجل الدخول.');
+      $('auth-btn').disabled = false;
+      return;
+    }
+    var u = res.data.user;
+    finishAuthSession({ id: u.id, email: u.email, name: name, year: year, uni: uni, fac: fac, maj: maj, goal: goal });
+  }).catch(function (e) { aErr(e.message); $('auth-btn').disabled = false; });
+}
+
+function logout() {
+  openConfirmModal({
+    title: 'تأكيد تسجيل الخروج',
+    message: 'هل أنت متأكد من تسجيل الخروج من حسابك على هذا الجهاز؟',
+    confirmText: 'تسجيل الخروج',
+    cancelText: 'إلغاء',
+    danger: true,
+    onConfirm: function () {
+      if (typeof killQuiz === 'function') killQuiz();
+      if (typeof stopSpeaking === 'function') stopSpeaking();
+      if (sb) { try { sb.auth.signOut(); } catch (e) {} }
+      STATE.user = null;
+      STATE.data = null;
+      localStorage.removeItem('jmt_user_cache');
+      forceCloseOv();
+      toast('تم تسجيل الخروج');
+      showAuth();
+    }
+  });
+}

@@ -1,28 +1,71 @@
 const CACHE_NAME = 'jami3ati-v31';
+const ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './css/tokens.css',
+  './css/layout.css',
+  './css/components.css',
+  './css/views.css',
+  './js/core/config.js',
+  './js/core/utils.js',
+  './js/core/storage.js',
+  './js/core/router.js',
+  './js/services/auth.js',
+  './js/services/llm.js',
+  './js/services/pdf-engine.js',
+  './js/services/voice.js',
+  './js/services/fsrs.js',
+  './js/views/home.js',
+  './js/views/subjects.js',
+  './js/views/lectures.js',
+  './js/views/chats.js',
+  './js/views/tools-hub.js',
+  './js/views/settings.js',
+  './js/tools/tests.js',
+  './js/tools/life.js',
+  './js/tools/cards.js',
+  './js/tools/progress.js',
+  './js/tools/homework.js',
+  './js/tools/gpa.js',
+  './js/tools/calculator.js',
+  './js/tools/wikipedia.js',
+  './js/tools/timer.js',
+  './js/tools/alarm.js',
+  './js/tools/refs.js',
+  './js/tools/ai-providers.js',
+  './js/app.js'
+];
 
-self.addEventListener('install', (e) => {
-  self.skipWaiting();
-  e.waitUntil(
-    caches.open(CACHE_NAME).then((c) => c.addAll(['./', './index.html', './manifest.json']))
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
   );
 });
 
-self.addEventListener('activate', (e) => {
-  e.waitUntil(
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
 
-self.addEventListener('fetch', (e) => {
-  if (e.request.mode === 'navigate') {
-    e.respondWith(
-      fetch(e.request).catch(() => caches.match('./index.html'))
-    );
-    return;
-  }
-  e.respondWith(
-    caches.match(e.request).then((r) => r || fetch(e.request))
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, clone));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req))
   );
 });

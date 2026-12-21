@@ -1,0 +1,243 @@
+/* ============================================================================
+   تبويب المواد (Subjects Grid + Subject Detail + CRUD)
+============================================================================ */
+var jmtSubjOpen = null, jmtKeep = 0, jmtSubjList = [], jmtFrm = null;
+
+var JMT_SJ_COLORS = ['#4361ee', '#0d9488', '#d97706', '#dc2626', '#7c3aed', '#db2777', '#059669', '#0284c7', '#ea580c', '#475569'];
+var JMT_SJ_ICONS = {
+  book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M8 8h8M8 12h6"/>',
+  flask: '<path d="M9 3h6M10 3v6.5L4.6 18.4a2 2 0 0 0 1.7 3.1h11.4a2 2 0 0 0 1.7-3.1L14 9.5V3"/><path d="M7.5 15h9"/>',
+  atom: '<circle cx="12" cy="12" r="1.6"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/>',
+  sigma: '<path d="M18 5H6l6 7-6 7h12"/>',
+  dna: '<path d="M8 3c0 5 8 5 8 9s-8 4-8 9"/><path d="M16 3c0 5-8 5-8 9s8 4 8 9"/><path d="M9.5 6.5h5M9 17.5h6M8.6 12h6.8"/>',
+  heart: '<path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z"/><path d="M7 12h3l1.5-3 2 6 1.5-3H17"/>',
+  code: '<path d="M8 8l-5 4 5 4M16 8l5 4-5 4M14 5l-4 14"/>',
+  scale: '<path d="M12 3v18M6 21h12M5 7h14"/><path d="M5 7l-3 7a3.5 3.5 0 0 0 6 0zM19 7l-3 7a3.5 3.5 0 0 0 6 0z"/>',
+  chart: '<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+  bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  brain: '<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3V4zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3V4z"/>'
+};
+var JMT_UI_ICONS = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'
+};
+var JMT_SJ_KEYS = [
+  ['flask', /كيمي|chem/], ['atom', /فيزي|physic|ميكانيك|كمي/],
+  ['sigma', /رياض|math|تفاضل|تكامل|جبر|احصاء|إحصاء|stat|calcul/],
+  ['dna', /احياء|أحياء|bio|خلي|وراث|جين/],
+  ['heart', /طب|تشريح|جراح|صيدل|تمريض|med|anat|pharm|فيزيولوج|مرض/],
+  ['code', /برمج|حاسب|حاسوب|خوارزم|code|program|comput|data|شبكات|معلوماتي/],
+  ['scale', /قانون|حقوق|law|شريع/], ['chart', /اقتصاد|محاسب|ادار|إدار|تسويق|econ|account|market|مال/],
+  ['bolt', /هندس|كهرب|دارات|الكترون|إلكترون|eng|circuit/],
+  ['globe', /تاريخ|جغراف|history|geo|سياس/],
+  ['brain', /نفس|فلسف|اجتماع|psych|philos|socio|تربي/],
+  ['book', /لغ|ادب|أدب|انجليز|إنجليز|عربي|english|arab|lang|literat/]
+];
+
+function jmtIc(n, size, extra) {
+  return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ' + (extra || '') + '>' + (JMT_SJ_ICONS[n] || JMT_UI_ICONS[n] || JMT_SJ_ICONS.book) + '</svg>';
+}
+
+function jmtSjHash(t) { var h = 0; for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h; }
+function jmtShade(hex, k) {
+  var n = parseInt(hex.slice(1), 16);
+  var r = Math.round(((n >> 16) & 255) * k), g = Math.round(((n >> 8) & 255) * k), b = Math.round((n & 255) * k);
+  return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+}
+
+function jmtSjMeta(name) {
+  var d = getData(), m = (d.subjectMeta && d.subjectMeta[name]) || {}, ic = m.icon, low = String(name).toLowerCase();
+  if (!ic || !JMT_SJ_ICONS[ic]) {
+    ic = 'book';
+    for (var i = 0; i < JMT_SJ_KEYS.length; i++) {
+      if (JMT_SJ_KEYS[i][1].test(low)) { ic = JMT_SJ_KEYS[i][0]; break; }
+    }
+  }
+  var col = /^#[0-9a-f]{6}$/i.test(m.color || '') ? m.color : JMT_SJ_COLORS[jmtSjHash(String(name)) % JMT_SJ_COLORS.length];
+  return { icon: ic, color: col };
+}
+
+function jmtSubjects() {
+  var d = getData(), map = {};
+  function add(n) { n = String(n || '').trim(); if (!n) return null; if (!map[n]) map[n] = { name: n, lecs: [], exams: [], weekly: 0 }; return map[n]; }
+  Object.keys(d.subjectMeta || {}).forEach(add);
+  d.lectures.forEach(function (l) { var s = add(l.subject); if (s) s.lecs.push(l); });
+  d.exams.forEach(function (e) { var s = add(e.subject); if (s) s.exams.push(e); });
+  d.weekly.forEach(function (w) { var s = add(w.subject); if (s) s.weekly++; });
+  return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); });
+}
+
+function jmtSjStats(s) {
+  var pages = 0, seen = 0;
+  s.lecs.forEach(function (l) { var n = lecPages(l).length; pages += n; seen += Math.min(n, l.maxPage || 0); });
+  return { n: s.lecs.length, pages: pages, pct: pages ? Math.round(seen / pages * 100) : 0 };
+}
+
+function jmtNextExam(s) {
+  var best = null, now = Date.now();
+  s.exams.forEach(function (e) {
+    var t = new Date(e.date + 'T' + (e.time || '09:00') + ':00').getTime();
+    if (t + 3 * 36e5 > now && (!best || t < best)) best = t;
+  });
+  if (!best) return null;
+  var dd = Math.ceil((best - now) / 864e5);
+  return dd <= 0 ? 'امتحان اليوم' : dd === 1 ? 'امتحان غداً' : dd === 2 ? 'امتحان بعد يومين' : dd <= 10 ? 'امتحان بعد ' + dd + ' أيام' : 'امتحان بعد ' + dd + ' يوماً';
+}
+
+function vLectures() {
+  if (jmtSubjOpen !== null) return jmtVSubject();
+  var d = getData();
+  jmtSubjList = jmtSubjects();
+
+  setTopbar(
+    'المواد والمحاضرات',
+    '<button type="button" class="tb-btn" onclick="go(\'home\')">← رجوع</button>',
+    '<button type="button" class="tb-btn" onclick="openStandalonePdfPicker()">📖 PDF</button>'
+  );
+
+  var cards = jmtSubjList.map(function (s, i) {
+    var m = jmtSjMeta(s.name), st = jmtSjStats(s), ex = jmtNextExam(s);
+    return '<button type="button" class="sj-card" style="background:linear-gradient(150deg,' + m.color + ',' + jmtShade(m.color, 0.6) + ')" onclick="jmtOpenSubj(' + i + ')">' +
+      '<span class="sj-wm">' + jmtIc(m.icon, 120) + '</span>' +
+      '<span class="sj-tile">' + jmtIc(m.icon, 20) + '</span>' +
+      (ex ? '<span class="sj-ex">' + ex + '</span>' : '') +
+      '<span class="sj-name">' + esc(s.name) + '</span>' +
+      '<span class="sj-meta">' + st.n + ' محاضرة · ' + st.pages + ' صفحة</span>' +
+      '<span class="sj-bar"><i style="width:' + st.pct + '%"></i></span></button>';
+  }).join('');
+
+  $('view').innerHTML =
+    '<div class="hd"><div><small>' + jmtSubjList.length + ' مادة · ' + d.lectures.length + ' محاضرة</small></div>' +
+      '<div class="row" style="flex:none"><button type="button" class="btn sm" onclick="jmtSubjForm(false)">＋ مادة</button>' +
+      '<button type="button" class="btn g sm" onclick="lecForm()">＋ محاضرة</button></div></div>' +
+    '<input class="in" id="sj-q" placeholder="🔍 ابحث في كل محاضراتك…" oninput="jmtSjSearch(this.value)" style="margin-bottom:12px">' +
+    '<div id="sj-grid">' + (cards ? '<div class="sj-grid">' + cards + '</div>' : '<div class="empty">' + jmtIc('book', 44) + '<br>ابدأ بإضافة مادتك الأولى<br><small>ثم أضف محاضراتك من PDF أو نص أو صور</small></div>') + '</div>' +
+    '<div id="lec-list" style="display:none"></div>';
+}
+
+function jmtSjSearch(q) {
+  var g = $('sj-grid'), l = $('lec-list');
+  if (!g || !l) return;
+  if (!String(q).trim()) { g.style.display = ''; l.style.display = 'none'; l.innerHTML = ''; return; }
+  g.style.display = 'none';
+  l.style.display = '';
+  lecSearch(q);
+}
+
+function jmtOpenSubj(i) { var s = jmtSubjList[i]; if (!s) return; jmtSubjOpen = s.name; render(); }
+function jmtSubjBack() { jmtSubjOpen = null; render(); }
+
+function jmtDocThumb(color) {
+  return '<span class="lc-th ph" style="color:' + color + '"><svg viewBox="0 0 40 52" width="50" height="64" aria-hidden="true"><rect x="1" y="1" width="38" height="50" rx="6" fill="currentColor" opacity=".14"/><path d="M8 13h24M8 20h24M8 27h24M8 34h15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity=".6"/></svg></span>';
+}
+
+function jmtLecRow(l, color) {
+  var n = lecPages(l).length, m = l.maxPage || 0, pct = n ? Math.round(Math.min(n, m) / n * 100) : 0, id = esc(l.id), im = l.thumb || l.img;
+  return '<div class="lc" onclick="viewLecture(\'' + id + '\')">' +
+    (im ? '<img class="lc-th" alt="" src="' + esc(im) + '">' : jmtDocThumb(color)) +
+    '<span class="lc-b"><b>' + esc(l.title) + '</b><small>' + n + ' صفحة' + (l.pdfId ? ' · PDF' : '') + (l.proof ? ' · منقّحة' : '') + (pct ? ' · ' + pct + '%' : '') + '</small>' +
+    '<span class="sj-bar dk"><i style="width:' + pct + '%"></i></span></span>' +
+    '<button type="button" class="lc-x" aria-label="حذف" onclick="event.stopPropagation();delLecture(\'' + id + '\')">' + jmtIc('trash', 17) + '</button></div>';
+}
+
+function jmtVSubject() {
+  var name = jmtSubjOpen, s = null;
+  jmtSubjects().forEach(function (x) { if (x.name === name) s = x; });
+  if (!s) { jmtSubjOpen = null; return vLectures(); }
+
+  setTopbar(
+    name,
+    '<button type="button" class="tb-btn" onclick="jmtSubjBack()">← المواد</button>',
+    '<button type="button" class="tb-btn" onclick="jmtSubjForm(true)">تعديل</button>'
+  );
+
+  var m = jmtSjMeta(name), st = jmtSjStats(s), ex = jmtNextExam(s);
+  var lecs = s.lecs.slice().sort(function (a, b) { return a.title.localeCompare(b.title, 'ar', { numeric: true }) || a.created - b.created; });
+
+  $('view').innerHTML =
+    '<div class="sj-banner" style="background:linear-gradient(150deg,' + m.color + ',' + jmtShade(m.color, 0.6) + ')">' +
+      '<span class="sj-wm" style="top:-24px">' + jmtIc(m.icon, 160) + '</span>' +
+      '<span class="sj-tile big">' + jmtIc(m.icon, 26) + '</span>' +
+      '<div style="position:relative"><div class="sj-bn">' + esc(name) + '</div>' +
+      '<div class="sj-bm">' + st.n + ' محاضرة · ' + st.pages + ' صفحة' + (st.pct ? ' · ' + st.pct + '% مقروء' : '') + '</div>' +
+      (ex ? '<span class="sj-ex static">' + ex + '</span>' : '') + '</div>' +
+    '</div>' +
+    '<button type="button" class="btn" style="margin-bottom:12px" onclick="jmtAddLec()">＋ إضافة محاضرة (PDF / نص / صورة)</button>' +
+    (lecs.length ? lecs.map(function (l) { return jmtLecRow(l, m.color); }).join('') : '<div class="empty">' + jmtIc(m.icon, 44) + '<br>لا محاضرات في هذه المادة بعد</div>');
+}
+
+function jmtAddLec() {
+  lecDraftImg = null;
+  lecState = { subject: jmtSubjOpen };
+  lecForm(true);
+}
+
+function jmtSubjForm(edit) {
+  var cur = edit ? jmtSubjOpen : null;
+  var m = cur ? jmtSjMeta(cur) : { icon: 'book', color: JMT_SJ_COLORS[jmtSubjects().length % JMT_SJ_COLORS.length] };
+  jmtFrm = { old: cur, icon: m.icon, color: m.color };
+
+  openOv(
+    '<div class="ov-head"><button type="button" class="x-btn danger" onclick="closeOv()">✕ خروج</button><b>' + (cur ? 'تعديل المادة' : 'مادة جديدة') + '</b></div>' +
+    '<div class="ov-body">' +
+      fld('اسم المادة *', '<input class="in" id="sf-name" maxlength="60" value="' + esc(cur || '') + '">') +
+      '<div class="field"><label>الأيقونة</label><div class="sf-icons" id="sf-icons"></div></div>' +
+      '<div class="field"><label>اللون</label><div class="sf-cols" id="sf-cols"></div></div>' +
+      '<div id="sf-prev"></div>' +
+      '<button type="button" class="btn" onclick="jmtSubjSave()">💾 حفظ</button>' +
+      (cur ? '<button type="button" class="btn d" style="margin-top:8px" onclick="jmtSubjDel()">🗑 حذف المادة</button>' : '') +
+    '</div>'
+  );
+  jmtFrmDraw();
+}
+
+function jmtFrmDraw() {
+  $('sf-icons').innerHTML = Object.keys(JMT_SJ_ICONS).map(function (k) {
+    return '<button type="button" class="' + (k === jmtFrm.icon ? 'on' : '') + '" onclick="jmtFrm.icon=\'' + k + '\';jmtFrmDraw()">' + jmtIc(k, 20) + '</button>';
+  }).join('');
+  $('sf-cols').innerHTML = JMT_SJ_COLORS.map(function (c) {
+    return '<button type="button" class="' + (c === jmtFrm.color ? 'on' : '') + '" style="background:' + c + '" onclick="jmtFrm.color=\'' + c + '\';jmtFrmDraw()"></button>';
+  }).join('');
+  $('sf-prev').innerHTML = '<div class="sj-banner" style="min-height:84px;background:linear-gradient(150deg,' + jmtFrm.color + ',' + jmtShade(jmtFrm.color, 0.6) + ')"><span class="sj-wm">' + jmtIc(jmtFrm.icon, 110) + '</span><span class="sj-tile big">' + jmtIc(jmtFrm.icon, 24) + '</span></div>';
+}
+
+function jmtSubjSave() {
+  var name = ($('sf-name').value || '').trim();
+  if (!name) return toast('اكتب اسم المادة');
+  var d = getData(), old = jmtFrm.old;
+  d.subjectMeta = d.subjectMeta || {};
+  if (old && name !== old && jmtSubjects().some(function (s) { return s.name === name; })) return toast('يوجد مادة بهذا الاسم');
+  if (old && old !== name) {
+    d.lectures.forEach(function (l) { if (l.subject === old) l.subject = name; });
+    d.exams.forEach(function (e) { if (e.subject === old) e.subject = name; });
+    d.weekly.forEach(function (w) { if (w.subject === old) w.subject = name; });
+    ['myQuestions', 'results', 'cards', 'hw'].forEach(function (k) { (d[k] || []).forEach(function (x) { if (x && x.subject === old) x.subject = name; }); });
+    delete d.subjectMeta[old];
+    jmtSubjOpen = name;
+  }
+  d.subjectMeta[name] = { icon: jmtFrm.icon, color: jmtFrm.color };
+  persistData().then(function () { forceCloseOv(); toast('تم الحفظ ✓'); render(); });
+}
+
+function jmtSubjDel() {
+  var s = null;
+  jmtSubjects().forEach(function (x) { if (x.name === jmtSubjOpen) s = x; });
+  if (!s) return;
+  if (s.lecs.length || s.exams.length || s.weekly) return toast('لا يمكن حذف مادة فيها محاضرات أو امتحانات أو مواعيد');
+  openConfirmModal({
+    title: 'حذف المادة',
+    message: 'هل تريد حذف مادة «' + s.name + '»؟',
+    confirmText: 'حذف',
+    cancelText: 'إلغاء',
+    danger: true,
+    onConfirm: function () {
+      var d = getData();
+      if (d.subjectMeta) delete d.subjectMeta[s.name];
+      jmtSubjOpen = null;
+      persistData().then(function () { forceCloseOv(); toast('تم الحذف'); render(); });
+    }
+  });
+}

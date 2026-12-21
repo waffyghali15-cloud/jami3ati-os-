@@ -1,0 +1,65 @@
+/* ============================================================================
+   المتغيرات اللونية والهوية البصرية (أعلى وأسفل موحّدان)
+============================================================================ */
+:root {
+  --bg: #faf9f5;
+  --bar-bg: #f3f0e7;
+  --bar-ink: #1f1e1d;
+  --card: #ffffff;
+  --c2: #f1eee5;
+  --ink: #1f1e1d;
+  --mut: #6e6c65;
+  --line: #e4dfd2;
+  --a: #d97757;
+  --b: #c6613f;
+  --ok: #2e8555;
+  --bad: #c4473a;
+  --warn: #c98a1b;
+  --shadow: 0 8px 26px rgba(31, 30, 29, 0.08);
+  --radius-card: 18px;
+  --radius-btn: 13px;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #1c1c1a;
+  --bar-bg: #141412;
+  --bar-ink: #f5f4ee;
+  --card: #272724;
+  --c2: #32322e;
+  --ink: #f5f4ee;
+  --mut: #a5a39a;
+  --line: #3e3d38;
+  --a: #e58f6e;
+  --b: #d97757;
+  --ok: #4cc38a;
+  --bad: #f0877b;
+  --warn: #e5b04a;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+/* ثيمات الخلفيات مع تناسق الشريط العلوي والسفلي */
+body[data-bg="aurora"] { --bar-bg: #e7eefb; }
+[data-theme="dark"] body[data-bg="aurora"] { --bar-bg: #131c2e; }
+body[data-bg="aurora"] .app-shell {
+  background-image: linear-gradient(160deg, rgba(67, 97, 238, 0.14), rgba(6, 182, 164, 0.14));
+}
+
+body[data-bg="sunset"] { --bar-bg: #faeee6; }
+[data-theme="dark"] body[data-bg="sunset"] { --bar-bg: #261816; }
+body[data-bg="sunset"] .app-shell {
+  background-image: linear-gradient(160deg, rgba(245, 158, 11, 0.15), rgba(229, 72, 77, 0.15));
+}
+
+body[data-bg="forest"] { --bar-bg: #e7f4ee; }
+[data-theme="dark"] body[data-bg="forest"] { --bar-bg: #12231c; }
+body[data-bg="forest"] .app-shell {
+  background-image: linear-gradient(160deg, rgba(22, 169, 107, 0.15), rgba(6, 182, 164, 0.13));
+}
+
+body[data-bg="mono"] { --bar-bg: #eceef2; }
+[data-theme="dark"] body[data-bg="mono"] { --bar-bg: #181a1f; }
+body[data-bg="mono"] .app-shell {
+  background-image: linear-gradient(160deg, rgba(120, 130, 150, 0.14), rgba(60, 70, 90, 0.14));
+}

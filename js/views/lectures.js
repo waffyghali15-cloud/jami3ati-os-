@@ -1,0 +1,565 @@
+/* ============================================================================
+   إدارة المحاضرات: استيراد PDF مصحّح + قارئ PDF الأصلي + النص + التنقيح + التصدير
+============================================================================ */
+var lecState = {}, lecDraftImg = null, camStream = null;
+var CUR = { id: null, n: 1, raw: false, mode: 'text', t: null };
+var CURQ = [], CURT = '', CURS = '';
+
+function jmtThumbFrom(src) {
+  return new Promise(function (res) {
+    var im = new Image();
+    im.onload = function () {
+      try {
+        var sc = Math.min(1, 220 / im.width), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.width * sc));
+        c.height = Math.max(1, Math.round(im.height * sc));
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/jpeg', 0.6));
+      } catch (e) { res(null); }
+    };
+    im.onerror = function () { res(null); };
+    im.src = src;
+  });
+}
+
+function lecSearch(q) {
+  var d = getData(), nq = norm(q), g = {};
+  d.lectures.filter(function (l) {
+    return !nq || norm(l.title + ' ' + l.subject + ' ' + lecText(l)).indexOf(nq) > -1;
+  }).forEach(function (l) { (g[l.subject] = g[l.subject] || []).push(l); });
+
+  var h = Object.keys(g).map(function (s) {
+    return '<h3>' + esc(s) + '</h3>' + g[s].sort(function (a, b) {
+      return a.title.localeCompare(b.title, 'ar', { numeric: true }) || a.created - b.created;
+    }).map(function (l) {
+      var n = lecPages(l).length, m = l.maxPage || 0;
+      return '<div class="it" style="cursor:pointer" onclick="viewLecture(\'' + l.id + '\')">' +
+        '<span class="ic">' + (l.pdfId ? '📕' : '📄') + '</span>' +
+        '<span class="grow"><b>' + esc(l.title) + '</b><small>' + n + ' صفحة' + (l.proof ? ' · منقّحة ✓' : '') + '</small>' +
+        '<div class="bar"><i style="width:' + Math.round((m / Math.max(1, n)) * 100) + '%"></i></div></span>' +
+        '<button type="button" class="del" onclick="event.stopPropagation();delLecture(\'' + l.id + '\')">🗑</button></div>';
+    }).join('');
+  }).join('');
+  $('lec-list').innerHTML = h || '<div class="empty"><span class="big">📂</span>لا توجد نتائج</div>';
+}
+
+function readLecFields() {
+  lecState.subject = $('lf-sub') ? $('lf-sub').value : (lecState.subject || '');
+  lecState.title = $('lf-tit') ? $('lf-tit').value : (lecState.title || '');
+  lecState.text = $('lf-ta') ? $('lf-ta').value : (lecState.text || '');
+}
+
+function lecForm(keep) {
+  if (!keep) { lecDraftImg = null; lecState = {}; }
+  var s = lecState;
+  openOv(
+    '<div class="ov-head"><button type="button" class="x-btn danger" onclick="closeOv()">✕ خروج</button><b>إضافة محاضرة</b></div>' +
+    '<div class="ov-body">' +
+      fld('المادة *', '<input class="in" id="lf-sub" list="s-dl" value="' + esc(s.subject || '') + '"><datalist id="s-dl">' + subjectOptions() + '</datalist>') +
+      fld('العنوان *', '<input class="in" id="lf-tit" value="' + esc(s.title || '') + '">') +
+      '<div class="row">' +
+        '<button type="button" class="btn g sm" onclick="$(\'lf-pdf\').click()">📕 PDF</button>' +
+        '<button type="button" class="btn g sm" onclick="$(\'lf-txt\').click()">📄 TXT</button>' +
+        '<button type="button" class="btn g sm" onclick="openCamera()">📷</button>' +
+        '<button type="button" class="btn g sm" onclick="$(\'lf-img\').click()">🖼️</button>' +
+      '</div>' +
+      '<input type="file" id="lf-pdf" accept=".pdf,application/pdf" style="display:none" onchange="importPdfFile(this)">' +
+      '<input type="file" id="lf-txt" accept=".txt,.md,text/plain" style="display:none" onchange="importTxtFile(this)">' +
+      '<input type="file" id="lf-img" accept="image/*" style="display:none" onchange="handleImgFile(this)">' +
+      '<div class="box" style="margin-top:10px"><small>' +
+        (s.pages ? '✅ جاهز: ' + s.pages.length + ' صفحة من «' + esc(s.fname || 'PDF') + '»' + (s.pdfId ? ' + النسخة الأصلية محفوظة لقارئ PDF' : '') + (s.ocrCount ? ' (' + s.ocrCount + ' صفحة عبر OCR)' : '')
+        : 'يُحفظ ملف الـ PDF الأصلي لقراءته داخل قارئ PDF المدمج، ويُستخرج النص العربي بترتيب بصري دقيق مع تشغيل OCR تلقائياً لأي صفحة ممسوحة أو مشوّهة الترميز.') +
+      '</small></div><div id="lf-prev"></div>' +
+      fld('أو الصق / أضف نصاً', '<textarea class="in" id="lf-ta" style="min-height:100px">' + esc(s.text || '') + '</textarea>') +
+      '<label class="chk"><input type="checkbox" id="lf-ai"> تنقيح بالذكاء الاصطناعي بعد الحفظ (اختياري)</label>' +
+      '<button type="button" class="btn" onclick="saveLecture()">💾 حفظ المحاضرة</button>' +
+    '</div>'
+  );
+  if (lecDraftImg) showDraftImg();
+}
+
+function importTxtFile(inp) {
+  var f = inp.files[0]; inp.value = ''; if (!f) return;
+  var r = new FileReader();
+  r.onload = function () {
+    readLecFields();
+    lecState.text = ((lecState.text ? lecState.text + '\n\n' : '') + r.result).trim();
+    if (!lecState.title) lecState.title = f.name.replace(/\.[^.]+$/, '');
+    lecForm(true);
+    toast('تم استيراد النص ✓');
+  };
+  r.readAsText(f, 'UTF-8');
+}
+
+async function importPdfFile(inp) {
+  var f = inp.files[0]; inp.value = ''; if (!f) return;
+  readLecFields();
+  ldShow('معالجة واستيراد ملف PDF');
+  try {
+    var res = await processPdfFile(f, function (pct, msg) { ldSet(pct, msg); });
+    lecState.pdfId = res.pdfId;
+    lecState.pages = res.pages;
+    lecState.thumb = res.thumb;
+    lecState.ocrCount = res.ocrCount;
+    lecState.fname = f.name;
+    if (!lecState.title) lecState.title = f.name.replace(/\.pdf$/i, '');
+    ldSet(100, 'اكتمل الاستيراد');
+    await new Promise(function (r) { setTimeout(r, 250); });
+    ldHide();
+    lecForm(true);
+    toast('تم استيراد ' + res.numPages + ' صفحة + حفظ PDF الأصلي ✓');
+  } catch (e) {
+    ldHide();
+    toast('❌ خطأ في قراءة PDF: ' + e.message);
+  }
+}
+
+function openCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast('استخدم المعرض');
+  readLecFields();
+  openOv(
+    '<div class="ov-head"><button type="button" class="x-btn danger" onclick="forceCloseOv();lecForm(true)">✕ رجوع</button><b>تصوير صفحة</b></div>' +
+    '<div class="ov-body"><div class="cam-wrap"><video id="cam-v" class="cam-video" autoplay playsinline muted></video><button type="button" class="cam-btn" onclick="capturePhoto()">📸</button></div></div>'
+  );
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function (st) {
+    if (!$('cam-v')) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
+    camStream = st;
+    $('cam-v').srcObject = st;
+  }).catch(function () { forceCloseOv(); lecForm(true); toast('تعذّر فتح الكاميرا'); });
+}
+
+function stopCam() {
+  if (camStream) { camStream.getTracks().forEach(function (t) { t.stop(); }); camStream = null; }
+}
+
+function toDraft(src) {
+  var img = new Image();
+  img.onload = function () {
+    var c = document.createElement('canvas'), sc = Math.min(1, 1400 / img.width);
+    c.width = img.width * sc; c.height = img.height * sc;
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    lecDraftImg = c.toDataURL('image/jpeg', 0.8);
+    showDraftImg();
+  };
+  img.src = src;
+}
+
+function capturePhoto() {
+  var v = $('cam-v'); if (!v || !v.videoWidth) return;
+  var c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  var u = c.toDataURL('image/jpeg', 0.9);
+  stopCam(); lecForm(true); toDraft(u);
+}
+
+function handleImgFile(inp) {
+  var f = inp.files[0]; inp.value = ''; if (!f) return;
+  var r = new FileReader();
+  r.onload = function () { toDraft(r.result); };
+  r.readAsDataURL(f);
+}
+
+function showDraftImg() {
+  var p = $('lf-prev');
+  if (p && lecDraftImg) {
+    p.innerHTML = '<img class="lec-img" src="' + lecDraftImg + '"><button type="button" class="btn g sm" style="margin:8px 0;width:100%" onclick="ocrDraft()">🔍 استخراج النص من الصورة (OCR)</button>';
+  }
+}
+
+async function ocrDraft() {
+  ldShow('قراءة النص من الصورة');
+  try {
+    var T = await loadTesseract();
+    ldSet(35, 'جارٍ التعرّف على الحروف…');
+    var r = await T.recognize(lecDraftImg, 'ara+eng');
+    readLecFields();
+    lecState.text = ((lecState.text ? lecState.text + '\n\n' : '') + cleanExtractedText(r.data.text || '')).trim();
+    ldHide(); lecForm(true); toast('تم استخراج النص ✓');
+  } catch (e) { ldHide(); toast('تعذّر OCR: ' + e.message); }
+}
+
+async function saveLecture() {
+  readLecFields();
+  var s = lecState, ai = $('lf-ai') && $('lf-ai').checked;
+  if (!(s.subject || '').trim() || !(s.title || '').trim()) return toast('أدخل المادة والعنوان');
+  var pages = s.pages ? s.pages.slice() : [];
+  if ((s.text || '').trim()) {
+    if (pages.length) pages.push({ n: pages.length + 1, text: s.text.trim(), src: 'text' });
+    else pages = splitPages(s.text);
+  }
+  if (!pages.length && lecDraftImg) pages = [{ n: 1, text: '', src: 'img' }];
+  if (!pages.length) return toast('أضف نصاً أو ملف PDF أو صورة');
+
+  var th = s.thumb || (lecDraftImg ? await jmtThumbFrom(lecDraftImg) : null);
+  var l = {
+    id: uid(),
+    subject: s.subject.trim(),
+    title: s.title.trim(),
+    date: iso(),
+    pdfId: s.pdfId || null,
+    pages: pages,
+    img: lecDraftImg,
+    thumb: th,
+    hl: {},
+    chat: [],
+    created: Date.now(),
+    maxPage: 0
+  };
+  getData().lectures.push(l);
+  checkBadges();
+  await persistData();
+  forceCloseOv();
+  jmtSubjOpen = l.subject;
+  jmtKeep = 1;
+  go('lec');
+  toast('تم الحفظ بنجاح ✓');
+  if (ai) proofLecture(l.id);
+}
+
+/* --- التنقيح بالذكاء الاصطناعي (بلا قصّ صامت للتوكنات) --- */
+async function proofText(t) {
+  var ch = [], c = '';
+  t.split('\n').forEach(function (x) {
+    if (c.length + x.length > 1300 && c) { ch.push(c); c = ''; }
+    c += (c ? '\n' : '') + x;
+  });
+  if (c) ch.push(c);
+  var out = [];
+  for (var j = 0; j < ch.length; j++) {
+    var s = ch[j], r = s;
+    for (var k = 0; k < 2; k++) {
+      try {
+        var a = (await callGroqMessages([
+          { role: 'system', content: 'أنت مدقق لغوي ومصحّح أخطاء استخراج النصوص (PDF/OCR) في المحاضرات الجامعية العربية. صحّح فقط الحروف المشوّهة والكلمات المقطّعة وعلامات الترقيم. ممنوع الحذف أو الاختصار أو إعادة الصياغة أو تغيير الأرقام. أعد النص المصحّح فقط بلا أي مقدمة.' },
+          { role: 'user', content: s }
+        ], 0.1, 4096, { background: true })).trim();
+        if (a.length >= s.length * 0.78 && a.length <= s.length * 1.35) r = a;
+        break;
+      } catch (e) {
+        if (/غير مفعّلة/.test(e.message)) throw e;
+        await new Promise(function (z) { setTimeout(z, 2000); });
+      }
+    }
+    out.push(r);
+  }
+  return out.join('\n');
+}
+
+async function proofLecture(id, only) {
+  var l = getData().lectures.find(function (x) { return x.id === id; });
+  if (!l) return;
+  var ps = lecPages(l).filter(function (p) { return (!only || p.n === only) && !p.ok && p.text.length > 8; }), skip = false;
+  if (!ps.length) return toast('كل الصفحات منقّحة');
+  ldShow('تنقيح المحاضرة بالذكاء الاصطناعي');
+  $('ld-x').style.display = 'inline-flex';
+  $('ld-x').onclick = function () { skip = true; };
+  try {
+    for (var i = 0; i < ps.length && !skip; i++) {
+      var p = ps[i];
+      ldSet((i / ps.length) * 100, 'تنقيح الصفحة ' + p.n + ' (' + (i + 1) + ' من ' + ps.length + ')');
+      var r = await proofText(p.text);
+      if (r !== p.text) { p.raw = p.raw || p.text; p.text = r; }
+      p.ok = 1;
+      if (i % 3 === 2) await persistData();
+    }
+    l.proof = lecPages(l).every(function (p) { return p.ok || p.text.length <= 8; });
+    await persistData();
+    ldSet(100, 'اكتمل التنقيح');
+    await new Promise(function (r) { setTimeout(r, 300); });
+  } catch (e) { toast('❌ ' + e.message); }
+  ldHide();
+  if ($('pg-box')) lecPage(id, CUR.n);
+}
+
+/* --- عارض المحاضرة: وضع قارئ PDF الأصلي + وضع النص المستخرج --- */
+function viewLecture(id, n, mode) {
+  var l = getData().lectures.find(function (x) { return x.id === id; });
+  if (!l) return;
+  var initMode = mode || (l.pdfId ? 'pdf' : 'text');
+  CUR = { id: id, n: n || l.lastPage || 1, raw: false, mode: initMode, t: null };
+  var N = lecPages(l).length;
+
+  openOv(
+    '<div class="ov-head">' +
+      '<button type="button" class="x-btn danger" onclick="forceCloseOv();render()">✕ خروج</button>' +
+      '<b>' + esc(l.title) + '</b>' +
+      '<button type="button" class="x-btn" onclick="openLectureExportMenu(\'' + id + '\')" title="تصدير PDF">⬇️</button>' +
+      '<button type="button" class="x-btn danger" onclick="delLecture(\'' + id + '\')" title="حذف">🗑</button>' +
+    '</div>' +
+    '<div class="ov-body" id="pg-box"></div>' +
+    '<div class="pgbar">' +
+      '<button type="button" class="x-btn" onclick="lecPage(\'' + id + '\',CUR.n+1)">›</button>' +
+      '<input type="range" id="pg-r" min="1" max="' + N + '" value="' + CUR.n + '" oninput="lecPage(\'' + id + '\',+this.value,1)">' +
+      '<span class="tm" id="pg-n"></span>' +
+      '<button type="button" class="x-btn" onclick="lecPage(\'' + id + '\',CUR.n-1)">‹</button>' +
+    '</div>'
+  );
+  lecPage(id, CUR.n);
+}
+
+function switchLectureMode(id, mode) {
+  CUR.mode = mode;
+  lecPage(id, CUR.n);
+}
+
+async function lecPage(id, n, fromSlider) {
+  var l = getData().lectures.find(function (x) { return x.id === id; });
+  if (!l || !$('pg-box')) return;
+  var P = lecPages(l), N = P.length;
+  n = Math.max(1, Math.min(N, n));
+  CUR.n = n;
+  if (n > (l.maxPage || 0)) { bump(); l.maxPage = n; }
+  l.lastPage = n;
+  getData().lastLec = id;
+  clearTimeout(CUR.t);
+  CUR.t = setTimeout(persistData, 700);
+
+  var p = P[n - 1] || { n: n, text: '' };
+  if ($('pg-r') && !fromSlider) $('pg-r').value = n;
+  if ($('pg-n')) $('pg-n').textContent = n + ' / ' + N;
+
+  var modeTabs =
+    '<div class="seg">' +
+      (l.pdfId ? '<button type="button" class="' + (CUR.mode === 'pdf' ? 'on' : '') + '" onclick="switchLectureMode(\'' + id + '\',\'pdf\')">📄 قارئ PDF الأصلي</button>' : '') +
+      '<button type="button" class="' + (CUR.mode === 'text' ? 'on' : '') + '" onclick="switchLectureMode(\'' + id + '\',\'text\')">📝 النص والتظليل</button>' +
+    '</div>';
+
+  var actionsBox =
+    '<div class="box">' +
+      '<div class="hd" style="margin-bottom:8px"><b>' + esc(l.subject) + '</b><small>صفحة ' + n + ' من ' + N + (p.ok ? ' · منقّحة ✓' : '') + (p.src === 'ocr' ? ' · OCR' : '') + '</small></div>' +
+      '<div class="row">' +
+        '<button type="button" class="btn sm" onclick="lecChat(\'' + id + '\')">💬 اسأل</button>' +
+        '<button type="button" class="btn g sm" onclick="lecExam(\'' + id + '\')">🎯 امتحان</button>' +
+        '<button type="button" class="btn g sm" onclick="openLectureExportMenu(\'' + id + '\')">⬇️ PDF</button>' +
+      '</div>' +
+    '</div>';
+
+  if (CUR.mode === 'pdf' && l.pdfId) {
+    $('pg-box').innerHTML =
+      modeTabs + actionsBox +
+      '<div class="pdf-toolbar">' +
+        '<button type="button" class="tb-btn" onclick="pdfZoomBy(-0.2)">−</button>' +
+        '<button type="button" class="tb-btn" onclick="pdfZoomReset()"><span id="pdf-zoom-lbl">' + Math.round(PDF_VIEWER.zoom * 100) + '%</span></button>' +
+        '<button type="button" class="tb-btn" onclick="pdfZoomBy(0.2)">+</button>' +
+        '<button type="button" class="tb-btn" onclick="pdfToggleNight()">🌓 ليلي</button>' +
+        '<button type="button" class="tb-btn" onclick="runReOcrCurrentPage(\'' + id + '\',' + n + ')">🔄 OCR</button>' +
+      '</div>' +
+      '<div id="pdf-stage" class="pdf-stage ' + (PDF_VIEWER.night ? 'night' : '') + '"><canvas id="pdf-canvas"></canvas></div>';
+
+    try {
+      if (!PDF_VIEWER.doc || PDF_VIEWER.pdfId !== l.pdfId) {
+        await loadPdfIntoViewer(l.pdfId);
+      }
+      await renderPdfPageToCanvas(n, 'pdf-canvas', 'pdf-stage');
+    } catch (e) {
+      $('pdf-stage').innerHTML = '<div class="empty">تعذّر فتح PDF الأصلي على هذا الجهاز (' + esc(e.message) + ')<br><button class="btn g sm" style="margin-top:8px" onclick="switchLectureMode(\'' + id + '\',\'text\')">عرض النص المستخرج</button></div>';
+    }
+    return;
+  }
+
+  var txt = (CUR.raw && p.raw) ? p.raw : (p.text || '');
+  var paras = txt.split('\n').filter(function (x) { return x.trim(); });
+
+  $('pg-box').innerHTML =
+    modeTabs + actionsBox +
+    '<div class="row" style="margin-bottom:10px">' +
+      '<button type="button" class="btn g sm" onclick="proofLecture(\'' + id + '\',' + n + ')">✨ تنقيح الصفحة</button>' +
+      (l.pdfId ? '<button type="button" class="btn g sm" onclick="runReOcrCurrentPage(\'' + id + '\',' + n + ')">🔄 إعادة OCR</button>' : '') +
+      (p.raw ? '<button type="button" class="btn g sm" onclick="CUR.raw=!CUR.raw;lecPage(\'' + id + '\',' + n + ')">' + (CUR.raw ? 'المنقّح' : 'الأصل') + '</button>' : '') +
+    '</div>' +
+    (l.img && n === 1 ? '<img class="lec-img" src="' + esc(l.img) + '">' : '') +
+    (paras.length ? paras.map(function (x, i) {
+      return '<div class="para ' + (l.hl[n + ':' + i] ? 'hl' : '') + '" onclick="toggleHl(\'' + id + '\',' + n + ',' + i + ')">' + esc(x) + '</div>';
+    }).join('') : '<div class="empty">صفحة بلا نص مستخرج' + (l.pdfId ? '<br><button class="btn g sm" style="margin-top:8px" onclick="runReOcrCurrentPage(\'' + id + '\',' + n + ')">قراءة الصفحة بـ OCR</button>' : '') + '</div>');
+
+  $('pg-box').scrollTop = 0;
+}
+
+async function runReOcrCurrentPage(id, n) {
+  var l = getData().lectures.find(function (x) { return x.id === id; });
+  if (!l) return;
+  var ok = await reOcrLecturePage(l, n);
+  if (ok) { CUR.mode = 'text'; lecPage(id, n); }
+}
+
+/* قائمة خيارات التصدير لملف PDF / TXT */
+function openLectureExportMenu(id) {
+  var l = getData().lectures.find(function (x) { return x.id === id; });
+  if (!l) return;
+  openOv(
+    '<div class="ov-head"><button type="button" class="x-btn" onclick="viewLecture(\'' + id + '\',' + CUR.n + ',\'' + CUR.mode + '\')">← رجوع</button><b>تصدير المحاضرة</b></div>' +
+    '<div class="ov-body">' +
+      '<div class="card"><b>' + esc(l.title) + '</b><small>' + esc(l.subject) + ' · ' + lecPages(l).length + ' صفحة</small></div>' +
+      (l.pdfId ? '<button type="button" class="btn" style="margin-bottom:10px" onclick="exportLectureOriginal(\'' + id + '\')">📕 تصدير ملف PDF الأصلي</button>' : '') +
+      '<button type="button" class="btn g" style="margin-bottom:10px" onclick="exportLectureFormattedPdf(\'' + id + '\')">🖨️ تصدير النص المنقّح + التظليلات كـ PDF</button>' +
+      '<button type="button" class="btn g" onclick="exportLectureTxt(\'' + id + '\')">📄 تصدير كملف نصي (.txt)</button>' +
+    '</div>'
+  );
+}
+
+function exportLectureOriginal(id) {
+  var l = getData().lectures.find(function (x) { return x.id === id; });
+  if (l) exportOriginalLecturePdf(l);
+}
+
+function exportLectureFormattedPdf(id) {
+  var l = getData().lectures.find(function (x) { return x.id === id; });
+  if (!l) return;
+  var sections = lecPages(l).map(function (p) {
+    var paras = (p.text || '').split('\n').filter(function (x) { return x.trim(); }).map(function (x, i) {
+      return { text: x, hl: !!(l.hl && l.hl[p.n + ':' + i]) };
+    });
+    return { heading: 'صفحة ' + p.n, paras: paras };
+  });
+  exportArabicDocumentToPdf({
+    title: l.title,
+    subtitle: l.subject + ' · ' + lecPages(l).length + ' صفحة',
+    sections: sections,
+    filename: l.title
+  });
+}
+
+function exportLectureTxt(id) {
+  var l = getData().lectures.find(function (x) { return x.id === id; });
+  if (!l) return;
+  var txt = l.title + ' (' + l.subject + ')\n\n' + lecPages(l).map(function (p) {
+    return '--- صفحة ' + p.n + ' ---\n' + (p.text || '');
+  }).join('\n\n');
+  downloadBlobFile(new Blob([txt], { type: 'text/plain;charset=utf-8' }), (l.title || 'lecture') + '.txt');
+  toast('تم تصدير الملف النصي ✓');
+}
+
+function toggleHl(id, n, i) {
+  var l = getData().lectures.find(function (x) { return x.id === id; });
+  if (!l) return;
+  var k = n + ':' + i;
+  if (l.hl[k]) delete l.hl[k];
+  else l.hl[k] = 1;
+  persistData();
+  lecPage(id, n);
+}
+
+function delLecture(id) {
+  var l = getData().lectures.find(function (x) { return x.id === id; });
+  if (!l) return;
+  openConfirmModal({
+    title: 'حذف المحاضرة',
+    message: 'هل تريد حذف محاضرة «' + l.title + '» وجميع أسئلتها؟',
+    confirmText: 'حذف',
+    cancelText: 'إلغاء',
+    danger: true,
+    onConfirm: function () {
+      var d = getData();
+      if (l.pdfId) IDB.del(l.pdfId, 'pdfs');
+      d.lectures = d.lectures.filter(function (x) { return x.id !== id; });
+      d.myQuestions = d.myQuestions.filter(function (q) { return q.lecId !== id; });
+      persistData().then(function () { forceCloseOv(); toast('تم الحذف'); render(); });
+    }
+  });
+}
+
+/* --- محادثة خاصة بالمحاضرة --- */
+function lecCtx(l, q) {
+  var w = norm(q).split(/\s+/).filter(function (x) { return x.length > 2; });
+  return lecPages(l).map(function (p) {
+    var h = norm(p.text);
+    return { p: p, s: w.reduce(function (a, x) { return a + (h.indexOf(x) > -1 ? 1 : 0); }, 0) + (p.n === CUR.n ? 1.5 : 0) };
+  }).sort(function (a, b) { return b.s - a.s; }).slice(0, 3).sort(function (a, b) { return a.p.n - b.p.n; }).map(function (x) {
+    return '[صفحة ' + x.p.n + ']\n' + x.p.text.slice(0, 1800);
+  }).join('\n\n');
+}
+
+function drawLc(l) {
+  var b = $('lc-box'); if (!b) return;
+  b.innerHTML = (l.chat.length ? l.chat.map(function (m) {
+    return m.role === 'user' ? '<div class="msg me">' + esc(m.content) + '</div>' : '<div class="am">' + md(m.content) + '</div>';
+  }).join('') :
+    '<div class="empty"><span class="mk" style="font-size:32px">✻</span><br>اسألني عن «' + esc(l.title) + '» — أجيب من نصها فقط.</div>' +
+    '<div class="sug">' +
+      '<button type="button" class="btn g" onclick="lecSend(\'' + l.id + '\',\'اشرح لي الصفحة ' + CUR.n + ' بالتفصيل\')">اشرح الصفحة الحالية</button>' +
+      '<button type="button" class="btn g" onclick="lecSend(\'' + l.id + '\',\'لخّص المحاضرة كاملة في نقاط مرتبة\')">لخّص المحاضرة</button>' +
+      '<button type="button" class="btn g" onclick="lecSend(\'' + l.id + '\',\'ما أهم النقاط المتوقعة للامتحان؟\')">أهم نقاط الامتحان</button>' +
+    '</div>') + (AI_BUSY ? '<div class="typing"><i></i><i></i><i></i></div>' : '');
+  b.scrollTop = b.scrollHeight;
+}
+
+function lecChat(id) {
+  var l = getData().lectures.find(function (x) { return x.id === id; }); if (!l) return;
+  l.chat = l.chat || [];
+  openOv(
+    '<div class="ov-head">' +
+      '<button type="button" class="x-btn" onclick="viewLecture(\'' + id + '\',' + CUR.n + ',\'' + CUR.mode + '\')">← للمحاضرة</button>' +
+      '<b>' + esc(l.title) + '</b>' +
+      '<button type="button" class="x-btn danger" onclick="forceCloseOv();render()">✕</button>' +
+    '</div>' +
+    '<div class="ov-body" id="lc-box"></div>' +
+    '<div class="cmp">' +
+      '<textarea id="lc-in" rows="1" placeholder="اسأل عن هذه المحاضرة…" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();lecSend(\'' + id + '\')}"></textarea>' +
+      '<button type="button" class="snd" onclick="lecSend(\'' + id + '\')">↑</button>' +
+    '</div>'
+  );
+  drawLc(l);
+}
+
+async function lecSend(id, txt) {
+  var l = getData().lectures.find(function (x) { return x.id === id; }), inp = $('lc-in');
+  var q = txt || (inp ? inp.value.trim() : '');
+  if (!l || !q || AI_BUSY) return;
+  if (inp) inp.value = '';
+  l.chat.push({ role: 'user', content: q });
+  AI_BUSY = true;
+  drawLc(l);
+  try {
+    var sys = 'أنت مساعد خاص بمحاضرة جامعية واحدة: «' + l.title + '» (' + l.subject + '). أجب حصراً من نص المحاضرة المرفق أدناه. اذكر رقم الصفحة بين قوسين عند الاستشهاد.\n\nنص المحاضرة:\n' + lecCtx(l, q);
+    var a = await callGroqMessages([{ role: 'system', content: sys }].concat(l.chat.slice(-6).map(function (m) { return { role: m.role, content: m.content }; })), 0.2, 2048);
+    l.chat.push({ role: 'assistant', content: a });
+  } catch (e) { l.chat.push({ role: 'assistant', content: '❌ ' + e.message }); }
+  AI_BUSY = false;
+  persistData();
+  drawLc(l);
+}
+
+/* --- امتحان توقعي خاص بالمحاضرة --- */
+function lecExam(id) {
+  openOv(
+    '<div class="ov-head"><button type="button" class="x-btn" onclick="viewLecture(\'' + id + '\',' + CUR.n + ',\'' + CUR.mode + '\')">← للمحاضرة</button><b>امتحان توقعي</b><button type="button" class="x-btn danger" onclick="forceCloseOv();render()">✕</button></div>' +
+    '<div class="ov-body">' +
+      '<div class="box"><small>أسئلة صعبة تُولَّد من نص هذه المحاضرة وحدها، مصنّفة بحسب الأهمية: الأهم، مهم، محتمل.</small></div>' +
+      fld('عدد الأسئلة', '<select class="in" id="ex-n"><option>10</option><option selected>15</option><option>20</option><option>30</option></select>') +
+      '<button type="button" class="btn" onclick="runLecExam(\'' + id + '\')">⚡ ولّد الامتحان</button>' +
+    '</div>'
+  );
+}
+
+async function runLecExam(id) {
+  var l = getData().lectures.find(function (x) { return x.id === id; }), n = +$('ex-n').value;
+  forceCloseOv();
+  ldShow('توليد امتحان توقعي');
+  try {
+    var qs = await genQs(l, n, function (i, t) { ldSet((i / t) * 100, 'تحليل الجزء ' + (i + 1) + ' من ' + t); });
+    getData().myQuestions = getData().myQuestions.concat(qs);
+    await persistData();
+    ldHide();
+    showPredict(l, qs);
+  } catch (e) {
+    ldHide();
+    toast('❌ ' + e.message);
+    viewLecture(id, CUR.n);
+  }
+}
+
+function showPredict(l, qs) {
+  CURQ = qs; CURT = l.title; CURS = l.subject;
+  var by = function (k) { return qs.filter(function (q) { return q.imp === k; }); };
+  openOv(
+    '<div class="ov-head"><button type="button" class="x-btn danger" onclick="forceCloseOv();render()">✕ خروج</button><b>توقعات «' + esc(l.title) + '»</b></div>' +
+    '<div class="ov-body">' +
+      [[3, '🔥 الأهم والمرجّح جداً'], [2, '⭐ مهم'], [1, '📌 محتمل']].map(function (g) {
+        return by(g[0]).length ? '<h3>' + g[1] + '</h3>' + by(g[0]).map(function (q) {
+          return '<div class="box"><b>' + esc(q.t || q.q.slice(0, 50)) + '</b> <small>· صفحة ' + (q.pg || '؟') + '</small></div>';
+        }).join('') : '';
+      }).join('') +
+      '<button type="button" class="btn" style="margin-top:10px" onclick="launchQuiz(CURT,CURQ,CURS)">ابدأ الامتحان (' + qs.length + ' سؤال)</button>' +
+    '</div>'
+  );
+}
