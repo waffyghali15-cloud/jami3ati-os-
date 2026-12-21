@@ -325,8 +325,8 @@ async function loadPdfIntoViewer(pdfIdOrBlob) {
   if (!blob) throw new Error('ملف PDF الأصلي غير محفوظ على هذا الجهاز');
 
   pdfCleanup();
-  var buf = await blob.arrayBuffer();
-  PDF_VIEWER.doc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
+  var buf = (blob instanceof ArrayBuffer) ? blob : await blob.arrayBuffer();
+  PDF_VIEWER.doc = await pdfjs.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
   PDF_VIEWER.numPages = PDF_VIEWER.doc.numPages;
   PDF_VIEWER.pdfId = typeof pdfIdOrBlob === 'string' ? pdfIdOrBlob : null;
   return PDF_VIEWER.doc;

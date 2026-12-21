@@ -315,6 +315,7 @@ async function lecPage(id, n, fromSlider) {
   clearTimeout(CUR.t);
   CUR.t = setTimeout(persistData, 700);
 
+  l.hl = l.hl || {}; l.chat = l.chat || [];
   var p = P[n - 1] || { n: n, text: '' };
   if ($('pg-r') && !fromSlider) $('pg-r').value = n;
   if ($('pg-n')) $('pg-n').textContent = n + ' / ' + N;
@@ -332,6 +333,7 @@ async function lecPage(id, n, fromSlider) {
         '<button type="button" class="btn sm" onclick="lecChat(\'' + id + '\')">💬 اسأل</button>' +
         '<button type="button" class="btn g sm" onclick="lecExam(\'' + id + '\')">🎯 امتحان</button>' +
         '<button type="button" class="btn g sm" onclick="openLectureExportMenu(\'' + id + '\')">⬇️ PDF</button>' +
+        '<button type="button" class="btn g sm" onclick="copyLectureText(\'' + id + '\',' + n + ')">📋 نسخ</button>' +
       '</div>' +
     '</div>';
 
@@ -370,7 +372,7 @@ async function lecPage(id, n, fromSlider) {
     '</div>' +
     (l.img && n === 1 ? '<img class="lec-img" src="' + esc(l.img) + '">' : '') +
     (paras.length ? paras.map(function (x, i) {
-      return '<div class="para ' + (l.hl[n + ':' + i] ? 'hl' : '') + '" onclick="toggleHl(\'' + id + '\',' + n + ',' + i + ')">' + esc(x) + '</div>';
+      return '<div class="para ' + ((l.hl && l.hl[n + ':' + i]) ? 'hl' : '') + '" onclick="toggleHl(\'' + id + '\',' + n + ',' + i + ')">' + esc(x) + '</div>';
     }).join('') : '<div class="empty">صفحة بلا نص مستخرج' + (l.pdfId ? '<br><button class="btn g sm" style="margin-top:8px" onclick="runReOcrCurrentPage(\'' + id + '\',' + n + ')">قراءة الصفحة بـ OCR</button>' : '') + '</div>');
 
   $('pg-box').scrollTop = 0;
@@ -563,4 +565,21 @@ function showPredict(l, qs) {
       '<button type="button" class="btn" style="margin-top:10px" onclick="launchQuiz(CURT,CURQ,CURS)">ابدأ الامتحان (' + qs.length + ' سؤال)</button>' +
     '</div>'
   );
+}
+
+function copyLectureText(id, n) {
+  var l = getData().lectures.find(function (x) { return x.id === id; });
+  if (!l) return;
+  var P = lecPages(l), p = P[(n || 1) - 1];
+  var txt = (p && p.text) ? p.text : P.map(function (x) { return x.text || ''; }).filter(Boolean).join('\n\n');
+  if (!txt) return toast('لا يوجد نص مستخرج للنسخ في هذه الصفحة');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(function () { toast('تم نسخ نص الصفحة ✓'); }).catch(function () { _fbCopy(txt); });
+  } else { _fbCopy(txt); }
+}
+function _fbCopy(t) {
+  var ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); toast('تم نسخ النص ✓'); } catch (e) { toast('تعذّر النسخ'); }
+  document.body.removeChild(ta);
 }
