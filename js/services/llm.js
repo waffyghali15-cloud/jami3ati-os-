@@ -30,7 +30,7 @@ var LLM_PROVIDERS = {
   gemini: {
     url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
     key: function () { return (localStorage.getItem('JMT_K_gemini') || '').trim(); },
-    models: function () { return [localStorage.getItem('JMT_M_gemini') || 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'].filter(function (m, i, a) { return m && a.indexOf(m) === i; }); }
+    models: function () { return [localStorage.getItem('JMT_M_gemini') || 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite'].filter(function (m, i, a) { return m && a.indexOf(m) === i; }); }
   },
   openrouter: {
     url: 'https://openrouter.ai/api/v1/chat/completions',
