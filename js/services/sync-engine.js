@@ -41,10 +41,14 @@ var SyncEngine = (function () {
       (d.exams || []).map(function (x, i) { return { id: toUuid(x.id || ('e' + i + (x.title || '')), uid, 'e'), user_id: uid, kind: 'exam', subject_id: sMap[x.subject] || null, title: String(x.title || x.subject || 'امتحان'), starts_at: iso(x.date || x.starts_at), meta: x, done: !!x.done, updated_at: now }; }),
       (d.weekly || []).map(function (x, i) { return { id: toUuid(x.id || ('w' + i), uid, 'w'), user_id: uid, kind: 'weekly', subject_id: sMap[x.subject] || null, title: String(x.title || x.subject || 'حصة'), starts_at: null, meta: x, done: false, updated_at: now }; })
     );
+    var lMap = {};
+    (d.lectures || []).forEach(function (l, i) { lMap[l.id] = lecs[i].id; });
+    var cpts = (d.concepts || []).map(function (c, i) { return { id: toUuid(c.id || ('cp' + i + (c.title || '')), uid, 'cp'), user_id: uid, subject_id: sMap[c.subject] || null, lecture_id: lMap[c.lectureId] || null, title: String(c.title || ''), explanation: c.explanation || null, page_ref: +c.pageRef || 1, importance: Math.min(3, Math.max(1, +c.importance || 2)), mastery_score: +c.mastery || 0, attempts: +c.attempts || 0, last_tested_at: iso(c.lastTestedAt), updated_at: now }; });
+    var qas = (d.quizAttempts || []).map(function (a, i) { return { id: toUuid(a.id || ('qa' + i), uid, 'qa'), user_id: uid, subject_id: sMap[a.subject] || null, score_pct: +a.scorePct || 0, weak_concept_ids: (a.weakConceptIds || []).map(function (x) { return toUuid(x, uid, 'cp'); }), created_at: iso(a.createdAt) || now }; });
     var stRow = { user_id: uid, profile: user, homework: d.hw || [], gpa: d.gpa || [], stats: { xp: d.xp || 0, dayXp: d.dayXp || {}, badges: d.badges || {}, goal: d.goal || 100, revN: d.revN || 0, activity: d.activity || {}, memoryNotes: d.memoryNotes || [], activeChatId: d.activeChatId || null, life: d.life || null, results: d.results || [], subjectMeta: meta, updatedAt: d.updatedAt || Date.now() }, updated_at: now };
     return up('subjects', sRows).then(function (r) {
       if (r && r.error) return [r];
-      return Promise.all([up('lectures', lecs), up('flashcards', cards), up('chats', chats), up('questions', qs), up('schedules', sch), sb.from('student_state').upsert(stRow, { onConflict: 'user_id' })]);
+      return up('lectures', lecs).then(function (rl) { if (rl && rl.error) return [rl]; return Promise.all([up('concepts', cpts), up('quiz_attempts', qas), up('flashcards', cards), up('chats', chats), up('questions', qs), up('schedules', sch), sb.from('student_state').upsert(stRow, { onConflict: 'user_id' })]); });
     }).then(function (arr) {
       var err = arr.find(function (r) { return r && r.error; });
       return { ok: !err, error: err ? err.error : null };
@@ -59,9 +63,11 @@ var SyncEngine = (function () {
       sb.from('flashcards').select('*').eq('user_id', uid),
       sb.from('chats').select('*').eq('user_id', uid),
       sb.from('questions').select('*').eq('user_id', uid),
-      sb.from('schedules').select('*').eq('user_id', uid)
+      sb.from('schedules').select('*').eq('user_id', uid),
+      sb.from('concepts').select('*').eq('user_id', uid),
+      sb.from('quiz_attempts').select('*').eq('user_id', uid)
     ]).then(function (r) {
-      var st = r[0] && r[0].data, subjs = (r[1] && r[1].data) || [], lecs = (r[2] && r[2].data) || [], cards = (r[3] && r[3].data) || [], chats = (r[4] && r[4].data) || [], qs = (r[5] && r[5].data) || [], sch = (r[6] && r[6].data) || [];
+      var st = r[0] && r[0].data, subjs = (r[1] && r[1].data) || [], lecs = (r[2] && r[2].data) || [], cards = (r[3] && r[3].data) || [], chats = (r[4] && r[4].data) || [], qs = (r[5] && r[5].data) || [], sch = (r[6] && r[6].data) || [], cpts = (r[7] && r[7].data) || [], qas = (r[8] && r[8].data) || [];
       if (!st && !subjs.length && !lecs.length && !cards.length && !chats.length && !qs.length && !sch.length) return null;
       var id2n = {}, stats = (st && st.stats) || {}, sMeta = Object.assign({}, stats.subjectMeta || {});
       subjs.forEach(function (s) { id2n[s.id] = s.name; sMeta[s.name] = Object.assign({ icon: s.icon, color: s.color, examDate: s.exam_date }, sMeta[s.name] || {}); });
@@ -75,7 +81,9 @@ var SyncEngine = (function () {
         chats: chats.map(function (ch) { return { id: ch.id, title: ch.title, subject: id2n[ch.subject_id] || '', messages: ch.messages || [] }; }),
         myQuestions: qs.map(function (q) { return { id: q.id, subject: id2n[q.subject_id] || '', q: q.question, options: q.options || [], answer: q.answer_index || 0, explanation: q.explanation || '' }; }),
         exams: sch.filter(function (x) { return x.kind === 'exam'; }).map(function (x) { return Object.assign({ id: x.id, title: x.title, date: x.starts_at, done: x.done }, x.meta || {}); }),
-        weekly: sch.filter(function (x) { return x.kind === 'weekly'; }).map(function (x) { return Object.assign({ id: x.id, title: x.title }, x.meta || {}); })
+        weekly: sch.filter(function (x) { return x.kind === 'weekly'; }).map(function (x) { return Object.assign({ id: x.id, title: x.title }, x.meta || {}); }),
+        concepts: cpts.map(function (c) { return { id: c.id, subject: id2n[c.subject_id] || '', lectureId: c.lecture_id || null, title: c.title, explanation: c.explanation || '', pageRef: c.page_ref || 1, importance: c.importance || 2, mastery: +c.mastery_score || 0, attempts: c.attempts || 0, lastTestedAt: c.last_tested_at || null, updatedAt: c.updated_at }; }),
+        quizAttempts: qas.map(function (a) { return { id: a.id, subject: id2n[a.subject_id] || '', scorePct: a.score_pct || 0, weakConceptIds: a.weak_concept_ids || [], createdAt: a.created_at }; })
       });
       return { profile: (st && st.profile) || null, payload: payload, updated_at: (st && st.updated_at) || new Date().toISOString() };
     }).catch(function () { return null; });
