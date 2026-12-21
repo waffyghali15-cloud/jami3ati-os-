@@ -147,7 +147,8 @@ const lifeData = { lectures: [], exams: [], weekly: [], life: { setup: true, p: 
 ctx.getData = () => lifeData;
 const plan = ctx.genPlan();
 const afterMid = plan.filter((s) => s.start < '04:00');
-assert(afterMid.length > 0 && afterMid.every((s) => s.date !== plan[0].date || s.start >= '10:00'), 'post-midnight session placed on wrong date');
+const todayIso = ctx.iso();
+assert(afterMid.length > 0 && afterMid.every((s) => s.date !== todayIso || s.start >= '10:00'), 'post-midnight session placed on wrong date');
 
 // 4h. VisionOcr qwen3.8 detection
 assert(/qwen3\.8|vision|maverick|scout|llama-4|pixtral|llava/i.test('qwen/qwen3.8-27b'), 'qwen3.8 vision detection failed');
@@ -204,4 +205,65 @@ assert.equal(wiHard.achievable, false);
 const fSvg = ctx.buildForgettingCurveSvg(70);
 assert(fSvg.includes('<polyline') && fSvg.includes('75%'), 'Forgetting curve SVG invalid');
 
-console.log('PASS 4: All runtime regression, v57, & v58 Ivy League tests OK!');
+// 4k. v59 Gemini 3.8 TTS voices tests
+vm.runInContext(fs.readFileSync(path.join(root, 'js/services/gemini-tts.js'), 'utf8'), ctx);
+const ttsSrc = fs.readFileSync(path.join(root, 'js/services/gemini-tts.js'), 'utf8');
+const gwSrc = fs.readFileSync(path.join(root, 'supabase/functions/ai-gateway/index.ts'), 'utf8');
+
+// Zero retired preview TTS models
+for (const retired of ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts', 'gemini-3.1-flash-tts-preview']) {
+  assert(!ttsSrc.includes(retired), `Retired TTS model found in gemini-tts.js: ${retired}`);
+  assert(!gwSrc.includes(retired), `Retired TTS model found in ai-gateway: ${retired}`);
+}
+const modelIds = ctx.GEMINI_TTS_MODELS.map((m) => m.id);
+assert(modelIds.includes('gemini-3.8-flash-lite-tts') && modelIds.includes('gemini-3.8-flash-tts'), 'Current Gemini 3.8 TTS models missing');
+
+const voiceIds = ctx.GEMINI_VOICES.map((v) => v.id);
+for (const v of ['Kore', 'Zephyr', 'Charon', 'Puck', 'Aoede', 'Sulafat']) {
+  assert(voiceIds.includes(v), `Curated voice missing: ${v}`);
+}
+
+// Sample rate parser + PCM -> WAV 44-byte RIFF header + no double header wrapping
+assert.equal(ctx.GeminiTTS.parseSampleRate('audio/L16;codec=pcm;rate=24000'), 24000);
+assert.equal(ctx.GeminiTTS.parseSampleRate('audio/L16;rate=48000'), 48000);
+assert.equal(ctx.GeminiTTS.parseSampleRate('audio/wav'), 24000);
+
+const pcmPayload = new Uint8Array([0, 0, 1, 0, 2, 0, 3, 0]);
+const wav = ctx.GeminiTTS.buildWavBytes(pcmPayload, 24000, 1);
+assert.equal(wav.length, 44 + pcmPayload.length, 'WAV size mismatch');
+assert.equal(String.fromCharCode(...wav.slice(0, 4)), 'RIFF');
+assert.equal(String.fromCharCode(...wav.slice(8, 12)), 'WAVE');
+const dv = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+assert.equal(dv.getUint16(20, true), 1, 'WAV format must be PCM (1)');
+assert.equal(dv.getUint16(22, true), 1, 'WAV channels must be mono (1)');
+assert.equal(dv.getUint32(24, true), 24000, 'WAV sample rate must be 24000');
+assert.equal(dv.getUint32(28, true), 48000, 'WAV byte rate must be 48000');
+assert.equal(dv.getUint16(34, true), 16, 'WAV bits per sample must be 16');
+assert.equal(dv.getUint32(40, true), pcmPayload.length, 'WAV data length mismatch');
+assert.equal(ctx.GeminiTTS.hasWavHeader(wav), true);
+assert.equal(ctx.GeminiTTS.buildWavBytes(wav, 24000, 1).length, wav.length, 'Must not double-wrap RIFF/WAVE header');
+
+// Single-speaker & multi-speaker REST payload builders (speechMetadata, NO deprecated mode:"conversational")
+const singleReq = ctx.GeminiTTS.buildSingleRequest('مرحباً بالطالب', 'Kore', 'Calm Arabic professor');
+assert.deepEqual([...singleReq.generationConfig.responseModalities], ['AUDIO']);
+assert.equal(singleReq.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, 'Kore');
+assert.equal(singleReq.contents[0].parts[0].speechMetadata.style, 'Calm Arabic professor');
+
+const turns = ctx.GeminiTTS.parseDialogueTurns('المذيع: أهلاً بكم في حلقة اليوم.\nالدكتور: مرحباً، سنتحدث عن الخوارزميات.\nالمذيع: رائع، اشرح لنا الفكرة.');
+assert(turns && turns.length === 3 && turns[0].speaker === 'Host' && turns[1].speaker === 'Professor', 'Dialogue turn parser failed');
+assert.equal(ctx.GeminiTTS.parseDialogueTurns('نص سردي واحد بدون متحدثين أو نقطتين.'), null, 'Monologue should return null');
+
+const multiReq = ctx.GeminiTTS.buildMultiRequest(turns, 'Zephyr', 'Charon', 'Warm podcast');
+assert(!JSON.stringify(multiReq).includes('conversational'), 'Deprecated mode:conversational must not be sent');
+assert.equal(multiReq.generationConfig.speechConfig.multiSpeakerVoiceConfig.speakerVoiceConfigs.length, 2);
+assert.equal(multiReq.contents[0].parts[0].speechMetadata.speaker, 'Host');
+assert.equal(multiReq.contents[0].parts[1].speechMetadata.speaker, 'Professor');
+
+// Edge function TTS route check
+assert(gwSrc.includes('task === "tts"') && gwSrc.includes('GEMINI_API_KEY') && gwSrc.includes('gemini-3.8-flash-lite-tts'), 'ai-gateway TTS route missing');
+
+// Clean speech markdown stripper
+const cleaned = ctx.GeminiTTS.cleanForSpeech('**عنوان** ```js\nconst x=1;\n``` [رابط](https://x.com)');
+assert(!cleaned.includes('**') && !cleaned.includes('```') && !cleaned.includes('https://'), 'cleanForSpeech failed');
+
+console.log('PASS 4: All runtime regression, v57, v58, & v59 Gemini TTS tests OK!');

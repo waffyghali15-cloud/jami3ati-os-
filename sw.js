@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jami3ati-v58';
+const CACHE_NAME = 'jami3ati-v59';
 const ASSETS = [
   './',
   './index.html',
@@ -19,6 +19,7 @@ const ASSETS = [
   './js/services/pdf-engine.js',
   './js/services/pdf-gestures.js',
   './js/services/vision-ocr.js',
+  './js/services/gemini-tts.js',
   './js/services/voice.js',
   './js/services/fsrs.js',
   './js/services/mastery-engine.js',

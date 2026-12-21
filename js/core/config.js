@@ -1,7 +1,7 @@
 /* ============================================================================
    الإعدادات المركزية (خالية تماماً من المفاتيح السرية لضمان أمان Git)
 ============================================================================ */
-window.APP_VERSION = 'v58';
+window.APP_VERSION = 'v59';
 
 window.APP_CONFIG = {
   SUPABASE_URL: 'https://kbzdfiptjwdiqtskwxat.supabase.co',
@@ -14,6 +14,11 @@ window.JMT_KEYS = {
   groqKey: 'GROQ_API_KEY',
   groqModel: 'GROQ_MODEL',
   voiceReply: 'JAMI3ATI_VOICE_REPLY',
+  ttsEngine: 'JAMI3ATI_TTS_ENGINE',
+  ttsModel: 'JAMI3ATI_TTS_MODEL',
+  ttsVoice: 'JAMI3ATI_TTS_VOICE',
+  ttsVoice2: 'JAMI3ATI_TTS_VOICE2',
+  ttsStyle: 'JAMI3ATI_TTS_STYLE',
   bg: 'JAMI3ATI_BG',
   theme: 'jmt_theme',
   sbUrl: 'SUPABASE_URL_OVERRIDE',

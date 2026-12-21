@@ -132,7 +132,7 @@ function handleImportPack(inp) {
   r.readAsText(f, 'UTF-8');
 }
 
-/* --- 2. استوديو البودكاست الأكاديمي (NotebookLM Audio Brief) --- */
+/* --- 2. استوديو البودكاست الأكاديمي (NotebookLM Audio Brief + Gemini 3.8 TTS) --- */
 function renderPodcastHtml() {
   var ls = getData().lectures || [];
   if (!CS_STATE.lecId && ls.length) CS_STATE.lecId = ls[0].id;
@@ -140,31 +140,51 @@ function renderPodcastHtml() {
   if (!ls.length) return '<div class="empty"><span class="big">🎧</span>أضف محاضرة أولاً لتحويلها إلى حلقة بودكاست مسموعة</div>';
 
   var speeds = [0.85, 1.0, 1.25, 1.5];
+  var podMode = CS_STATE.podMode || 'duo';
+  var gReady = (typeof GeminiTTS !== 'undefined' && GeminiTTS.isActive());
+  var gCfg = (typeof GeminiTTS !== 'undefined') ? GeminiTTS.getConfig() : { voice: 'Charon', voice2: 'Zephyr' };
+  var hasDuo = cur && cur.audioScript && (typeof GeminiTTS !== 'undefined' && !!GeminiTTS.parseDialogueTurns(cur.audioScript));
+
   return '<div class="card">' +
     '<b>🎧 استوديو البودكاست الأكاديمي</b>' +
-    '<p class="m" style="margin:6px 0 10px">يحوّل محاضرتك إلى حلقة صوتية عربية مشوّقة (3–4 دقائق) تسمعها في المواصلات أو قبل النوم — تُحفظ أوفلاين وتُزامَن مع السحابة!</p>' +
+    '<p class="m" style="margin:6px 0 8px">يحوّل محاضرتك إلى حلقة إذاعية مشوّقة (بصوت واحد أو حوار بين مذيعين بأسلوب NotebookLM) — تُحفظ أوفلاين وتعمل بأصوات Gemini الحديثة!</p>' +
+    '<div class="row" style="margin-bottom:8px;align-items:center">' +
+      '<span class="chip ' + (gReady ? 'ok' : '') + '">' + (gReady ? '✨ Gemini TTS: ' + esc(gCfg.voice2) + ' + ' + esc(gCfg.voice) : '📱 صوت المتصفح (أضف مفتاح Gemini للاستوديو)') + '</span>' +
+    '</div>' +
     fld('اختر المحاضرة', '<select class="in" onchange="stopSpeaking();CS_STATE.playing=false;CS_STATE.lecId=this.value;cCampus()">' +
       ls.map(function (l) { return '<option value="' + esc(l.id) + '" ' + (l.id === CS_STATE.lecId ? 'selected' : '') + '>' + esc(l.subject) + ' — ' + esc(l.title) + (l.audioScript ? ' 🎧' : '') + '</option>'; }).join('') +
     '</select>') +
+    '<div class="row-wrap" style="margin-bottom:10px">' +
+      '<button type="button" class="pill ' + (podMode === 'duo' ? 'on' : '') + '" onclick="CS_STATE.podMode=\'duo\';cCampus()">👥 حوار مذيعين (NotebookLM)</button>' +
+      '<button type="button" class="pill ' + (podMode === 'solo' ? 'on' : '') + '" onclick="CS_STATE.podMode=\'solo\';cCampus()">🎙️ مقدّم واحد</button>' +
+    '</div>' +
     '<button type="button" class="btn" onclick="generateLecturePodcast(\'' + esc(cur.id) + '\')">✨ ' + (cur.audioScript ? 'إعادة توليد حلقة البودكاست' : 'ولّد حلقة البودكاست الآن') + '</button>' +
   '</div>' +
   (cur && cur.audioScript
     ? '<div class="card">' +
-        '<div class="row" style="margin-bottom:8px">' +
-          '<button type="button" class="btn sm" onclick="playPodcast(\'' + esc(cur.id) + '\')">▶ تشغيل الحلقة</button>' +
+        '<div class="row-wrap" style="margin-bottom:8px">' +
+          '<button type="button" class="btn sm" onclick="playPodcast(\'' + esc(cur.id) + '\')">▶ تشغيل الحلقة' + (hasDuo && gReady ? ' (صوتان)' : '') + '</button>' +
           '<button type="button" class="btn g sm" onclick="stopSpeaking();CS_STATE.playing=false;toast(\'تم الإيقاف\')">⏹ إيقاف</button>' +
+          (gReady ? '<button type="button" class="btn g sm" onclick="downloadPodcastWav(\'' + esc(cur.id) + '\')">⬇️ حفظ WAV</button>' : '') +
         '</div>' +
         '<div class="row-wrap" style="margin-bottom:10px">' + speeds.map(function (sp) {
-          return '<button type="button" class="pill ' + (CS_STATE.audioSpeed === sp ? 'on' : '') + '" onclick="CS_STATE.audioSpeed=' + sp + ';cCampus()">' + sp + '×</button>';
+          return '<button type="button" class="pill ' + (CS_STATE.audioSpeed === sp ? 'on' : '') + '" onclick="setPodcastSpeed(' + sp + ')">' + sp + '×</button>';
         }).join('') + '</div>' +
         '<div class="box" style="white-space:pre-wrap;line-height:1.9;font-size:13.5px;max-height:280px;overflow-y:auto">' + esc(cur.audioScript) + '</div>' +
       '</div>'
     : '');
 }
 
+function setPodcastSpeed(sp) {
+  CS_STATE.audioSpeed = sp;
+  if (typeof GeminiTTS !== 'undefined' && GeminiTTS.setPlaybackRate) GeminiTTS.setPlaybackRate(sp);
+  cCampus();
+}
+
 async function generateLecturePodcast(lecId) {
   var l = getData().lectures.find(function (x) { return x.id === lecId; });
   if (!l) return;
+  var duo = (CS_STATE.podMode || 'duo') === 'duo';
   ldShow('كتابة حلقة البودكاست الأكاديمي');
   try {
     if (l.pdfId && typeof VisionOcr !== 'undefined' && VisionOcr.ensureText) {
@@ -172,11 +192,14 @@ async function generateLecturePodcast(lecId) {
     }
     var txt = lecText(l).slice(0, 8000);
     if (txt.trim().length < 40) throw new Error('النص قصير جداً — استخرج النص أولاً');
-    ldSet(60, 'إعداد حوار الحلقة الإذاعية…');
+    ldSet(60, duo ? 'إعداد حوار إذاعي بين مذيعين…' : 'إعداد نص الحلقة الإذاعية…');
+    var sysPrompt = duo
+      ? 'أنت معدّ بودكاست جامعي عربي رائع (بأسلوب NotebookLM). اكتب حواراً إذاعياً طبيعياً مشوّقاً بين شخصين فقط: «المذيع:» (يطرح أسئلة ذكية بلغة عربية فصحى دافئة ويبسّط للطالب) و«الدكتور:» (يشرح بأمثلة واقعية واضحة). التزم بوضع اسم المتحدث متبوعاً بنقطتين رأسيتين في بداية كل سطر (المذيع: ... ثم الدكتور: ...)، بين 260 و420 كلمة، وبدون أي رموز Markdown أو نجوم أو أقواس معقدة.'
+      : 'أنت معدّ بودكاست جامعي عربي رائع (بأسلوب NotebookLM). حوّل المحاضرة إلى نص إذاعي شيّق واضح ومنطوق بين 250 و420 كلمة، يشرح أهم الأفكار بأمثلة واقعية وبلا رموز Markdown أو نجوم أو أقواس معقدة كي يُنطق صوتياً بسلاسة.';
     var script = await callGroqMessages([
-      { role: 'system', content: 'أنت معدّ بودكاست جامعي عربي رائع (بأسلوب NotebookLM). حوّل المحاضرة إلى نص إذاعي شيّق واضح ومنطوق بين 250 و420 كلمة، يشرح أهم الأفكار بأمثلة واقعية وبلا رموز Markdown أو نجوم أو أقواس معقدة كي يُنطق صوتياً بسلاسة.' },
+      { role: 'system', content: sysPrompt },
       { role: 'user', content: 'المحاضرة: ' + l.title + ' (' + l.subject + ')\n\n' + txt }
-    ], 0.5, 1100);
+    ], 0.55, 1200);
     l.audioScript = String(script || '').replace(/[#*_`]/g, '').trim();
     await persistData();
     ldHide();
@@ -188,15 +211,43 @@ async function generateLecturePodcast(lecId) {
 function playPodcast(lecId) {
   var l = getData().lectures.find(function (x) { return x.id === lecId; });
   if (!l || !l.audioScript) return;
-  if (!window.speechSynthesis) return toast('النطق الصوتي غير مدعوم على هذا الجهاز');
+  if (typeof stopSpeaking === 'function') stopSpeaking();
+  CS_STATE.playing = true;
+
+  if (typeof GeminiTTS !== 'undefined' && GeminiTTS.isActive()) {
+    var hasDuo = !!GeminiTTS.parseDialogueTurns(l.audioScript);
+    toast(hasDuo ? '🎧 جارٍ تجهيز الحوار الصوتي (Gemini Studio)…' : '🎧 جارٍ تجهيز الحلقة (Gemini TTS)…', 3500);
+    var started = GeminiTTS.speak(
+      l.audioScript,
+      {
+        model: GeminiTTS.STUDIO_MODEL,
+        styleKey: 'podcast',
+        multiSpeaker: hasDuo,
+        maxLen: 4800,
+        rate: CS_STATE.audioSpeed || 1.0,
+        timeoutMs: 65000
+      },
+      function () { CS_STATE.playing = false; },
+      function (reason) {
+        if (!CS_STATE.playing) return;
+        toast('⚠ تعذّر صوت Gemini (' + (reason || 'اتصال') + ') — تم التحويل لصوت المتصفح', 3500);
+        _playPodcastBrowser(l.audioScript);
+      }
+    );
+    if (started) return;
+  }
+  _playPodcastBrowser(l.audioScript);
+}
+
+function _playPodcastBrowser(script) {
+  if (!window.speechSynthesis) { CS_STATE.playing = false; return toast('النطق الصوتي غير مدعوم على هذا الجهاز'); }
   window.speechSynthesis.cancel();
-  var clean = String(l.audioScript).replace(/\s+/g, ' ').slice(0, 3500);
+  var clean = String(script || '').replace(/\s+/g, ' ').slice(0, 3500);
   var parts = clean.match(/[^.!?؟۔\n]+[.!?؟۔]?/g) || [clean];
   var vs = window.speechSynthesis.getVoices();
   var v = vs.filter(function (x) { return /^ar/i.test(x.lang); })[0];
   var i = 0;
-  CS_STATE.playing = true;
-  toast('🎧 جارٍ تشغيل الحلقة بسرعة ' + CS_STATE.audioSpeed + '×');
+  toast('🎧 جارٍ التشغيل بصوت المتصفح (' + (CS_STATE.audioSpeed || 1.0) + '×)');
   function next() {
     if (!CS_STATE.playing || i >= parts.length) { CS_STATE.playing = false; return; }
     var u = new SpeechSynthesisUtterance(parts[i++].trim());
@@ -208,6 +259,33 @@ function playPodcast(lecId) {
     window.speechSynthesis.speak(u);
   }
   next();
+}
+
+async function downloadPodcastWav(lecId) {
+  var l = getData().lectures.find(function (x) { return x.id === lecId; });
+  if (!l || !l.audioScript) return;
+  if (typeof GeminiTTS === 'undefined' || !GeminiTTS.isActive()) {
+    toast('أضف مفتاح Gemini أو فعّل بوابة السيرفر لتصدير الصوت');
+    return;
+  }
+  ldShow('تجهيز ملف البودكاست الصوتي (WAV)');
+  try {
+    var hasDuo = !!GeminiTTS.parseDialogueTurns(l.audioScript);
+    var res = await GeminiTTS.synthesizeToBlob(l.audioScript, {
+      model: GeminiTTS.STUDIO_MODEL,
+      styleKey: 'podcast',
+      multiSpeaker: hasDuo,
+      maxLen: 4800,
+      timeoutMs: 70000
+    });
+    ldHide();
+    var fname = (l.title || 'podcast').replace(/[\\/:*?"<>|]/g, '_') + '.wav';
+    downloadBlobFile(res.blob, fname);
+    toast(res.cached ? '✅ حُفظ ملف الصوت من الذاكرة المحلية!' : '✅ تم توليد وحفظ ملف الصوت (.wav) بنجاح!');
+  } catch (e) {
+    ldHide();
+    toast('❌ تعذّر تصدير الصوت: ' + (e.message || e), 4500);
+  }
 }
 
 /* --- 3. مولّد التوثيق الأكاديمي للبحوث والتقارير (APA / IEEE / Harvard / MLA) --- */
