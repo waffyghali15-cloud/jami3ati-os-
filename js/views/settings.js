@@ -33,7 +33,7 @@ function vSettings() {
       '<div class="hd" style="margin-bottom:8px"><div><b style="font-size:16px">' + esc(u.name) + '</b><small style="display:block">' + esc(u.email) + '</small></div>' +
       '<span class="tag ' + (u.localOnly ? 'w' : 'g') + '">' + (u.localOnly ? 'محلي' : 'سحابي') + '</span></div>' +
       '<div class="stat3" style="margin:6px 0 10px"><div><b>' + d.lectures.length + '</b>محاضرة</div><div><b>' + d.chats.length + '</b>محادثة</div><div><b>' + d.myQuestions.length + '</b>سؤال</div></div>' +
-      (!u.localOnly ? '<button type="button" class="btn g" onclick="scheduleCloudSync();toast(\'تمت المزامنة السحابية ✓\')">☁️ مزامنة سحابية فورية</button>' : '') +
+      (!u.localOnly ? '<button type="button" class="btn g" onclick="jmtManualSync()">☁️ مزامنة سحابية فورية</button>' : '') +
     '</div>' +
 
     /* المظهر والألوان (متزامنة مع الأعلى والأسفل) */
@@ -198,4 +198,25 @@ function jmtRefreshApp() {
     }));
   }
   Promise.all(p).catch(function () {}).then(function () { location.reload(); });
+}
+
+function jmtManualSync() {
+  if (!sb || !STATE.user || STATE.user.localOnly || typeof SyncEngine === 'undefined') {
+    toast('⚠ المزامنة السحابية غير متاحة حالياً');
+    return;
+  }
+  toast('☁️ جارٍ المزامنة السحابية…', 2000);
+  STATE.syncState = 'syncing';
+  SyncEngine.pushAll(STATE.user, buildCloudPayload(STATE.data)).then(function (r) {
+    if (r && r.ok) {
+      STATE.syncState = 'synced';
+      toast('تمت المزامنة السحابية بنجاح ✓');
+    } else {
+      STATE.syncState = 'offline';
+      toast('⚠ تعذّرت المزامنة — تحقق من الاتصال');
+    }
+  }).catch(function () {
+    STATE.syncState = 'offline';
+    toast('⚠ تعذّرت المزامنة — تحقق من الاتصال');
+  });
 }

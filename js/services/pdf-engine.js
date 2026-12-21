@@ -234,7 +234,7 @@ async function processPdfFile(file, onProgress) {
       var pg = await pdf.getPage(i);
       var tc = await pg.getTextContent();
       var raw = cleanExtractedText(extractVisualPageText(tc.items));
-      if (raw && !isGarbledText(raw)) txt = reflowArabicLines(raw);
+      if (raw && !isGarbledText(raw)) txt = raw;
     } catch (e) {}
     pages.push({ n: i, text: txt, src: 'pdf' });
   }

@@ -30,8 +30,10 @@ function localQs(l, pages, k) {
     if (ds.length < 3) ds = shuffle(pool.filter(function (a) { return a !== x.a; })).slice(0, 3);
     if (ds.length < 3) continue;
     var o = shuffle(ds.concat([x.a]));
+    var blanked = x.s.replace(new RegExp('(^|[\\s،,:()«»"])' + x.a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[\\s،,:()«»".؟!؛])'), '$1_____');
+    if (blanked === x.s) blanked = x.s.replace(x.a, '_____');
     out.push({
-      q: 'أكمل الفراغ: «' + x.s.replace(x.a, '_____') + '»',
+      q: 'أكمل الفراغ: «' + blanked + '»',
       o: o,
       a: o.indexOf(x.a),
       e: 'من نص المحاضرة: ' + x.s,
@@ -122,9 +124,11 @@ function launchQuiz(title, list, sub) {
   var qs = shuffle(list).map(function (q) {
     var o = Array.isArray(q.o) ? q.o : (Array.isArray(q.options) ? q.options : []);
     if (o.length < 2) return null;
-    var a = q.a != null ? +q.a : (+q.answer || 0), e = q.e || q.explanation || '';
+    var rawA = q.a != null ? parseInt(q.a, 10) : parseInt(q.answer, 10);
+    if (!(rawA >= 0 && rawA < o.length)) return null;
+    var e = q.e || q.explanation || '';
     var ix = shuffle(o.map(function (_, i) { return i; }));
-    return Object.assign({}, q, { o: ix.map(function (i) { return o[i]; }), a: ix.indexOf(a), e: e });
+    return Object.assign({}, q, { o: ix.map(function (i) { return o[i]; }), a: ix.indexOf(rawA), e: e });
   }).filter(Boolean);
   if (!qs.length) return toast('لا توجد أسئلة صالحة لهذا الاختبار');
   QUIZ = { title: title, sub: sub || title, qs: qs, idx: 0, ans: [], t: qs.length * 75, tId: null };
@@ -175,9 +179,13 @@ function finishQuiz() {
   clearInterval(QUIZ.tId);
   var Q = QUIZ;
   var ok = Q.qs.filter(function (q, i) { return Q.ans[i] === q.a; }).length;
+  var answered = Q.ans.filter(function (x) { return x !== undefined; }).length;
   var pct = Math.round((ok / Q.qs.length) * 100);
   getData().results.push({ subject: Q.sub, title: Q.title, correct: ok, total: Q.qs.length, pct: pct, at: Date.now() });
-  bump(Q.qs.length);
+  if (typeof MasteryEngine !== 'undefined' && Q.sub && Q.sub !== 'عشوائي') {
+    MasteryEngine.recordAttempt(Q.sub, pct, []);
+  }
+  if (answered > 0) bump(Math.max(1, ok));
   persistData();
   QUIZ = null;
   var wr = Q.qs.filter(function (q, i) { return Q.ans[i] !== q.a; });

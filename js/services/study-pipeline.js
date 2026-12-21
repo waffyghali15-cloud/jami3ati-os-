@@ -33,19 +33,19 @@ var StudyPipeline = (function () {
       var raw = await callGroqMessages([{ role: 'system', content: sys }, { role: 'user', content: 'العنوان: ' + l.title + '\n\n' + body }], 0.2, 2200, {});
       var p = parseJson(raw);
       if (!p || !Array.isArray(p.concepts)) throw new Error('تعذّر قراءة JSON — أعد المحاولة');
-      var subj = l.subject || l.subj || '', now = new Date().toISOString();
+      var subj = l.subject || l.subj || '', nowMs = Date.now();
       if (p.summary) l.summary = String(p.summary).trim();
       MasteryEngine.upsertConcepts(subj, l.id, p.concepts);
       d.cards = d.cards || [];
       (p.cards || []).forEach(function (c, i) {
         if (!c || !c.q || !c.a || d.cards.some(function (x) { return x.q === c.q && (x.subject || x.subj) === subj; })) return;
-        d.cards.push({ id: 'fc_' + Date.now() + '_' + i, subject: subj, q: String(c.q).trim(), a: String(c.a).trim(), stability: 0.5, difficulty: 5, reps: 0, lapses: 0, due: now });
+        d.cards.push({ id: 'fc_' + nowMs + '_' + i, subject: subj, lecId: l.id, q: String(c.q).trim(), a: String(c.a).trim(), s: 0.5, d: 5, stability: 0.5, difficulty: 5, reps: 0, lapses: 0, due: nowMs });
       });
       d.myQuestions = d.myQuestions || [];
       (p.questions || []).forEach(function (q, i) {
         if (!q || !q.q || !Array.isArray(q.options) || q.options.length < 2 || d.myQuestions.some(function (x) { return x.q === q.q && (x.subject || x.subj) === subj; })) return;
-        var opts = q.options.slice(0, 4), ans = +q.answer || 0, exp = String(q.explanation || '').trim();
-        d.myQuestions.push({ id: 'mq_' + Date.now() + '_' + i, lecId: l.id, subject: subj, lec: l.title, q: String(q.q).trim(), o: opts, a: ans, e: exp, options: opts, answer: ans, explanation: exp, imp: 2 });
+        var opts = q.options.slice(0, 4), rawAns = parseInt(q.answer, 10), ans = (rawAns >= 0 && rawAns < opts.length) ? rawAns : 0, exp = String(q.explanation || '').trim();
+        d.myQuestions.push({ id: 'mq_' + nowMs + '_' + i, lecId: l.id, subject: subj, lec: l.title, q: String(q.q).trim(), o: opts, a: ans, e: exp, options: opts, answer: ans, explanation: exp, imp: 2 });
       });
       await persistData();
       return { concepts: p.concepts.length, cards: (p.cards || []).length, questions: (p.questions || []).length };

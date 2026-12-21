@@ -226,9 +226,9 @@ async function proofText(t) {
     c += (c ? '\n' : '') + x;
   });
   if (c) ch.push(c);
-  var out = [];
+  var out = [], allOk = true;
   for (var j = 0; j < ch.length; j++) {
-    var s = ch[j], r = s;
+    var s = ch[j], r = s, okChunk = false;
     for (var k = 0; k < 2; k++) {
       try {
         var a = (await callGroqMessages([
@@ -236,15 +236,17 @@ async function proofText(t) {
           { role: 'user', content: s }
         ], 0.1, 4096, { background: true })).trim();
         if (a.length >= s.length * 0.78 && a.length <= s.length * 1.35) r = a;
+        okChunk = true;
         break;
       } catch (e) {
         if (/غير مفعّلة/.test(e.message)) throw e;
         await new Promise(function (z) { setTimeout(z, 2000); });
       }
     }
+    if (!okChunk) allOk = false;
     out.push(r);
   }
-  return out.join('\n');
+  return { text: out.join('\n'), ok: allOk };
 }
 
 async function proofLecture(id, only) {
@@ -259,9 +261,11 @@ async function proofLecture(id, only) {
     for (var i = 0; i < ps.length && !skip; i++) {
       var p = ps[i];
       ldSet((i / ps.length) * 100, 'تنقيح الصفحة ' + p.n + ' (' + (i + 1) + ' من ' + ps.length + ')');
-      var r = await proofText(p.text);
-      if (r !== p.text) { p.raw = p.raw || p.text; p.text = r; }
-      p.ok = 1;
+      var res = await proofText(p.text);
+      if (res.ok) {
+        if (res.text !== p.text) { p.raw = p.raw || p.text; p.text = res.text; }
+        p.ok = 1;
+      }
       if (i % 3 === 2) await persistData();
     }
     l.proof = lecPages(l).every(function (p) { return p.ok || p.text.length <= 8; });
@@ -524,6 +528,8 @@ function delLecture(id) {
       if (l.pdfId) IDB.del(l.pdfId, 'pdfs');
       d.lectures = d.lectures.filter(function (x) { return x.id !== id; });
       d.myQuestions = d.myQuestions.filter(function (q) { return q.lecId !== id; });
+      if (Array.isArray(d.concepts)) d.concepts = d.concepts.filter(function (c) { return c.lectureId !== id; });
+      if (d.lastLec === id) d.lastLec = null;
       persistData().then(function () { forceCloseOv(); toast('تم الحذف'); render(); });
     }
   });

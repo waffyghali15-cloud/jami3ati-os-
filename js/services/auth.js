@@ -78,7 +78,8 @@ function finishAuthSession(userObj) {
   ]).then(function (res) {
     var localData = res[0];
     var cloudRow = res[1];
-    if (cloudRow && cloudRow.payload && (!localData || (cloudRow.payload.updatedAt || 0) > (localData.updatedAt || 0))) {
+    var pullFailed = !!(cloudRow && cloudRow.error);
+    if (!pullFailed && cloudRow && cloudRow.payload && (!localData || (cloudRow.payload.updatedAt || 0) > (localData.updatedAt || 0))) {
       STATE.data = Object.assign(emptyUserData(), cloudRow.payload);
       if (localData && Array.isArray(localData.lectures)) {
         (STATE.data.lectures || []).forEach(function (cl) {
@@ -94,12 +95,19 @@ function finishAuthSession(userObj) {
           }
         });
       }
-      if (cloudRow.profile && cloudRow.profile.name) STATE.user = Object.assign(STATE.user, cloudRow.profile);
+      if (cloudRow.profile && cloudRow.profile.name) {
+        STATE.user = Object.assign(STATE.user, cloudRow.profile);
+        localStorage.setItem('jmt_user_cache', JSON.stringify(STATE.user));
+      }
       IDB.set('jmt_data_' + userObj.id, STATE.data, 'kv');
       STATE.syncState = 'synced';
     } else {
       STATE.data = Object.assign(emptyUserData(), localData || {});
-      if (!userObj.localOnly) scheduleCloudSync();
+      if (pullFailed) {
+        STATE.syncState = 'offline';
+      } else if (!userObj.localOnly && (STATE.data.lectures.length || STATE.data.cards.length || STATE.data.exams.length || STATE.data.chats.length || STATE.data.myQuestions.length)) {
+        scheduleCloudSync();
+      }
     }
     enterApp();
   });

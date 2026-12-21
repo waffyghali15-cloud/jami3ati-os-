@@ -70,7 +70,9 @@ function genPlan() {
         if (len < 25) break;
         var sub = pickSub(names, subs, ds, tot, d);
         tot[sub] = (tot[sub] || 0) + len;
-        out.push({ id: uid(), date: ds, start: t2(s), end: t2(s + len), subject: sub, note: lecNote(sub, idx), done: false, xpAwarded: false });
+        var sDayOff = Math.floor(s / 1440);
+        var sDate = sDayOff ? iso(new Date(day.getFullYear(), day.getMonth(), day.getDate() + sDayOff)) : ds;
+        out.push({ id: uid(), date: sDate, start: t2(s), end: t2(s + len), subject: sub, note: lecNote(sub, idx), done: false, xpAwarded: false });
         done += len;
         s += len + P.brk;
       }

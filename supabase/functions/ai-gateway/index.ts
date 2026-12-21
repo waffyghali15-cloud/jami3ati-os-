@@ -7,10 +7,10 @@ const corsHeaders = {
 };
 
 const MODEL_ROUTES: Record<string, string[]> = {
-  chat: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "qwen/qwen3.8-27b"],
-  proofread: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
-  quiz: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
-  fast: ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"],
+  chat: ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"],
+  proofread: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"],
+  quiz: ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"],
+  fast: ["openai/gpt-oss-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"],
 };
 
 Deno.serve(async (req) => {
@@ -68,12 +68,10 @@ Deno.serve(async (req) => {
     let lastError = "فشل الاتصال بخادم الذكاء الاصطناعي";
 
     for (const model of candidates) {
-      const safeMaxTokens = model.includes("qwen3.8")
-        ? Math.min(max_tokens, 850)
-        : Math.min(max_tokens, 4096);
-
+      const safeMaxTokens = Math.min(Math.max(Number(max_tokens) || 1500, 64), 4096);
       const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
+        signal: AbortSignal.timeout(30000),
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${groqKey}`,
@@ -86,7 +84,7 @@ Deno.serve(async (req) => {
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (res.ok) {
         const rawText = data?.choices?.[0]?.message?.content ?? "";
@@ -101,7 +99,8 @@ Deno.serve(async (req) => {
       }
 
       lastError = data?.error?.message || `HTTP ${res.status}`;
-      if (res.status !== 429 && res.status < 500) {
+      const isModelErr = res.status === 404 || (res.status === 400 && /model|not found|decommission|retired/i.test(lastError));
+      if (res.status !== 429 && res.status < 500 && !isModelErr) {
         break;
       }
     }

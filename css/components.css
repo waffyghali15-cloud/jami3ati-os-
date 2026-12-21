@@ -126,6 +126,7 @@ small, .m { color: var(--mut); font-size: 12px; line-height: 1.7; }
 .tag.w { background: var(--warn); color: #201500; }
 .tag.i3 { background: var(--b); }
 .tag.i2 { background: var(--warn); color: #201500; }
+.tag.i1 { background: var(--c2); color: var(--mut); border: 1px solid var(--line); }
 
 .bar { height: 7px; border-radius: 9px; background: var(--line); overflow: hidden; margin-top: 6px; }
 .bar i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, var(--a), var(--b)); transition: width 0.3s; }
