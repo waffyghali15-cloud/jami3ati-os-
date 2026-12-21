@@ -213,6 +213,7 @@ async function saveLecture() {
   jmtKeep = 1;
   go('lec');
   toast('تم الحفظ بنجاح ✓');
+  if (l.pdfId) viewLecture(l.id, 1, 'pdf');
   if (ai) proofLecture(l.id);
 }
 

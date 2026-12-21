@@ -203,64 +203,46 @@ async function renderPageForOcr(pg) {
 /* استيراد PDF كامل مع حفظ الملف الأصلي في IndexedDB للقراءة والتصدير */
 async function processPdfFile(file, onProgress) {
   var pdfjs = await loadPdfJs();
+  if (onProgress) onProgress(15, 'قراءة وحفظ ملف PDF الأصلي...');
   var buf = await file.arrayBuffer();
   var blob = new Blob([buf], { type: 'application/pdf' });
   var pdfId = 'pdf_' + uid();
   await IDB.set(pdfId, { blob: blob, name: file.name, size: file.size }, 'pdfs');
 
   var pdf = await pdfjs.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
-  var N = pdf.numPages;
-  var pages = [];
-  var worker = null;
-  var ocrCount = 0;
+  var N = pdf.numPages, pages = [], thumb = null;
 
-  for (var i = 1; i <= N; i++) {
-    if (onProgress) onProgress(4 + (i / N) * 90, 'تحليل الصفحة ' + i + ' من ' + N);
-    var pg = await pdf.getPage(i);
-    var tc = await pg.getTextContent({ normalizeWhitespace: true });
-    var t = extractVisualPageText(tc.items);
-    var src = 'pdf';
-
-    if (isGarbledText(t)) {
-      if (!worker) {
-        if (onProgress) onProgress(null, 'اكتشاف نص ممسوح/مشوّه — تحضير OCR العربي…');
-        var T = await loadTesseract();
-        worker = await T.createWorker('ara+eng');
-      }
-      if (onProgress) onProgress(null, 'قراءة الصفحة ' + i + ' بدقة عالية (OCR)…');
-      var canvas = await renderPageForOcr(pg);
-      var rec = await worker.recognize(canvas);
-      var ocrText = cleanExtractedText((rec && rec.data && rec.data.text) || '');
-      canvas.width = 0;
-      if (ocrText.length > 5 || !t) {
-        t = ocrText;
-        src = 'ocr';
-        ocrCount++;
-      }
-    }
-    pages.push({ n: i, text: t, src: src });
-  }
-
-  if (worker) await worker.terminate();
-
-  var thumb = null;
   try {
     var p1 = await pdf.getPage(1);
-    var v1 = p1.getViewport({ scale: 1 });
-    var vp1 = p1.getViewport({ scale: Math.min(1, 220 / v1.width) });
-    var c1 = document.createElement('canvas');
-    c1.width = vp1.width;
-    c1.height = vp1.height;
-    await p1.render({ canvasContext: c1.getContext('2d'), viewport: vp1 }).promise;
-    thumb = c1.toDataURL('image/jpeg', 0.65);
-    c1.width = 0;
+    var vp1 = p1.getViewport({ scale: 1 });
+    var sc = Math.min(0.8, 260 / Math.max(200, vp1.width));
+    var vp = p1.getViewport({ scale: sc });
+    var cv = document.createElement('canvas');
+    cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    await p1.render({ canvasContext: ctx, viewport: vp }).promise;
+    thumb = cv.toDataURL('image/jpeg', 0.65);
   } catch (e) {}
 
+  for (var i = 1; i <= N; i++) {
+    if (onProgress && (i === 1 || i % 10 === 0 || i === N)) {
+      onProgress(25 + (i / N) * 70, 'فهرسة الصفحة ' + i + ' من ' + N);
+    }
+    var txt = '';
+    try {
+      var pg = await pdf.getPage(i);
+      var tc = await pg.getTextContent();
+      var raw = cleanExtractedText(extractVisualPageText(tc.items));
+      if (raw && !isGarbledText(raw)) txt = reflowArabicLines(raw);
+    } catch (e) {}
+    pages.push({ n: i, text: txt, src: 'pdf' });
+  }
+
   try { pdf.destroy(); } catch (e) {}
-  return { pdfId: pdfId, pages: pages, thumb: thumb, numPages: N, ocrCount: ocrCount };
+  return { pdfId: pdfId, pages: pages, thumb: thumb, ocrCount: 0, numPages: N };
 }
 
-/* إعادة قراءة صفحة واحدة بالـ OCR من الـ PDF الأصلي */
 async function reOcrLecturePage(lec, pageNum) {
   if (!lec.pdfId) { toast('لا يوجد ملف PDF أصلي لهذه المحاضرة'); return false; }
   var rec = await IDB.get(lec.pdfId, 'pdfs');
