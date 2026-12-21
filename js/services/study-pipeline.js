@@ -1,0 +1,58 @@
+/* خط التفكيك الذري بضغطة واحدة (مفاهيم + ملخص + بطاقات + أسئلة بطلب واحد) */
+var StudyPipeline = (function () {
+  var _busy = {};
+  function buildText(l) {
+    var pgs = (typeof lecPages === 'function') ? lecPages(l) : (l.pages || []), out = [], tot = 0;
+    for (var i = 0; i < pgs.length; i++) {
+      var t = String(typeof pgs[i] === 'string' ? pgs[i] : (pgs[i] && pgs[i].text) || '').trim();
+      if (!t) continue;
+      var ch = '[ص ' + (i + 1) + ']\n' + t + '\n';
+      if (tot + ch.length > 9000) { out.push(ch.slice(0, Math.max(200, 9000 - tot))); break; }
+      out.push(ch); tot += ch.length;
+    }
+    return out.join('\n');
+  }
+  function parseJson(raw) {
+    var s = String(raw || '').replace(/```json|```/gi, '').trim(), a = s.indexOf('{'), b = s.lastIndexOf('}');
+    if (a > -1 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch (e) {} }
+    return (typeof salvageJsonObjects === 'function' && salvageJsonObjects(s)[0]) || null;
+  }
+  async function analyzeLecture(id) {
+    var d = getData(), l = (d.lectures || []).find(function (x) { return x.id === id; });
+    if (!l) throw new Error('المحاضرة غير موجودة');
+    if (_busy[id]) throw new Error('التفكيك قيد التنفيذ بالفعل');
+    var body = buildText(l);
+    if (body.length < 40) throw new Error('النص قصير جداً — استخرج النص (OCR) أولاً');
+    _busy[id] = true;
+    try {
+      var sys = 'أنت أستاذ في أكسفورد. أرجع JSON صالحاً فقط بلا أي نص خارجه:\n{"summary":"ملخص بـ 4 أسطر","concepts":[{"title":"المفهوم","explanation":"شرح موجز","pageRef":1,"importance":3}],"cards":[{"q":"سؤال","a":"جواب"}],"questions":[{"q":"سؤال امتحاني","options":["أ","ب","ج","د"],"answer":0,"explanation":"تعليل"}]}\nالشروط: 5-8 مفاهيم ذرية، 6 بطاقات، 5 أسئلة، وأرقام الصفحات مطابقة لـ [ص N].';
+      var raw = await callGroqMessages([{ role: 'system', content: sys }, { role: 'user', content: 'العنوان: ' + l.title + '\n\n' + body }], 0.2, 2200, {});
+      var p = parseJson(raw);
+      if (!p || !Array.isArray(p.concepts)) throw new Error('تعذّر قراءة JSON — أعد المحاولة');
+      var subj = l.subject || l.subj || '', now = new Date().toISOString();
+      if (p.summary) l.summary = String(p.summary).trim();
+      MasteryEngine.upsertConcepts(subj, l.id, p.concepts);
+      d.cards = d.cards || [];
+      (p.cards || []).forEach(function (c, i) {
+        if (!c || !c.q || !c.a || d.cards.some(function (x) { return x.q === c.q && (x.subject || x.subj) === subj; })) return;
+        d.cards.push({ id: 'fc_' + Date.now() + '_' + i, subject: subj, q: String(c.q).trim(), a: String(c.a).trim(), stability: 0.5, difficulty: 5, reps: 0, lapses: 0, due: now });
+      });
+      d.myQuestions = d.myQuestions || [];
+      (p.questions || []).forEach(function (q, i) {
+        if (!q || !q.q || !Array.isArray(q.options) || q.options.length < 2 || d.myQuestions.some(function (x) { return x.q === q.q && (x.subject || x.subj) === subj; })) return;
+        d.myQuestions.push({ id: 'mq_' + Date.now() + '_' + i, subject: subj, q: String(q.q).trim(), options: q.options.slice(0, 4), answer: +q.answer || 0, explanation: String(q.explanation || '').trim() });
+      });
+      await persistData();
+      return { concepts: p.concepts.length, cards: (p.cards || []).length, questions: (p.questions || []).length };
+    } finally { delete _busy[id]; }
+  }
+  async function runUi(id, cb) {
+    toast('جارٍ التفكيك الذري للمحاضرة...', 3500);
+    try {
+      var r = await analyzeLecture(id);
+      toast('تم: ' + r.concepts + ' مفاهيم · ' + r.cards + ' بطاقات · ' + r.questions + ' أسئلة', 4000);
+      if (typeof cb === 'function') cb(r);
+    } catch (e) { toast('فشل التفكيك: ' + (e && e.message ? e.message : e), 4500); }
+  }
+  return { analyzeLecture: analyzeLecture, runUi: runUi };
+})();

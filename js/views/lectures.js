@@ -284,6 +284,7 @@ function viewLecture(id, n, mode) {
       '<button type="button" class="x-btn danger" onclick="forceCloseOv();render()">✕ خروج</button>' +
       '<b>' + esc(l.title) + '</b>' +
       '<button type="button" class="x-btn" onclick="openLectureExportMenu(\'' + id + '\')" title="تصدير PDF">⬇️</button>' +
+      '<button type="button" class="x-btn" onclick="StudyPipeline.runUi(\'' + id + '\')" title="تفكيك ذري">⚡</button>' +
       '<button type="button" class="x-btn danger" onclick="delLecture(\'' + id + '\')" title="حذف">🗑</button>' +
     '</div>' +
     '<div class="ov-body" id="pg-box"></div>' +

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jami3ati-v39';
+const CACHE_NAME = 'jami3ati-v40';
 const ASSETS = [
   './',
   './index.html',
@@ -18,6 +18,8 @@ const ASSETS = [
   './js/services/voice.js',
   './js/services/fsrs.js',
   './js/services/mastery-engine.js',
+  './js/views/mastery-map.js',
+  './js/services/study-pipeline.js',
   './js/views/home.js',
   './js/views/subjects.js',
   './js/views/lectures.js',
