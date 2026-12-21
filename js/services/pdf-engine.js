@@ -337,7 +337,8 @@ async function renderPdfPageToCanvas(pageNum, canvasId, stageId) {
     var cssScale = fitScale * PDF_VIEWER.zoom;
     var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
 
-    var vp = pg.getViewport({ scale: cssScale * dpr });
+    var maxR = 2800 / Math.max(vp1.width, vp1.height, 1);
+    var vp = pg.getViewport({ scale: Math.min(cssScale * dpr, maxR) });
     canvas.width = Math.floor(vp.width);
     canvas.height = Math.floor(vp.height);
     canvas.style.width = Math.floor(vp1.width * cssScale) + 'px';
@@ -349,6 +350,7 @@ async function renderPdfPageToCanvas(pageNum, canvasId, stageId) {
     await pg.render({ canvasContext: ctx, viewport: vp }).promise;
 
     stage.classList.toggle('night', !!PDF_VIEWER.night);
+    if (typeof PdfGestures !== 'undefined') PdfGestures.attach(stage, canvas);
     var zl = $('pdf-zoom-lbl');
     if (zl) zl.textContent = Math.round(PDF_VIEWER.zoom * 100) + '%';
   } catch (e) {
