@@ -165,11 +165,21 @@ function render() {
 }
 
 /* --- تأكيد الخروج من التطبيق (زر علوي + زر الرجوع في أندرويد) --- */
-var _exiting = false, _guarded = false;
-function pushHistoryGuard() {
-  if (_exiting || _guarded) return;
-  try { history.pushState({ jmt: 1 }, ''); _guarded = true; } catch (e) {}
+var _exiting = false, _gestureArmed = false, _depth = 0;
+function pushHistoryGuard(fromGesture) {
+  if (_exiting) return;
+  if (_depth > 0 && (!fromGesture || _gestureArmed)) return;
+  try {
+    history.pushState({ jmt: 1, d: _depth + 1 }, '', '#app');
+    _depth++;
+    if (fromGesture) _gestureArmed = true;
+  } catch (e) {}
 }
+document.addEventListener('click', function () {
+  if (typeof STATE !== 'undefined' && STATE.user && !_exiting && !_gestureArmed && !hasOpenModal()) {
+    pushHistoryGuard(true);
+  }
+});
 function requestAppExit() {
   openConfirmModal({
     title: 'تأكيد الخروج',
@@ -184,14 +194,22 @@ function requestAppExit() {
       if (b && b.exitApp) return b.exitApp();
       if (b && b.finish) return b.finish();
       try { window.close(); } catch (e) {}
-      if (_guarded) { _guarded = false; history.back(); }
-      setTimeout(function () { try { history.back(); } catch (e) {} }, 120);
+      var steps = Math.max(1, _depth);
+      _depth = 0;
+      try { history.go(-(steps + 1)); } catch (e) {}
+      setTimeout(function () {
+        if (!document.hidden) {
+          try { history.go(-steps); } catch (e) {}
+          try { window.close(); } catch (e) {}
+        }
+      }, 150);
     }
   });
 }
-window.addEventListener('popstate', function () {
-  _guarded = false;
+window.addEventListener('popstate', function (e) {
+  _depth = (e && e.state && e.state.d) ? e.state.d : 0;
+  _gestureArmed = false;
   if (!STATE.user || _exiting) return;
   exitCurrentScreen();
-  if (!_exiting && !hasOpenModal()) pushHistoryGuard();
+  if (!_exiting) pushHistoryGuard(false);
 });
