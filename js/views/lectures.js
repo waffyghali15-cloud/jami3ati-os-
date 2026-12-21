@@ -273,22 +273,43 @@ async function proofLecture(id, only) {
 }
 
 /* --- عارض المحاضرة: وضع قارئ PDF الأصلي + وضع النص المستخرج --- */
-function viewLecture(id, n, mode) {
+function togglePdfFs(forceOff) {
+  var on = forceOff ? false : !CUR.fs;
+  CUR.fs = on;
+  var ov = $('ov'), box = $('pg-box');
+  if (ov) ov.classList.toggle('pdf-fs', on);
+  var h = ov && ov.querySelector('.ov-head');
+  var b = ov && ov.querySelector('.pgbar');
+  var tb = $('pdf-tb'), fb = $('pdf-fs-bar');
+  if (h) h.style.display = on ? 'none' : '';
+  if (b) b.style.display = on ? 'none' : '';
+  if (tb) tb.style.display = on ? 'none' : '';
+  if (fb) fb.style.display = on ? 'flex' : 'none';
+  if (box) box.style.padding = on ? '0' : '6px';
+  try {
+    if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+    else if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+  } catch (e) {}
+  setTimeout(function () {
+    if (PDF_VIEWER.doc && $('pdf-canvas')) renderPdfPageToCanvas(CUR.n, 'pdf-canvas', 'pdf-stage');
+  }, 80);
+}
+
+function viewLecture(id, n) {
   var l = getData().lectures.find(function (x) { return x.id === id; });
   if (!l) return;
-  var initMode = mode || (l.pdfId ? 'pdf' : 'text');
-  CUR = { id: id, n: n || l.lastPage || 1, raw: false, mode: initMode, t: null };
-  var N = lecPages(l).length;
-
+  CUR = { id: id, n: n || l.lastPage || 1, fs: false, mode: 'pdf', t: null };
+  var N = Math.max(1, lecPages(l).length);
   openOv(
     '<div class="ov-head">' +
-      '<button type="button" class="x-btn danger" onclick="forceCloseOv();render()">✕ خروج</button>' +
-      '<b>' + esc(l.title) + '</b>' +
-      '<button type="button" class="x-btn" onclick="openLectureExportMenu(\'' + id + '\')" title="تصدير PDF">⬇️</button>' +
-      '<button type="button" class="x-btn" onclick="StudyPipeline.runUi(\'' + id + '\')" title="تفكيك ذري">⚡</button>' +
+      '<button type="button" class="x-btn danger" onclick="togglePdfFs(true);forceCloseOv();render()">✕</button>' +
+      '<b style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(l.title) + '</b>' +
+      '<button type="button" class="x-btn" onclick="lecChat(\'' + id + '\')" title="اسأل">💬</button>' +
+      '<button type="button" class="x-btn" onclick="lecExam(\'' + id + '\')" title="امتحان">🎯</button>' +
+      '<button type="button" class="x-btn" onclick="togglePdfFs()" title="ملء الشاشة">⛶</button>' +
       '<button type="button" class="x-btn danger" onclick="delLecture(\'' + id + '\')" title="حذف">🗑</button>' +
     '</div>' +
-    '<div class="ov-body" id="pg-box"></div>' +
+    '<div class="ov-body" id="pg-box" style="position:relative;padding:6px"></div>' +
     '<div class="pgbar">' +
       '<button type="button" class="x-btn" onclick="lecPage(\'' + id + '\',CUR.n+1)">›</button>' +
       '<input type="range" id="pg-r" min="1" max="' + N + '" value="' + CUR.n + '" oninput="lecPage(\'' + id + '\',+this.value,1)">' +
@@ -299,89 +320,74 @@ function viewLecture(id, n, mode) {
   lecPage(id, CUR.n);
 }
 
-function switchLectureMode(id, mode) {
-  CUR.mode = mode;
-  lecPage(id, CUR.n);
-}
+function switchLectureMode(id) { lecPage(id, CUR.n); }
 
 async function lecPage(id, n, fromSlider) {
   var l = getData().lectures.find(function (x) { return x.id === id; });
   if (!l || !$('pg-box')) return;
-  var P = lecPages(l), N = P.length;
+  var P = lecPages(l);
+  var N = Math.max(1, P.length, (PDF_VIEWER.doc && PDF_VIEWER.pdfId === l.pdfId) ? PDF_VIEWER.numPages : 0);
   n = Math.max(1, Math.min(N, n));
   CUR.n = n;
   if (n > (l.maxPage || 0)) { bump(); l.maxPage = n; }
-  l.lastPage = n;
-  getData().lastLec = id;
-  clearTimeout(CUR.t);
-  CUR.t = setTimeout(persistData, 700);
-
-  l.hl = l.hl || {}; l.chat = l.chat || [];
-  var p = P[n - 1] || { n: n, text: '' };
-  if ($('pg-r') && !fromSlider) $('pg-r').value = n;
+  l.lastPage = n; getData().lastLec = id;
+  clearTimeout(CUR.t); CUR.t = setTimeout(persistData, 700);
+  if ($('pg-r')) { $('pg-r').max = N; if (!fromSlider) $('pg-r').value = n; }
   if ($('pg-n')) $('pg-n').textContent = n + ' / ' + N;
+  if ($('pdf-fs-n')) $('pdf-fs-n').textContent = n + ' / ' + N;
 
-  var modeTabs =
-    '<div class="seg">' +
-      '<button type="button" class="' + (CUR.mode === 'pdf' ? 'on' : '') + '" onclick="switchLectureMode(\'' + id + '\',\'pdf\')">📄 قارئ PDF الأصلي</button>' +
-      '<button type="button" class="' + (CUR.mode === 'text' ? 'on' : '') + '" onclick="switchLectureMode(\'' + id + '\',\'text\')">📝 النص والتظليل</button>' +
-    '</div>';
-
-  var actionsBox =
-    '<div class="box">' +
-      '<div class="hd" style="margin-bottom:8px"><b>' + esc(l.subject) + '</b><small>صفحة ' + n + ' من ' + N + (p.ok ? ' · منقّحة ✓' : '') + (p.src === 'ocr' ? ' · OCR' : '') + '</small></div>' +
-      '<div class="row">' +
-        '<button type="button" class="btn sm" onclick="lecChat(\'' + id + '\')">💬 اسأل</button>' +
-        '<button type="button" class="btn g sm" onclick="lecExam(\'' + id + '\')">🎯 امتحان</button>' +
-        '<button type="button" class="btn g sm" onclick="openLectureExportMenu(\'' + id + '\')">⬇️ PDF</button>' +
-        '<button type="button" class="btn g sm" onclick="copyLectureText(\'' + id + '\',' + n + ')">📋 نسخ</button>' +
-      '</div>' +
-    '</div>';
-
-  if (CUR.mode === 'pdf') {
-    if (!l.pdfId) {
-      $('pg-box').innerHTML = modeTabs + actionsBox + '<div class="empty">ملف PDF غير مربوط على هذا الجهاز<br><button type="button" class="btn sm" style="margin-top:10px" onclick="VisionOcr.reattachPdf(\'' + id + '\')">📎 ربط ملف PDF من الجهاز</button></div>';
-      return;
-    }
+  var isPdf = !!(l.pdfId || l.fname || (P[0] && (P[0].src === 'pdf' || P[0].src === 'ocr')));
+  if (isPdf && !l.pdfId) {
     $('pg-box').innerHTML =
-      modeTabs + actionsBox +
-      '<div class="pdf-toolbar">' +
-        '<button type="button" class="tb-btn" onclick="pdfZoomBy(-0.2)">−</button>' +
-        '<button type="button" class="tb-btn" onclick="pdfZoomReset()"><span id="pdf-zoom-lbl">' + Math.round(PDF_VIEWER.zoom * 100) + '%</span></button>' +
-        '<button type="button" class="tb-btn" onclick="pdfZoomBy(0.2)">+</button>' +
-        '<button type="button" class="tb-btn" onclick="pdfToggleNight()">🌓 ليلي</button>' +
-        '<button type="button" class="tb-btn" onclick="VisionOcr.extractPage(\'' + id + '\',' + n + ')">✨ نسخ دقيق</button>' +
-      '</div>' +
-      '<div id="pdf-stage" class="pdf-stage ' + (PDF_VIEWER.night ? 'night' : '') + '"><canvas id="pdf-canvas"></canvas></div>';
+      '<div class="empty" style="padding:36px 16px">اختر ملف PDF الأصلي لهذه المحاضرة القديمة مرة واحدة لحفظه دائماً<br>' +
+      '<button type="button" class="btn" style="margin-top:14px" onclick="VisionOcr.reattachPdf(\'' + id + '\')">📎 فتح ملف PDF الأصلي</button></div>';
+    return;
+  }
 
+  if (l.pdfId) {
+    if (!$('pdf-canvas')) {
+      $('pg-box').innerHTML =
+        '<div id="pdf-tb" class="pdf-toolbar" style="' + (CUR.fs ? 'display:none' : '') + '">' +
+          '<button type="button" class="tb-btn" onclick="pdfZoomBy(-0.2)">−</button>' +
+          '<button type="button" class="tb-btn" onclick="pdfZoomReset()"><span id="pdf-zoom-lbl">' + Math.round(PDF_VIEWER.zoom * 100) + '%</span></button>' +
+          '<button type="button" class="tb-btn" onclick="pdfZoomBy(0.2)">+</button>' +
+          '<button type="button" class="tb-btn" onclick="pdfToggleNight()">🌓</button>' +
+          '<button type="button" class="tb-btn" onclick="togglePdfFs()">⛶ ملء الشاشة</button>' +
+        '</div>' +
+        '<div id="pdf-fs-bar" style="display:' + (CUR.fs ? 'flex' : 'none') + ';position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:9999;gap:6px;align-items:center;background:rgba(15,23,42,.88);padding:6px 10px;border-radius:99px">' +
+          '<button type="button" class="tb-btn" onclick="lecPage(\'' + id + '\',CUR.n+1)">›</button>' +
+          '<span id="pdf-fs-n" style="color:#fff;font-size:12px;min-width:44px;text-align:center">' + n + ' / ' + N + '</span>' +
+          '<button type="button" class="tb-btn" onclick="lecPage(\'' + id + '\',CUR.n-1)">‹</button>' +
+          '<button type="button" class="tb-btn" onclick="pdfZoomBy(0.2)">+</button>' +
+          '<button type="button" class="tb-btn" onclick="pdfZoomBy(-0.2)">−</button>' +
+          '<button type="button" class="tb-btn" style="background:#dc2626;color:#fff" onclick="togglePdfFs(true)">✕</button>' +
+        '</div>' +
+        '<div id="pdf-stage" class="pdf-stage ' + (PDF_VIEWER.night ? 'night' : '') + '" style="min-height:80vh"><canvas id="pdf-canvas"></canvas></div>';
+    }
     try {
       if (!PDF_VIEWER.doc || PDF_VIEWER.pdfId !== l.pdfId) {
         await loadPdfIntoViewer(l.pdfId);
+        N = PDF_VIEWER.numPages;
+        if ($('pg-r')) $('pg-r').max = N;
+        if ($('pg-n')) $('pg-n').textContent = n + ' / ' + N;
+        if ($('pdf-fs-n')) $('pdf-fs-n').textContent = n + ' / ' + N;
       }
       await renderPdfPageToCanvas(n, 'pdf-canvas', 'pdf-stage');
     } catch (e) {
-      $('pdf-stage').innerHTML = '<div class="empty">تعذّر فتح PDF الأصلي على هذا الجهاز (' + esc(e.message) + ')<br><button class="btn g sm" style="margin-top:8px" onclick="VisionOcr.reattachPdf(\'' + id + '\')">📎 ربط PDF</button> <button class="btn g sm" style="margin-top:8px" onclick="switchLectureMode(\'' + id + '\',\'text\')">عرض النص</button></div>';
+      $('pg-box').innerHTML =
+        '<div class="empty" style="padding:36px 16px">تعذّر فتح ملف PDF (' + esc(e.message) + ')<br>' +
+        '<button type="button" class="btn" style="margin-top:14px" onclick="VisionOcr.reattachPdf(\'' + id + '\')">📎 إعادة اختيار ملف PDF</button></div>';
     }
     return;
   }
 
-  var txt = (CUR.raw && p.raw) ? p.raw : (p.text || '');
-  var paras = txt.split('\n').filter(function (x) { return x.trim(); });
-
+  var p = P[n - 1] || { n: n, text: '' };
   $('pg-box').innerHTML =
-    modeTabs + actionsBox +
-    '<div class="row" style="margin-bottom:10px">' +
-      '<button type="button" class="btn g sm" onclick="proofLecture(\'' + id + '\',' + n + ')">✨ تنقيح الصفحة</button>' +
-      (l.pdfId ? '<button type="button" class="btn g sm" onclick="VisionOcr.extractPage(\'' + id + '\',' + n + ')">✨ استخراج دقيق (معادلات)</button>' : '') +
-      (p.raw ? '<button type="button" class="btn g sm" onclick="CUR.raw=!CUR.raw;lecPage(\'' + id + '\',' + n + ')">' + (CUR.raw ? 'المنقّح' : 'الأصل') + '</button>' : '') +
-    '</div>' +
-    (l.img && n === 1 ? '<img class="lec-img" src="' + esc(l.img) + '">' : '') +
-    (paras.length ? paras.map(function (x, i) {
-      return '<div class="para ' + ((l.hl && l.hl[n + ':' + i]) ? 'hl' : '') + '" onclick="toggleHl(\'' + id + '\',' + n + ',' + i + ')">' + esc(x) + '</div>';
-    }).join('') : '<div class="empty">صفحة بلا نص مستخرج' + (l.pdfId ? '<br><button class="btn g sm" style="margin-top:8px" onclick="runReOcrCurrentPage(\'' + id + '\',' + n + ')">قراءة الصفحة بـ OCR</button>' : '') + '</div>');
-
+    (l.img && n === 1 ? '<img class="lec-img" src="' + esc(l.img) + '" style="width:100%;border-radius:10px">' : '') +
+    '<div style="white-space:pre-wrap;line-height:1.85;font-size:15px;padding:10px 4px">' + esc(p.text || 'صفحة فارغة') + '</div>';
   $('pg-box').scrollTop = 0;
 }
+
 
 async function runReOcrCurrentPage(id, n) {
   var l = getData().lectures.find(function (x) { return x.id === id; });
