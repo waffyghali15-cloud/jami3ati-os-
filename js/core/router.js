@@ -165,36 +165,33 @@ function render() {
 }
 
 /* --- تأكيد الخروج من التطبيق (زر علوي + زر الرجوع في أندرويد) --- */
+var _exiting = false, _guarded = false;
+function pushHistoryGuard() {
+  if (_exiting || _guarded) return;
+  try { history.pushState({ jmt: 1 }, ''); _guarded = true; } catch (e) {}
+}
 function requestAppExit() {
   openConfirmModal({
-    title: 'تأكيد الخروج من التطبيق',
-    message: 'هل أنت متأكد أنك تريد الخروج من جامعتي OS؟ جميع بياناتك محفوظة بأمان.',
-    confirmText: 'نعم، خروج',
-    cancelText: 'البقاء',
+    title: 'تأكيد الخروج',
+    message: 'هل تريد الخروج من التطبيق؟',
+    confirmText: 'خروج',
+    cancelText: 'إلغاء',
     danger: true,
     onConfirm: function () {
-      if (typeof stopSpeaking === 'function') stopSpeaking();
-      if (typeof stopCam === 'function') stopCam();
+      _exiting = true;
+      forceCloseOv();
+      var b = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) || navigator.app || window.Android || window.App;
+      if (b && b.exitApp) return b.exitApp();
+      if (b && b.finish) return b.finish();
       try { window.close(); } catch (e) {}
-      /* شاشة خروج نظيفة في حال منع المتصفح window.close() */
-      openOv(
-        '<div class="ov-body" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px">' +
-          '<div class="logo">🎓</div>' +
-          '<h2>تم إغلاق الجلسة بأمان</h2>' +
-          '<p class="m">يمكنك إغلاق النافذة الآن أو العودة لمتابعة دراستك في أي وقت.</p>' +
-          '<button class="btn" style="max-width:260px" onclick="forceCloseOv();go(\'home\')">العودة إلى التطبيق</button>' +
-        '</div>'
-      );
+      if (_guarded) { _guarded = false; history.back(); }
+      setTimeout(function () { try { history.back(); } catch (e) {} }, 120);
     }
   });
 }
-
-function pushHistoryGuard() {
-  try { history.pushState({ jmt: 1 }, ''); } catch (e) {}
-}
-
 window.addEventListener('popstate', function () {
-  if (!STATE.user) return;
+  _guarded = false;
+  if (!STATE.user || _exiting) return;
   exitCurrentScreen();
-  pushHistoryGuard();
+  if (!_exiting && !hasOpenModal()) pushHistoryGuard();
 });
