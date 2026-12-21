@@ -322,7 +322,7 @@ async function lecPage(id, n, fromSlider) {
 
   var modeTabs =
     '<div class="seg">' +
-      (l.pdfId ? '<button type="button" class="' + (CUR.mode === 'pdf' ? 'on' : '') + '" onclick="switchLectureMode(\'' + id + '\',\'pdf\')">📄 قارئ PDF الأصلي</button>' : '') +
+      '<button type="button" class="' + (CUR.mode === 'pdf' ? 'on' : '') + '" onclick="switchLectureMode(\'' + id + '\',\'pdf\')">📄 قارئ PDF الأصلي</button>' +
       '<button type="button" class="' + (CUR.mode === 'text' ? 'on' : '') + '" onclick="switchLectureMode(\'' + id + '\',\'text\')">📝 النص والتظليل</button>' +
     '</div>';
 
@@ -337,7 +337,11 @@ async function lecPage(id, n, fromSlider) {
       '</div>' +
     '</div>';
 
-  if (CUR.mode === 'pdf' && l.pdfId) {
+  if (CUR.mode === 'pdf') {
+    if (!l.pdfId) {
+      $('pg-box').innerHTML = modeTabs + actionsBox + '<div class="empty">ملف PDF غير مربوط على هذا الجهاز<br><button type="button" class="btn sm" style="margin-top:10px" onclick="VisionOcr.reattachPdf(\'' + id + '\')">📎 ربط ملف PDF من الجهاز</button></div>';
+      return;
+    }
     $('pg-box').innerHTML =
       modeTabs + actionsBox +
       '<div class="pdf-toolbar">' +
@@ -345,7 +349,7 @@ async function lecPage(id, n, fromSlider) {
         '<button type="button" class="tb-btn" onclick="pdfZoomReset()"><span id="pdf-zoom-lbl">' + Math.round(PDF_VIEWER.zoom * 100) + '%</span></button>' +
         '<button type="button" class="tb-btn" onclick="pdfZoomBy(0.2)">+</button>' +
         '<button type="button" class="tb-btn" onclick="pdfToggleNight()">🌓 ليلي</button>' +
-        '<button type="button" class="tb-btn" onclick="runReOcrCurrentPage(\'' + id + '\',' + n + ')">🔄 OCR</button>' +
+        '<button type="button" class="tb-btn" onclick="VisionOcr.extractPage(\'' + id + '\',' + n + ')">✨ نسخ دقيق</button>' +
       '</div>' +
       '<div id="pdf-stage" class="pdf-stage ' + (PDF_VIEWER.night ? 'night' : '') + '"><canvas id="pdf-canvas"></canvas></div>';
 
@@ -355,7 +359,7 @@ async function lecPage(id, n, fromSlider) {
       }
       await renderPdfPageToCanvas(n, 'pdf-canvas', 'pdf-stage');
     } catch (e) {
-      $('pdf-stage').innerHTML = '<div class="empty">تعذّر فتح PDF الأصلي على هذا الجهاز (' + esc(e.message) + ')<br><button class="btn g sm" style="margin-top:8px" onclick="switchLectureMode(\'' + id + '\',\'text\')">عرض النص المستخرج</button></div>';
+      $('pdf-stage').innerHTML = '<div class="empty">تعذّر فتح PDF الأصلي على هذا الجهاز (' + esc(e.message) + ')<br><button class="btn g sm" style="margin-top:8px" onclick="VisionOcr.reattachPdf(\'' + id + '\')">📎 ربط PDF</button> <button class="btn g sm" style="margin-top:8px" onclick="switchLectureMode(\'' + id + '\',\'text\')">عرض النص</button></div>';
     }
     return;
   }
@@ -367,7 +371,7 @@ async function lecPage(id, n, fromSlider) {
     modeTabs + actionsBox +
     '<div class="row" style="margin-bottom:10px">' +
       '<button type="button" class="btn g sm" onclick="proofLecture(\'' + id + '\',' + n + ')">✨ تنقيح الصفحة</button>' +
-      (l.pdfId ? '<button type="button" class="btn g sm" onclick="runReOcrCurrentPage(\'' + id + '\',' + n + ')">🔄 إعادة OCR</button>' : '') +
+      (l.pdfId ? '<button type="button" class="btn g sm" onclick="VisionOcr.extractPage(\'' + id + '\',' + n + ')">✨ استخراج دقيق (معادلات)</button>' : '') +
       (p.raw ? '<button type="button" class="btn g sm" onclick="CUR.raw=!CUR.raw;lecPage(\'' + id + '\',' + n + ')">' + (CUR.raw ? 'المنقّح' : 'الأصل') + '</button>' : '') +
     '</div>' +
     (l.img && n === 1 ? '<img class="lec-img" src="' + esc(l.img) + '">' : '') +
