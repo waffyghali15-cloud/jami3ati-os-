@@ -22,6 +22,10 @@ var StudyPipeline = (function () {
     if (!l) throw new Error('المحاضرة غير موجودة');
     if (_busy[id]) throw new Error('التفكيك قيد التنفيذ بالفعل');
     var body = buildText(l);
+    if (body.length < 40 && l.pdfId && typeof VisionOcr !== 'undefined' && VisionOcr.ensureText) {
+      await VisionOcr.ensureText(l, 'all', function (p, m) { toast(m, 1800); });
+      body = buildText(l);
+    }
     if (body.length < 40) throw new Error('النص قصير جداً — استخرج النص (OCR) أولاً');
     _busy[id] = true;
     try {

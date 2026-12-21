@@ -589,6 +589,10 @@ async function lecSend(id, txt) {
   AI_BUSY = true;
   drawLc(l);
   try {
+    if (typeof VisionOcr !== 'undefined' && VisionOcr.ensureText) {
+      var vm = /(لخّص|لخص|تلخيص|كاملة|امتحان)/.test(q) ? 'all' : 'page';
+      await VisionOcr.ensureText(l, vm, function (p, m) { toast(m, 1600); });
+    }
     var sys = 'أنت مساعد خاص بمحاضرة جامعية واحدة: «' + l.title + '» (' + l.subject + '). أجب حصراً من نص المحاضرة المرفق أدناه. اذكر رقم الصفحة بين قوسين عند الاستشهاد.\n\nنص المحاضرة:\n' + lecCtx(l, q);
     var a = await callGroqMessages([{ role: 'system', content: sys }].concat(l.chat.slice(-6).map(function (m) { return { role: m.role, content: m.content }; })), 0.2, 2048);
     l.chat.push({ role: 'assistant', content: a });
@@ -615,6 +619,9 @@ async function runLecExam(id) {
   forceCloseOv();
   ldShow('توليد امتحان توقعي');
   try {
+    if (typeof VisionOcr !== 'undefined' && VisionOcr.ensureText) {
+      await VisionOcr.ensureText(l, 'all', function (p, m) { ldSet(p * 0.45, m); });
+    }
     var qs = await genQs(l, n, function (i, t) { ldSet((i / t) * 100, 'تحليل الجزء ' + (i + 1) + ' من ' + t); });
     getData().myQuestions = getData().myQuestions.concat(qs);
     await persistData();

@@ -93,5 +93,47 @@ var VisionOcr = (function () {
     };
     inp.click();
   }
-  return { extractPage: extractPage, reattachPdf: reattachPdf };
+  async function ensureText(l, mode, onProg) {
+    if (!l || !l.pdfId) return 0;
+    var P = lecPages(l);
+    var cur = (typeof CUR !== 'undefined' && CUR.n) ? CUR.n : 1;
+    var totalLen = P.reduce(function (a, x) { return a + String((x && x.text) || '').trim().length; }, 0);
+    if (mode === 'all' && totalLen >= 120) return totalLen;
+    if (mode !== 'all') {
+      var cp = P[cur - 1];
+      if (cp && String(cp.text || '').trim().length >= 30) return totalLen;
+    }
+    if (!PDF_VIEWER.doc || PDF_VIEWER.pdfId !== l.pdfId) await loadPdfIntoViewer(l.pdfId);
+    var N = PDF_VIEWER.numPages || P.length || 1;
+    while (P.length < N) P.push({ n: P.length + 1, text: '', src: 'pdf' });
+    var targets = [];
+    if (mode === 'all') {
+      for (var i = 1; i <= Math.min(N, 15); i++) {
+        if (String((P[i - 1] && P[i - 1].text) || '').trim().length < 30) targets.push(i);
+      }
+    } else {
+      targets.push(Math.max(1, Math.min(N, cur)));
+    }
+    if (!targets.length) return totalLen;
+    var lastErr = null;
+    for (var k = 0; k < targets.length; k++) {
+      var pg = targets[k];
+      if (onProg) onProg(Math.round(((k + 0.3) / targets.length) * 100), 'قراءة الصفحة ' + pg + ' من ' + N + ' بالرؤية...');
+      try {
+        var jpg = await pageToJpeg(l.pdfId, pg);
+        var txt = await callVision(jpg);
+        P[pg - 1] = Object.assign(P[pg - 1] || { n: pg }, { n: pg, text: txt, src: 'vision', ok: true });
+        totalLen += txt.length;
+        l.pages = P;
+        if (k % 2 === 1 || k === targets.length - 1) await persistData();
+      } catch (e) {
+        lastErr = e;
+        if (totalLen >= 120) break;
+      }
+    }
+    if (totalLen < 40 && lastErr) throw lastErr;
+    return totalLen;
+  }
+  return { extractPage: extractPage, reattachPdf: reattachPdf, ensureText: ensureText };
 })();
+
