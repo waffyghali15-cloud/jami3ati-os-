@@ -69,7 +69,7 @@ var VisionOcr = (function () {
       P[n - 1] = Object.assign(P[n - 1] || { n: n }, { n: n, text: txt, src: 'vision', ok: true });
       l.pages = P; await persistData(); ldHide();
       toast('تم استخراج الصفحة بدقة ✓', 3500);
-      switchLectureMode(id, 'text');
+      if (typeof openLecExtract === 'function') openLecExtract(id, n);
     } catch (e) { ldHide(); toast('فشل الاستخراج: ' + (e && e.message ? e.message : e), 4500); }
     finally { _busy = false; }
   }

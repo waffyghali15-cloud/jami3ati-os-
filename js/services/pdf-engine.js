@@ -330,9 +330,10 @@ async function renderPdfPageToCanvas(pageNum, canvasId, stageId) {
     if (!stage || !canvas) { PDF_VIEWER.rendering = false; return; }
 
     /* ملائمة العرض بدقة مع عرض الشاشة المتاح بدون أي تمدد أفقي */
-    var availW = Math.max(240, stage.clientWidth - 18);
+    var isFs = stage.classList.contains('fs-stage');
+    var availW = Math.max(240, isFs ? stage.clientWidth : (stage.clientWidth - 16));
     var vp1 = pg.getViewport({ scale: 1 });
-    var fitScale = availW / vp1.width;
+    var fitScale = isFs ? Math.min(availW / vp1.width, stage.clientHeight / vp1.height) : (availW / vp1.width);
     var cssScale = fitScale * PDF_VIEWER.zoom;
     var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
 
