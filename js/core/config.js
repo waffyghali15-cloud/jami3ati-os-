@@ -4,8 +4,8 @@
 window.APP_VERSION = 'v31';
 
 window.APP_CONFIG = {
-  SUPABASE_URL: 'https://pkgolwkbfryxrhkpczye.supabase.co',
-  SUPABASE_ANON_KEY: 'sb_publishable_uALjn1J_50RhSrFd9dyB7w_ZYf8yEEt',
+  SUPABASE_URL: 'https://kbzdfiptjwdiqtskwxat.supabase.co',
+  SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtiemRmaXB0andkaXF0c2t3eGF0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4MDkyODksImV4cCI6MjExMzM4NTI4OX0.KCJQZJ4eXiNGXDeFlUnvDH6j95ndiqYatXt3vqEDiLo',
   GROQ_API_KEY: '',
   GROQ_MODEL: 'qwen/qwen3.8-27b'
 };
