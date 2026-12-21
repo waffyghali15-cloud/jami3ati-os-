@@ -1,8 +1,10 @@
-const CACHE_NAME = 'jami3ati-v31';
+const CACHE_NAME = 'jami3ati-v32';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
   './css/tokens.css',
   './css/layout.css',
   './css/components.css',
