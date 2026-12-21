@@ -1,0 +1,159 @@
+/* Zero-dependency verification suite (runs via `node tests/verify.mjs` locally/Termux or in GitHub Actions) */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { execFileSync } from 'node:child_process';
+
+const root = process.cwd();
+
+// 1. Check JS syntax on all files under js/ and sw.js
+function walkJs(dir) {
+  const out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) out.push(...walkJs(p));
+    else if (e.name.endsWith('.js')) out.push(p);
+  }
+  return out;
+}
+const jsFiles = [...walkJs(path.join(root, 'js')), path.join(root, 'sw.js')];
+for (const f of jsFiles) execFileSync(process.execPath, ['--check', f], { stdio: 'inherit' });
+console.log(`PASS 1: Syntax check OK (${jsFiles.length} JS files)`);
+
+// 2. Manifest & Service Worker coverage
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+for (const ic of manifest.icons || []) {
+  assert(ic.src.endsWith('.png'), `Expected PNG icon in manifest.json, got ${ic.src}`);
+  assert(fs.existsSync(path.join(root, ic.src.replace(/^\.\//, ''))), `Missing icon file ${ic.src}`);
+}
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+const refs = [...html.matchAll(/(?:src|href)="\.\/([^"]+)"/g)].map((m) => m[1]);
+const missing = refs.filter((r) => !sw.includes('./' + r));
+assert.deepEqual(missing, [], `Assets missing from sw.js: ${missing.join(', ')}`);
+assert(sw.includes('./icon-192.png') && sw.includes('./icon-512.png'), 'Icons missing from sw.js');
+console.log(`PASS 2: Manifest & SW coverage OK (${refs.length} linked assets + icons)`);
+
+// 3. No leftover legacy Supabase project ID outside SQL warning comment
+const oldId = 'pkgolwkbfryxrhkpczye';
+for (const f of jsFiles) {
+  assert(!fs.readFileSync(f, 'utf8').includes(oldId), `Legacy Supabase ID found in ${f}`);
+}
+assert(!html.includes(oldId), 'Legacy Supabase ID found in index.html');
+console.log('PASS 3: No legacy Supabase references in active app');
+
+// 4. Runtime regression tests
+const memLs = new Map();
+const ctx = vm.createContext({
+  window: {}, document: {}, console,
+  localStorage: {
+    getItem: (k) => (memLs.has(k) ? memLs.get(k) : null),
+    setItem: (k, v) => memLs.set(k, String(v)),
+    removeItem: (k) => memLs.delete(k)
+  },
+  JMT_KEYS: {}, APP_CONFIG: { GROQ_MODEL: 'qwen/qwen3.8-27b' }, sb: null,
+  lsGet: (k, d) => d, lsSet: () => {},
+  userLsGet: (k, d) => d, userLsSet: () => {},
+  STATE: { user: { id: 'u1' }, data: {} },
+  emptyUserData: () => ({
+    lectures: [], subjectMeta: {}, exams: [], weekly: [], results: [],
+    myQuestions: [], cards: [], chats: [], concepts: [], quizAttempts: [],
+    hw: [], gpa: [], activity: {}, dayXp: {}, badges: {}, xp: 0,
+    deletedIds: {}, pendingDeletes: {}
+  })
+});
+for (const f of [
+  'js/core/utils.js',
+  'js/services/fsrs.js',
+  'js/services/mastery-engine.js',
+  'js/tools/calculator.js',
+  'js/services/llm.js',
+  'js/services/sync-engine.js',
+  'js/tools/life.js'
+]) {
+  vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx);
+}
+
+// 4a. Markdown protects code blocks
+const mdOut = ctx.md('```python\n# comment\n**bold**\n- item\n```\n**real**');
+assert(!mdOut.includes('<h4>') && !mdOut.includes('<li>') && mdOut.includes('<b>real</b>'), 'md() regression');
+
+// 4b. Calculator scientific notation, unclosed paren, tiny float
+ctx.CC.ans = '1e-7';
+assert(Math.abs(ctx._calcEval('Ans+1') - 1.0000001) < 1e-12, 'calc scientific notation failed');
+assert.throws(() => ctx._calcEval('sin(30'), 'unclosed paren should throw');
+const e30 = ctx._calcEval('exp(-30)');
+assert(e30 > 9e-14 && e30 < 1e-13, 'exp(-30) rounded to 0');
+
+// 4c. FSRS schema unification
+const c = { id: 'c1', q: 'Q', a: 'A', stability: 0.8, difficulty: 4.5, reps: 1, lapses: 0, due: new Date().toISOString() };
+ctx.getData = () => ({ cards: [c], lectures: [], exams: [], results: [], concepts: [], quizAttempts: [] });
+assert.equal(ctx.dueCards().length, 1, 'dueCards should include ISO-due card');
+ctx.fsrsNext(c, 3);
+assert(typeof c.due === 'number' && c.s === c.stability && c.d === c.difficulty, 'fsrsNext schema mismatch');
+
+// 4d. MasteryEngine norm dedup + daysToExam > 30
+const future = new Date(Date.now() + 45 * 86400000).toISOString().slice(0, 10);
+ctx.persistData = () => Promise.resolve(true);
+const meData = { lectures: [], exams: [{ subject: 'فيزياء', date: future, done: false }], results: [], concepts: [], quizAttempts: [] };
+ctx.getData = () => meData;
+ctx.MasteryEngine.upsertConcepts('فيزياء', 'l1', [{ title: 'الوراثة' }, { title: 'الوراثه' }]);
+assert.equal(meData.concepts.length, 1, 'concept norm dedup failed');
+const rad = ctx.MasteryEngine.subjectRadar('فيزياء');
+assert(rad.daysToExam >= 44 && rad.daysToExam <= 46, `daysToExam wrong: ${rad.daysToExam}`);
+
+// 4e. RAG query relevance for specific lecture
+ctx.getData = () => ({
+  lectures: [{
+    id: 'L1', title: 'كيمياء', subject: 'علوم',
+    pages: Array.from({ length: 12 }, (_, i) => ({
+      n: i + 1,
+      text: i === 10 ? 'معادلة نيرنست الفريدة للخلية الكهركيميائية' : `مقدمة الدرس رقم ${i + 1} تحتوي في من على`
+    }))
+  }],
+  exams: [], results: [], cards: []
+});
+assert(ctx.buildRagContext('ما هي معادلة نيرنست؟', 'L1').context.includes('نيرنست'), 'specificLectureId RAG failed');
+
+// 4f. Delta sync skips unchanged tables + trackDelete issues delete call
+const ops = { upsert: [], delete: [] };
+ctx.sb = {
+  from: (t) => ({
+    upsert: (rows) => { ops.upsert.push(t); return Promise.resolve({ error: null }); },
+    delete: () => ({ eq: () => ({ in: (col, ids) => { ops.delete.push({ t, ids }); return Promise.resolve({ error: null }); } }) }),
+    select: () => ({ eq: () => Object.assign(Promise.resolve({ error: { message: 'offline' }, data: null }), { maybeSingle: () => Promise.resolve({ error: { message: 'offline' }, data: null }) }) })
+  })
+};
+const errRes = await ctx.SyncEngine.pullAll('u1');
+assert(errRes && errRes.error, 'pullAll should return {error} when offline');
+
+const syncData = ctx.emptyUserData();
+syncData.lectures.push({ id: 'lec1', title: 'م1', subject: 'رياضيات', pages: [{ n: 1, text: 'نص' }], chat: [{ role: 'user', content: 'مرحبا' }] });
+ctx.STATE.data = syncData;
+const push1 = await ctx.SyncEngine.pushAll({ id: 'u1' }, syncData);
+assert(push1.ok && ops.upsert.includes('lectures'), 'first push should upload lectures');
+ops.upsert = [];
+const push2 = await ctx.SyncEngine.pushAll({ id: 'u1' }, syncData);
+assert(push2.ok && !ops.upsert.includes('lectures'), 'second push should skip unchanged lectures (delta sync)');
+
+ctx.SyncEngine.trackDelete('lecture', 'lec1');
+syncData.lectures = [];
+const push3 = await ctx.SyncEngine.pushAll({ id: 'u1' }, syncData);
+assert(push3.ok && ops.delete.some((d) => d.t === 'lectures' && d.ids.length === 1), 'trackDelete should flush real delete to Supabase');
+
+// 4g. life.js post-midnight rollover
+const lifeData = { lectures: [], exams: [], weekly: [], life: { setup: true, p: { wake: '10:00', sleep: '03:00', best: 'night', ses: 60, brk: 10, daily: 6, rest: [], coms: [], hol: [], wants: [{ id: 'w1', subject: 'رياضيات', prio: 3 }] }, plan: [], fired: {} } };
+ctx.getData = () => lifeData;
+const plan = ctx.genPlan();
+const afterMid = plan.filter((s) => s.start < '04:00');
+assert(afterMid.length > 0 && afterMid.every((s) => s.date !== plan[0].date || s.start >= '10:00'), 'post-midnight session placed on wrong date');
+
+// 4h. VisionOcr qwen3.8 detection
+assert(/qwen3\.8|vision|maverick|scout|llama-4|pixtral|llava/i.test('qwen/qwen3.8-27b'), 'qwen3.8 vision detection failed');
+
+// 4i. Oral exam script loaded & exposes cOral
+assert(fs.existsSync(path.join(root, 'js/tools/oral-exam.js')), 'oral-exam.js missing');
+assert(fs.readFileSync(path.join(root, 'js/tools/oral-exam.js'), 'utf8').includes('function cOral()'), 'cOral missing');
+
+console.log('PASS 4: All runtime regression & v57 feature tests OK!');

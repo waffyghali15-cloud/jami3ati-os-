@@ -31,6 +31,7 @@ const ASSETS = [
   './js/views/tools-hub.js',
   './js/views/settings.js',
   './js/tools/tests.js',
+  './js/tools/oral-exam.js',
   './js/tools/life.js',
   './js/tools/cards.js',
   './js/tools/progress.js',

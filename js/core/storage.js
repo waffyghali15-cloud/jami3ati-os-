@@ -115,8 +115,9 @@ function getData() {
 }
 
 var _syncTimer = null;
+var _syncDirty = false;
 function persistData() {
-  if (!STATE.user) return Promise.resolve(false);
+  if (!STATE.user || !STATE.data) return Promise.resolve(false);
   STATE.data.updatedAt = Date.now();
   var key = 'jmt_data_' + STATE.user.id;
   return IDB.set(key, STATE.data, 'kv').then(function () {
@@ -136,16 +137,29 @@ function buildCloudPayload(data) {
   return copy;
 }
 
+function flushCloudSyncNow() {
+  if (!sb || !STATE.user || STATE.user.localOnly || !_syncDirty || !STATE.data) return;
+  if (typeof SyncEngine === 'undefined') return;
+  clearTimeout(_syncTimer);
+  _syncDirty = false;
+  STATE.syncState = 'syncing';
+  SyncEngine.pushAll(STATE.user, buildCloudPayload(STATE.data)).then(function (r) {
+    STATE.syncState = (r && r.ok) ? 'synced' : 'offline';
+  }).catch(function () { STATE.syncState = 'offline'; });
+}
+
 function scheduleCloudSync() {
   if (!sb || !STATE.user || STATE.user.localOnly) return;
   clearTimeout(_syncTimer);
+  _syncDirty = true;
   STATE.syncState = 'syncing';
-  _syncTimer = setTimeout(function () {
-    if (typeof SyncEngine === 'undefined') { STATE.syncState = 'offline'; return; }
-    SyncEngine.pushAll(STATE.user, buildCloudPayload(STATE.data)).then(function (r) {
-      STATE.syncState = (r && r.ok) ? 'synced' : 'offline';
-    }).catch(function () { STATE.syncState = 'offline'; });
-  }, 900);
+  _syncTimer = setTimeout(flushCloudSyncNow, 900);
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') flushCloudSyncNow();
+  });
+  window.addEventListener('pagehide', flushCloudSyncNow);
 }
 function pullFromCloud(userId) {
   return (sb && typeof SyncEngine !== 'undefined') ? SyncEngine.pullAll(userId) : Promise.resolve(null);

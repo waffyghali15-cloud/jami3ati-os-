@@ -274,7 +274,13 @@ function wNav(dir) {
   vWiz();
 }
 
-function wDel(k, id) { var d = getData(); d[k] = d[k].filter(function (x) { return x.id !== id; }); persistData(); vWiz(); }
+function wDel(k, id) {
+  var d = getData();
+  if (typeof SyncEngine !== 'undefined' && SyncEngine.trackDelete) SyncEngine.trackDelete(k === 'exams' ? 'exam' : 'weekly', id);
+  d[k] = d[k].filter(function (x) { return x.id !== id; });
+  persistData();
+  vWiz();
+}
 function wDelP(k, id) { var p = lifeInit().p; p[k] = p[k].filter(function (x) { return x.id !== id; }); persistData(); vWiz(); }
 function wRest(i) { var p = lifeInit().p, x = p.rest.indexOf(i); if (x > -1) p.rest.splice(x, 1); else p.rest.push(i); persistData(); vWiz(); }
 function wAddClass() { var s = $('n-sub').value.trim(), f = $('n-f').value, t = $('n-t').value; if (!s || !f || !t || m2(t) <= m2(f)) return toast('تحقق من المادة والوقت'); getData().weekly.push({ id: uid(), day: +$('n-day').value, subject: s, time: f, end: t, hall: $('n-h').value.trim() }); persistData(); vWiz(); }

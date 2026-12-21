@@ -3,6 +3,7 @@
 ============================================================================ */
 var TOOLS_CATALOG = [
   { id: 'tests', ic: '🎯', title: 'الاختبارات', sub: 'حسب المادة أو المحاضرة أو عشوائي', render: function () { vTests(); } },
+  { id: 'oral', ic: '🎙️', title: 'الامتحان الشفهي', sub: 'لجنة افتراضية تقيس فهمك صوتياً', render: function () { cOral(); } },
   { id: 'life', ic: '☀️', title: 'حياتي والجدول', sub: 'تنظيم الوقت والامتحانات والتذكيرات', render: function () { vLife(); } },
   { id: 'cards', ic: '🃏', title: 'بطاقات FSRS', sub: 'مراجعة متباعدة ذكية', render: function () { cCards(); } },
   { id: 'hw', ic: '📝', title: 'الواجبات', sub: 'متابعة التسليمات والمواعيد', render: function () { cHw(); } },

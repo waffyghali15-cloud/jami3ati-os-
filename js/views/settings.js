@@ -58,6 +58,8 @@ function vSettings() {
         '<button type="button" class="btn g" onclick="jmtTestGroq()">اختبار</button>' +
         '<button type="button" class="btn" onclick="jmtSaveGroq()">حفظ</button>' +
       '</div>' +
+      '<div class="set" style="margin-bottom:8px"><span class="grow">استخدام بوابة السيرفر (ai-gateway)<small>يعمل بدون VPN عند نشر الدالة على Supabase</small></span>' +
+        '<label class="switch"><input type="checkbox" ' + (jmtGet('JMT_USE_GATEWAY') === '1' ? 'checked' : '') + ' onchange="jmtSet(\'JMT_USE_GATEWAY\',this.checked?\'1\':\'\');toast(this.checked?\'تم تفعيل البوابة السحابية\':\'تم الإيقاف\')"><span class="sw"></span></label></div>' +
       '<div class="row">' +
         '<button type="button" class="btn g sm" onclick="openTool(\'ai\')">🧠 مزوّدون إضافيون</button>' +
         (key ? '<button type="button" class="btn d sm" onclick="jmtClearGroq()">حذف المفتاح</button>' : '') +
@@ -207,7 +209,7 @@ function jmtManualSync() {
   }
   toast('☁️ جارٍ المزامنة السحابية…', 2000);
   STATE.syncState = 'syncing';
-  SyncEngine.pushAll(STATE.user, buildCloudPayload(STATE.data)).then(function (r) {
+  SyncEngine.pushAll(STATE.user, buildCloudPayload(STATE.data), { force: true }).then(function (r) {
     if (r && r.ok) {
       STATE.syncState = 'synced';
       toast('تمت المزامنة السحابية بنجاح ✓');
