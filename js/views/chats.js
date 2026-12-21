@@ -48,6 +48,7 @@ function delChat(id) {
     danger: true,
     onConfirm: function () {
       var d = getData();
+      if (typeof SyncEngine !== 'undefined' && SyncEngine.trackDelete) SyncEngine.trackDelete('chat', id);
       d.chats = d.chats.filter(function (c) { return c.id !== id; });
       persistData();
       chatList();
@@ -84,9 +85,26 @@ function closeChat() {
 
 function renChat() {
   if (!CH) return;
-  var t = prompt('اسم المحادثة', CH.title);
-  if (t && t.trim()) {
-    CH.title = t.trim().slice(0, 60);
+  var root = $('modal-root');
+  if (!root) return;
+  root.innerHTML =
+    '<div class="modal-backdrop" onclick="if(event.target===this)closeConfirmModal()">' +
+      '<div class="modal-card" role="dialog" aria-modal="true">' +
+        '<h3>تعديل اسم المحادثة</h3>' +
+        '<input class="in" id="ren-ch-in" maxlength="60" value="' + esc(CH.title) + '" style="margin:10px 0 14px" onkeydown="if(event.key===\'Enter\')saveRenChat()">' +
+        '<div class="modal-actions">' +
+          '<button type="button" class="btn g" onclick="closeConfirmModal()">إلغاء</button>' +
+          '<button type="button" class="btn" onclick="saveRenChat()">حفظ</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+}
+
+function saveRenChat() {
+  var t = ($('ren-ch-in') && $('ren-ch-in').value || '').trim();
+  closeConfirmModal();
+  if (CH && t) {
+    CH.title = t.slice(0, 60);
     if ($('ch-t')) $('ch-t').textContent = CH.title;
     if (getData().chats.indexOf(CH) > -1) persistData();
   }
@@ -131,8 +149,11 @@ function drawCh() {
 }
 
 function copyMsg(i) {
-  var t = CH.messages[i].content;
-  if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('تم النسخ ✓'); });
+  var t = CH && CH.messages && CH.messages[i] && CH.messages[i].content;
+  if (!t) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(function () { toast('تم النسخ ✓'); }).catch(function () { if (typeof _fbCopy === 'function') _fbCopy(t); });
+  } else if (typeof _fbCopy === 'function') { _fbCopy(t); }
 }
 
 function chRegen() {
@@ -161,9 +182,10 @@ async function chSend(txt) {
       (window.VM_ON ? '\n\nأنت الآن في محادثة صوتية: أجب بجملتين إلى أربع جمل منطوقة طبيعية بلا رموز ولا قوائم.' : '') +
       (rag.context ? '\n\nمقتطفات من محاضرات الطالب:\n' + rag.context.slice(0, 2200) : '');
 
-    var a = await callGroqMessages([{ role: 'system', content: sys }].concat(cur.messages.slice(-8).map(function (m) {
+    var cleanHist = cur.messages.filter(function (m) { return !(m.role === 'assistant' && String(m.content || '').indexOf('❌') === 0); }).slice(-8).map(function (m) {
       return { role: m.role, content: m.content };
-    })), 0.5, 2048);
+    });
+    var a = await callGroqMessages([{ role: 'system', content: sys }].concat(cleanHist), 0.5, 2048);
 
     cur.messages.push({ role: 'assistant', content: a });
     if (VOICE_AUTO_SPEAK && !window.VM_ON) speakText(a);

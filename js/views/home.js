@@ -100,6 +100,19 @@ function vHome() {
           '<span class="tag w">اختبر</span></button>';
       }).join('') : '') +
 
+    (function () {
+      if (typeof MasteryEngine === 'undefined' || !MasteryEngine.list().length) return '';
+      var subjs = knownSubjects().filter(function (s) { return MasteryEngine.forSubject(s).length > 0; });
+      if (!subjs.length) return '';
+      var top = subjs.map(function (s) { return MasteryEngine.subjectRadar(s); }).sort(function (a, b) { return b.risk - a.risk; })[0];
+      if (!top || top.readiness >= 85) return '';
+      var cls = top.status === 'safe' ? 'ok' : (top.status === 'warn' ? 'warn' : 'bad');
+      return '<div class="card" style="cursor:pointer;margin-top:10px" onclick="openMasteryMap(decodeURIComponent(\'' + ea(top.subject) + '\'))">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📡 رادار الامتحان: ' + esc(top.subject) + '</b><span class="chip ' + cls + '">خطر ' + top.risk + '%</span></div>' +
+        '<small>الجاهزية الحالية ' + top.readiness + '%' + (top.daysToExam != null ? ' · متبقي ' + top.daysToExam + ' يوم' : '') + ' — اضغط لخطة الإنقاذ</small>' +
+        '<div class="bar"><i style="width:' + top.readiness + '%"></i></div></div>';
+    })() +
+
     '<h3>وصول سريع</h3>' +
     '<div class="row">' +
       '<button type="button" class="btn g" onclick="lecForm()">＋ محاضرة</button>' +

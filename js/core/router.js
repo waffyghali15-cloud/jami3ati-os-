@@ -89,6 +89,11 @@ function go(t, toolId) {
     });
     return;
   }
+  if (typeof OV_EXIT_GUARD === 'function') {
+    var guard = OV_EXIT_GUARD;
+    guard(function () { OV_EXIT_GUARD = null; _doGo(t, toolId); });
+    return;
+  }
   _doGo(t, toolId);
 }
 

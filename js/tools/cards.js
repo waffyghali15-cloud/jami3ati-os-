@@ -38,7 +38,45 @@ function cCards() {
       '<select class="in" id="cg-n" style="margin-bottom:8px"><option>5</option><option selected>10</option><option>15</option><option>20</option></select>' +
       '<button type="button" class="btn g" ' + (ls.length ? '' : 'disabled') + ' onclick="rvGen()">✨ ولّد بطاقات شاملة</button>' +
     '</div>' +
-    '<button type="button" class="btn g" onclick="cdForm()">＋ إضافة بطاقة يدوية</button>';
+    '<button type="button" class="btn g" onclick="cdForm()">＋ إضافة بطاقة يدوية</button>' +
+    '<h3>تصفّح وإدارة البطاقات (' + d.cards.length + ')</h3>' +
+    '<input class="in" id="cd-search" placeholder="🔍 ابحث في البطاقات أو المادة…" value="' + esc(RV.qStr || '') + '" oninput="RV.qStr=this.value;cdDrawList()" style="margin-bottom:8px">' +
+    '<div id="cd-list"></div>';
+  cdDrawList();
+}
+
+function cdDrawList() {
+  var host = $('cd-list');
+  if (!host) return;
+  var d = getData(), nq = norm(RV.qStr || '');
+  var items = d.cards.filter(function (c) {
+    return !nq || norm((c.subject || '') + ' ' + (c.q || '') + ' ' + (c.a || '')).indexOf(nq) > -1;
+  }).slice(0, 60);
+  host.innerHTML = items.length ? items.map(function (c) {
+    var isDue = cardDueMs(c) <= Date.now();
+    return '<div class="it">' +
+      '<span class="grow"><b>' + esc(String(c.q || '').slice(0, 80)) + '</b>' +
+      '<small>' + esc(c.subject || 'عام') + (isDue ? ' · مستحقة الآن' : ' · بعد ' + fmtDays((cardDueMs(c) - Date.now()) / 864e5)) + '</small></span>' +
+      '<button type="button" class="del" onclick="cdDel(\'' + esc(c.id || '') + '\')">🗑</button></div>';
+  }).join('') : '<div class="box"><small>لا بطاقات مطابقة.</small></div>';
+}
+
+function cdDel(id) {
+  if (!id) return;
+  openConfirmModal({
+    title: 'حذف البطاقة',
+    message: 'هل تريد حذف هذه البطاقة نهائياً؟',
+    confirmText: 'حذف',
+    cancelText: 'إلغاء',
+    danger: true,
+    onConfirm: function () {
+      var d = getData();
+      if (typeof SyncEngine !== 'undefined' && SyncEngine.trackDelete) SyncEngine.trackDelete('card', id);
+      d.cards = d.cards.filter(function (c) { return c.id !== id; });
+      persistData();
+      cCards();
+    }
+  });
 }
 
 function rvExit() {

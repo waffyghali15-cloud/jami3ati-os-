@@ -155,9 +155,14 @@ function vmListen() {
   vmTx('');
   vmSt('listen');
   r.onresult = function (ev) {
-    var s = '';
-    for (var i = 0; i < ev.results.length; i++) s += ev.results[i][0].transcript + ' ';
-    VM.txt = s.trim();
+    var parts = [];
+    for (var i = 0; i < ev.results.length; i++) {
+      var chunk = String(ev.results[i][0].transcript || '').trim();
+      if (!chunk) continue;
+      if (parts.length && chunk.indexOf(parts[parts.length - 1]) === 0) parts[parts.length - 1] = chunk;
+      else if (parts[parts.length - 1] !== chunk) parts.push(chunk);
+    }
+    VM.txt = parts.join(' ').trim();
     vmTx(VM.txt);
     vmArm();
   };

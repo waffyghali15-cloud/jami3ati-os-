@@ -218,6 +218,7 @@ function jmtSubjSave() {
     d.weekly.forEach(function (w) { if (w.subject === old) w.subject = name; });
     ['myQuestions', 'results', 'cards', 'hw', 'concepts', 'quizAttempts', 'chats'].forEach(function (k) { (d[k] || []).forEach(function (x) { if (x && x.subject === old) x.subject = name; }); });
     delete d.subjectMeta[old];
+    if (typeof SyncEngine !== 'undefined' && SyncEngine.trackDelete) SyncEngine.trackDelete('subject', old);
     jmtSubjOpen = name;
   }
   d.subjectMeta[name] = Object.assign({}, prevMeta, { icon: jmtFrm.icon, color: jmtFrm.color });
@@ -238,6 +239,7 @@ function jmtSubjDel() {
     onConfirm: function () {
       var d = getData();
       if (d.subjectMeta) delete d.subjectMeta[s.name];
+      if (typeof SyncEngine !== 'undefined' && SyncEngine.trackDelete) SyncEngine.trackDelete('subject', s.name);
       jmtSubjOpen = null;
       persistData().then(function () { forceCloseOv(); toast('تم الحذف'); render(); });
     }

@@ -149,11 +149,25 @@ async function _llmRun(msgs, temp, maxTok, opt) {
     if (cached && cached.t) return cached.t;
   }
 
+  var useGw = false;
+  try { useGw = localStorage.getItem('JMT_USE_GATEWAY') === '1'; } catch (e) {}
+  var mx = Math.min(Math.max(maxTok || 1500, 64), 4096);
+  if (useGw && typeof sb !== 'undefined' && sb && STATE && STATE.user && !STATE.user.localOnly) {
+    try {
+      var gwRes = await sb.functions.invoke('ai-gateway', {
+        body: { task: opt.task || 'chat', messages: msgs, temperature: temp == null ? 0.3 : temp, max_tokens: mx }
+      });
+      if (!gwRes.error && gwRes.data && gwRes.data.content) {
+        window.JMT_LAST = { p: 'gateway', m: gwRes.data.model_used || 'ai-gateway', ms: 0 };
+        return String(gwRes.data.content).replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+      }
+    } catch (ge) { /* fallback إلى المزودات المحلية إن فشل */ }
+  }
+
   var ch = _llmChain();
-  if (!ch.length) throw new Error('الخدمة الذكية غير مفعّلة. أضف مفتاح Groq من الإعدادات.');
+  if (!ch.length) throw new Error('الخدمة الذكية غير مفعّلة. أضف مفتاح Groq أو فعّل بوابة السيرفر من الإعدادات.');
 
   /* احترام maxTok المطلوب فعلياً (حتى 4096) بدون قصّ صامت */
-  var mx = Math.min(Math.max(maxTok || 1500, 64), 4096);
   var errs = [], t0 = Date.now(), soon = 0;
 
   for (var i = 0; i < ch.length; i++) {

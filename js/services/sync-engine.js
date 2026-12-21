@@ -1,11 +1,26 @@
-/* محرك المزامنة العلائقي المفصول (بدون user_data) */
+/* محرك المزامنة العلائقي المفصول: Delta Sync + حذف حقيقي + حفظ محادثات المحاضرات */
 var SyncEngine = (function () {
   var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  var _fp = {}; // بصمة آخر رفع ناجح لكل جدول لتجنّب إعادة رفع الصفحات كاملة
+  var TABLE_MAP = {
+    subject: 'subjects', lecture: 'lectures', card: 'flashcards',
+    chat: 'chats', question: 'questions', exam: 'schedules',
+    weekly: 'schedules', concept: 'concepts', quizAttempt: 'quiz_attempts'
+  };
+  var PFX_MAP = {
+    subject: 's', lecture: 'l', card: 'c', chat: 'ch',
+    question: 'q', exam: 'e', weekly: 'w', concept: 'cp', quizAttempt: 'qa'
+  };
   function h32(s, seed) {
     var h = seed >>> 0;
     for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
     return ('00000000' + h.toString(16)).slice(-8);
   }
+  function fpOf(val) {
+    try { var s = JSON.stringify(val); return s.length + ':' + h32(s, 0x811c9dc5) + h32(s, 0x9e3779b9); }
+    catch (e) { return String(Date.now()); }
+  }
+  function resetFingerprints() { _fp = {}; }
   function toUuid(raw, uid, pfx) {
     if (raw && UUID_RE.test(String(raw))) return String(raw).toLowerCase();
     var s = (uid || 'u') + '|' + pfx + '|' + String(raw == null ? '' : raw);
@@ -15,8 +30,65 @@ var SyncEngine = (function () {
   function iso(v) { if (!v) return null; var d = new Date(v); return isNaN(d.getTime()) ? null : d.toISOString(); }
   function up(t, rows, col) { return (rows && rows.length) ? sb.from(t).upsert(rows, { onConflict: col || 'id' }) : Promise.resolve({ error: null }); }
 
-  function pushAll(user, d) {
+  function trackDelete(kind, rawId) {
+    try {
+      if (!STATE || !STATE.data || !rawId) return;
+      var uid = (STATE.user && STATE.user.id) || 'u';
+      var tbl = TABLE_MAP[kind], pfx = PFX_MAP[kind];
+      if (!tbl || !pfx) return;
+      var uuid = toUuid(rawId, uid, pfx);
+      var del = STATE.data.deletedIds = STATE.data.deletedIds || {};
+      var arr = del[tbl] = Array.isArray(del[tbl]) ? del[tbl] : [];
+      if (arr.indexOf(uuid) < 0) arr.push(uuid);
+      if (arr.length > 500) del[tbl] = arr.slice(-500);
+      var pd = STATE.data.pendingDeletes = STATE.data.pendingDeletes || {};
+      var parr = pd[tbl] = Array.isArray(pd[tbl]) ? pd[tbl] : [];
+      if (parr.indexOf(uuid) < 0) parr.push(uuid);
+    } catch (e) {}
+  }
+
+  function flushDeletes(uid, d) {
+    var pd = d && d.pendingDeletes;
+    if (!pd) return Promise.resolve({ error: null });
+    var tbls = Object.keys(pd).filter(function (t) { return Array.isArray(pd[t]) && pd[t].length; });
+    if (!tbls.length) return Promise.resolve({ error: null });
+    return Promise.all(tbls.map(function (t) {
+      var ids = pd[t].slice();
+      return sb.from(t).delete().eq('user_id', uid).in('id', ids).then(function (res) {
+        if (!res || !res.error) {
+          pd[t] = (pd[t] || []).filter(function (x) { return ids.indexOf(x) < 0; });
+        }
+        return res || { error: null };
+      });
+    })).then(function (arr) {
+      var err = arr.find(function (r) { return r && r.error; });
+      return { error: err ? err.error : null };
+    });
+  }
+
+  function readToolsState() {
+    try {
+      if (typeof userLsGet !== 'function') return null;
+      return {
+        refs: (userLsGet('JMT_RF', []) || []).slice(0, 200),
+        alarms: (userLsGet('JMT_AL', []) || []).slice(0, 50),
+        timer: userLsGet('JMT_TM', null)
+      };
+    } catch (e) { return null; }
+  }
+
+  function applyToolsState(ts) {
+    try {
+      if (!ts || typeof userLsSet !== 'function') return;
+      if (Array.isArray(ts.refs) && ts.refs.length && !(userLsGet('JMT_RF', []) || []).length) userLsSet('JMT_RF', ts.refs);
+      if (Array.isArray(ts.alarms) && ts.alarms.length && !(userLsGet('JMT_AL', []) || []).length) userLsSet('JMT_AL', ts.alarms);
+      if (ts.timer && !userLsGet('JMT_TM', null)) userLsSet('JMT_TM', ts.timer);
+    } catch (e) {}
+  }
+
+  function pushAll(user, d, opt) {
     if (!sb || !user || user.localOnly || !d) return Promise.resolve({ ok: false });
+    if (opt && opt.force) resetFingerprints();
     var uid = user.id, now = new Date().toISOString(), meta = d.subjectMeta || {}, sMap = {}, sRows = [];
     var names = Object.keys(meta);
     (d.lectures || []).forEach(function (l) { var n = l.subject || l.subj; if (n && names.indexOf(n) < 0) names.push(n); });
@@ -45,18 +117,57 @@ var SyncEngine = (function () {
       (d.weekly || []).map(function (x, i) { return { id: toUuid(x.id || ('w' + i), uid, 'w'), user_id: uid, kind: 'weekly', subject_id: sMap[x.subject] || null, title: String(x.title || x.subject || 'حصة'), starts_at: null, meta: x, done: false, updated_at: now }; })
     );
     var lMap = {}, lMeta = {};
-    (d.lectures || []).forEach(function (l, i) { var lid = lecs[i].id; lMap[l.id] = lid; lMeta[lid] = { pdfId: l.pdfId || null, fname: l.fname || '', hl: l.hl || {}, date: l.date || '', created: l.created || Date.now() }; });
+    (d.lectures || []).forEach(function (l, i) {
+      var lid = lecs[i].id; lMap[l.id] = lid;
+      lMeta[lid] = { pdfId: l.pdfId || null, fname: l.fname || '', hl: l.hl || {}, date: l.date || '', created: l.created || Date.now(), chat: Array.isArray(l.chat) ? l.chat.slice(-24) : [] };
+    });
     var cpts = (d.concepts || []).map(function (c, i) { return { id: toUuid(c.id || ('cp' + i + (c.title || '')), uid, 'cp'), user_id: uid, subject_id: sMap[c.subject] || null, lecture_id: lMap[c.lectureId] || null, title: String(c.title || ''), explanation: c.explanation || null, page_ref: +c.pageRef || 1, importance: Math.min(3, Math.max(1, +c.importance || 2)), mastery_score: +c.mastery || 0, attempts: +c.attempts || 0, last_tested_at: iso(c.lastTestedAt), updated_at: now }; });
     var qas = (d.quizAttempts || []).map(function (a, i) { return { id: toUuid(a.id || ('qa' + i), uid, 'qa'), user_id: uid, subject_id: sMap[a.subject] || null, score_pct: +a.scorePct || 0, weak_concept_ids: (a.weakConceptIds || []).map(function (x) { return toUuid(x, uid, 'cp'); }), created_at: iso(a.createdAt) || now }; });
-    var stRow = { user_id: uid, profile: user, homework: d.hw || [], gpa: d.gpa || [], stats: { xp: d.xp || 0, dayXp: d.dayXp || {}, badges: d.badges || {}, goal: d.goal || 100, revN: d.revN || 0, activity: d.activity || {}, memoryNotes: d.memoryNotes || [], activeChatId: d.activeChatId || null, life: d.life || null, results: d.results || [], subjectMeta: meta, lecMeta: lMeta, updatedAt: d.updatedAt || Date.now() }, updated_at: now };
-    return up('subjects', sRows).then(function (r) {
+    var stRow = {
+      user_id: uid, profile: user, homework: d.hw || [], gpa: d.gpa || [],
+      stats: {
+        xp: d.xp || 0, dayXp: d.dayXp || {}, badges: d.badges || {}, goal: d.goal || 100, revN: d.revN || 0,
+        activity: d.activity || {}, memoryNotes: d.memoryNotes || [], activeChatId: d.activeChatId || null,
+        life: d.life || null, results: d.results || [], subjectMeta: meta, lecMeta: lMeta,
+        deletedIds: d.deletedIds || {}, toolsState: readToolsState(), updatedAt: d.updatedAt || Date.now()
+      },
+      updated_at: now
+    };
+
+    var stripTs = function (arr) { return arr.map(function (x) { var c = Object.assign({}, x); delete c.updated_at; return c; }); };
+    var nextFp = {
+      subjects: fpOf(stripTs(sRows)), lectures: fpOf(stripTs(lecs)), concepts: fpOf(stripTs(cpts)),
+      quiz_attempts: fpOf(stripTs(qas)), flashcards: fpOf(stripTs(cards)), chats: fpOf(stripTs(chats)),
+      questions: fpOf(stripTs(qs)), schedules: fpOf(stripTs(sch)),
+      student_state: fpOf({ profile: stRow.profile, homework: stRow.homework, gpa: stRow.gpa, stats: Object.assign({}, stRow.stats, { updatedAt: 0 }) })
+    };
+    var changed = function (k) { return _fp[k] !== nextFp[k]; };
+    var upIf = function (k, rows) {
+      if (!changed(k)) return Promise.resolve({ error: null, skipped: true });
+      return up(k, rows).then(function (r) { if (!r || !r.error) _fp[k] = nextFp[k]; return r; });
+    };
+
+    return upIf('subjects', sRows).then(function (r) {
       if (r && r.error) return [r];
-      return up('lectures', lecs).then(function (rl) { if (rl && rl.error) return [rl]; return Promise.all([up('concepts', cpts), up('quiz_attempts', qas), up('flashcards', cards), up('chats', chats), up('questions', qs), up('schedules', sch), sb.from('student_state').upsert(stRow, { onConflict: 'user_id' })]); });
+      return upIf('lectures', lecs).then(function (rl) {
+        if (rl && rl.error) return [rl];
+        var ops = [
+          upIf('concepts', cpts), upIf('quiz_attempts', qas), upIf('flashcards', cards),
+          upIf('chats', chats), upIf('questions', qs), upIf('schedules', sch),
+          changed('student_state')
+            ? sb.from('student_state').upsert(stRow, { onConflict: 'user_id' }).then(function (rs) { if (!rs || !rs.error) _fp.student_state = nextFp.student_state; return rs; })
+            : Promise.resolve({ error: null, skipped: true }),
+          flushDeletes(uid, d)
+        ];
+        return Promise.all(ops);
+      });
     }).then(function (arr) {
       var err = arr.find(function (r) { return r && r.error; });
-      return { ok: !err, error: err ? err.error : null };
+      var pushedCount = arr.filter(function (r) { return r && !r.error && !r.skipped; }).length;
+      return { ok: !err, error: err ? err.error : null, pushed: pushedCount };
     }).catch(function (e) { return { ok: false, error: e }; });
   }
+
   function pullAll(uid) {
     if (!sb || !uid) return Promise.resolve(null);
     return Promise.all([
@@ -72,17 +183,27 @@ var SyncEngine = (function () {
     ]).then(function (r) {
       var bad = r.find(function (x) { return x && x.error; });
       if (bad) return { error: bad.error };
-      var st = r[0] && r[0].data, subjs = (r[1] && r[1].data) || [], lecs = (r[2] && r[2].data) || [], cards = (r[3] && r[3].data) || [], chats = (r[4] && r[4].data) || [], qs = (r[5] && r[5].data) || [], sch = (r[6] && r[6].data) || [], cpts = (r[7] && r[7].data) || [], qas = (r[8] && r[8].data) || [];
+      var st = r[0] && r[0].data, stats = (st && st.stats) || {}, del = stats.deletedIds || {};
+      var notDel = function (tbl, id) { return !Array.isArray(del[tbl]) || del[tbl].indexOf(id) < 0; };
+      var subjs = ((r[1] && r[1].data) || []).filter(function (x) { return notDel('subjects', x.id); });
+      var lecs = ((r[2] && r[2].data) || []).filter(function (x) { return notDel('lectures', x.id); });
+      var cards = ((r[3] && r[3].data) || []).filter(function (x) { return notDel('flashcards', x.id); });
+      var chats = ((r[4] && r[4].data) || []).filter(function (x) { return notDel('chats', x.id); });
+      var qs = ((r[5] && r[5].data) || []).filter(function (x) { return notDel('questions', x.id); });
+      var sch = ((r[6] && r[6].data) || []).filter(function (x) { return notDel('schedules', x.id); });
+      var cpts = ((r[7] && r[7].data) || []).filter(function (x) { return notDel('concepts', x.id); });
+      var qas = ((r[8] && r[8].data) || []).filter(function (x) { return notDel('quiz_attempts', x.id); });
       if (!st && !subjs.length && !lecs.length && !cards.length && !chats.length && !qs.length && !sch.length && !cpts.length && !qas.length) return null;
-      var id2n = {}, stats = (st && st.stats) || {}, sMeta = Object.assign({}, stats.subjectMeta || {});
+      if (stats.toolsState) applyToolsState(stats.toolsState);
+      var id2n = {}, sMeta = Object.assign({}, stats.subjectMeta || {});
       subjs.forEach(function (s) { id2n[s.id] = s.name; sMeta[s.name] = Object.assign({ icon: s.icon, color: s.color, examDate: s.exam_date }, sMeta[s.name] || {}); });
       var payload = Object.assign(emptyUserData(), {
         subjectMeta: sMeta, hw: (st && st.homework) || [], gpa: (st && st.gpa) || [],
         xp: stats.xp || 0, dayXp: stats.dayXp || {}, badges: stats.badges || {}, goal: stats.goal || 100, revN: stats.revN || 0,
         activity: stats.activity || {}, memoryNotes: stats.memoryNotes || [], activeChatId: stats.activeChatId || null,
-        life: stats.life || null, results: stats.results || [], updatedAt: stats.updatedAt || Date.now(),
-        lectures: lecs.map(function (l) { var lm = (stats.lecMeta && stats.lecMeta[l.id]) || {}; return { id: l.id, title: l.title, subject: id2n[l.subject_id] || '', pdfId: lm.pdfId || null, fname: lm.fname || '', hl: lm.hl || {}, chat: [], date: lm.date || '', created: lm.created || Date.now(), thumb: null, img: null, pdfStoragePath: l.pdf_storage_path || null, pages: l.pages || [], summary: l.summary || '', audioScript: l.audio_script || '', lastPage: l.last_page || 1, maxPage: l.max_page || 0 }; }),
-        cards: cards.map(function (c) { var dueMs = Date.parse(c.due_at); var st = +c.stability || 0.5, df = +c.difficulty || 5; return { id: c.id, subject: id2n[c.subject_id] || '', q: c.question, a: c.answer, s: st, d: df, stability: st, difficulty: df, reps: c.reps || 0, lapses: c.lapses || 0, due: isNaN(dueMs) ? Date.now() : dueMs }; }),
+        life: stats.life || null, results: stats.results || [], deletedIds: del, pendingDeletes: {}, updatedAt: stats.updatedAt || Date.now(),
+        lectures: lecs.map(function (l) { var lm = (stats.lecMeta && stats.lecMeta[l.id]) || {}; return { id: l.id, title: l.title, subject: id2n[l.subject_id] || '', pdfId: lm.pdfId || null, fname: lm.fname || '', hl: lm.hl || {}, chat: Array.isArray(lm.chat) ? lm.chat : [], date: lm.date || '', created: lm.created || Date.now(), thumb: null, img: null, pdfStoragePath: l.pdf_storage_path || null, pages: l.pages || [], summary: l.summary || '', audioScript: l.audio_script || '', lastPage: l.last_page || 1, maxPage: l.max_page || 0 }; }),
+        cards: cards.map(function (c) { var dueMs = Date.parse(c.due_at); var stv = +c.stability || 0.5, df = +c.difficulty || 5; return { id: c.id, subject: id2n[c.subject_id] || '', q: c.question, a: c.answer, s: stv, d: df, stability: stv, difficulty: df, reps: c.reps || 0, lapses: c.lapses || 0, due: isNaN(dueMs) ? Date.now() : dueMs }; }),
         chats: chats.map(function (ch) { var ts = Date.parse(ch.updated_at); return { id: ch.id, title: ch.title, subject: id2n[ch.subject_id] || '', messages: ch.messages || [], updated: isNaN(ts) ? Date.now() : ts }; }),
         myQuestions: qs.map(function (q) { var opts = q.options || [], ans = +q.answer_index || 0, exp = q.explanation || ''; return { id: q.id, subject: id2n[q.subject_id] || '', q: q.question, options: opts, o: opts, answer: ans, a: ans, explanation: exp, e: exp }; }),
         exams: sch.filter(function (x) { return x.kind === 'exam'; }).map(function (x) { var dStr = (x.starts_at ? String(x.starts_at).slice(0, 10) : ''); return Object.assign({ id: x.id, title: x.title, subject: id2n[x.subject_id] || x.title || '', date: dStr, done: x.done }, x.meta || {}); }),
@@ -93,5 +214,5 @@ var SyncEngine = (function () {
       return { profile: (st && st.profile) || null, payload: payload, updated_at: (st && st.updated_at) || new Date().toISOString() };
     }).catch(function (e) { return { error: e || true }; });
   }
-  return { toUuid: toUuid, pushAll: pushAll, pullAll: pullAll };
+  return { toUuid: toUuid, pushAll: pushAll, pullAll: pullAll, trackDelete: trackDelete, resetFingerprints: resetFingerprints };
 })();

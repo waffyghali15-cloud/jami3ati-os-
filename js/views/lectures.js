@@ -313,23 +313,32 @@ function viewLecture(id, n) {
   var l = getData().lectures.find(function (x) { return x.id === id; });
   if (!l) return;
   PDF_VIEWER.zoom = 1.0;
-  CUR = { id: id, n: n || l.lastPage || 1, fs: false, mode: 'pdf', t: null };
+  CUR = { id: id, n: n || l.lastPage || 1, fs: false, mode: 'pdf', t: null, slT: null, xpT: 0 };
   var N = Math.max(1, lecPages(l).length);
   openOv(
     '<div class="ov-head">' +
       '<button type="button" class="x-btn danger" onclick="togglePdfFs(true);forceCloseOv();render()">✕ خروج</button>' +
       '<b style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(l.title) + '</b>' +
+      '<button type="button" class="x-btn" onclick="togglePdfFs(true);openLectureExportMenu(\'' + id + '\')" title="تصدير">⬇️</button>' +
       '<button type="button" class="x-btn danger" onclick="togglePdfFs(true);delLecture(\'' + id + '\')" title="حذف">🗑</button>' +
     '</div>' +
     '<div class="ov-body" id="pg-box" style="padding:8px"></div>' +
     '<div class="pgbar">' +
       '<button type="button" class="x-btn" onclick="lecPage(\'' + id + '\',CUR.n+1)">›</button>' +
-      '<input type="range" id="pg-r" min="1" max="' + N + '" value="' + CUR.n + '" oninput="lecPage(\'' + id + '\',+this.value,1)">' +
+      '<input type="range" id="pg-r" min="1" max="' + N + '" value="' + CUR.n + '" oninput="lecSliderGo(\'' + id + '\',+this.value)">' +
       '<span class="tm" id="pg-n" dir="ltr"></span>' +
       '<button type="button" class="x-btn" onclick="lecPage(\'' + id + '\',CUR.n-1)">‹</button>' +
     '</div>'
   );
   lecPage(id, CUR.n);
+}
+
+function lecSliderGo(id, v) {
+  CUR.n = v;
+  var N = $('pg-r') ? +$('pg-r').max : v;
+  if ($('pg-n')) $('pg-n').textContent = v + ' / ' + N;
+  clearTimeout(CUR.slT);
+  CUR.slT = setTimeout(function () { lecPage(id, v, 1); }, 90);
 }
 
 function switchLectureMode(id) { lecPage(id, CUR.n); }
@@ -363,12 +372,13 @@ function openLecExtract(id, n) {
   openOv(
     '<div class="ov-head"><button type="button" class="x-btn" onclick="viewLecture(\'' + id + '\',' + pg + ')">← المحاضرة</button><b>📋 نص صفحة ' + pg + '</b></div>' +
     '<div class="ov-body">' +
-      '<div style="display:flex;gap:8px;margin-bottom:10px">' +
-        '<button type="button" class="btn" style="flex:1;margin:0" onclick="VisionOcr.extractPage(\'' + id + '\',' + pg + ')">✨ استخراج دقيق (عربي + معادلات)</button>' +
+      '<div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">' +
+        '<button type="button" class="btn sm" style="flex:1;margin:0" onclick="VisionOcr.extractPage(\'' + id + '\',' + pg + ')">✨ استخراج بالرؤية (عربي + معادلات)</button>' +
+        (l.pdfId ? '<button type="button" class="btn g sm" style="margin:0" onclick="runReOcrCurrentPage(\'' + id + '\',' + pg + ')">🔤 OCR محلي</button>' : '') +
         (txt ? '<button type="button" class="x-btn" onclick="copyLectureText(\'' + id + '\',' + pg + ')">📋 نسخ</button>' : '') +
       '</div>' +
       (txt ? '<div class="card" style="padding:12px;white-space:pre-wrap;line-height:1.8;font-size:14px;user-select:text">' + esc(txt) + '</div>'
-           : '<div class="empty">اضغط «استخراج دقيق» أعلاه لقراءة نص ومعادلات هذه الصفحة بدون أخطاء ونسخها</div>') +
+           : '<div class="empty">اضغط «استخراج بالرؤية» أو «OCR محلي» لقراءة نص هذه الصفحة ونسخها</div>') +
     '</div>'
   );
 }
@@ -380,7 +390,11 @@ async function lecPage(id, n, fromSlider) {
   var N = Math.max(1, P.length, (PDF_VIEWER.doc && PDF_VIEWER.pdfId === l.pdfId) ? PDF_VIEWER.numPages : 0);
   n = Math.max(1, Math.min(N, n));
   CUR.n = n;
-  if (n > (l.maxPage || 0)) { bump(); l.maxPage = n; }
+  if (n > (l.maxPage || 0)) {
+    l.maxPage = n;
+    var nowMs = Date.now();
+    if (!CUR.xpT || nowMs - CUR.xpT > 6000) { bump(); CUR.xpT = nowMs; }
+  }
   l.lastPage = n; getData().lastLec = id;
   clearTimeout(CUR.t); CUR.t = setTimeout(persistData, 700);
   if ($('pg-r')) { $('pg-r').max = N; if (!fromSlider) $('pg-r').value = n; }
@@ -526,6 +540,11 @@ function delLecture(id) {
     onConfirm: function () {
       var d = getData();
       if (l.pdfId) IDB.del(l.pdfId, 'pdfs');
+      if (typeof SyncEngine !== 'undefined' && SyncEngine.trackDelete) {
+        SyncEngine.trackDelete('lecture', id);
+        d.myQuestions.forEach(function (q) { if (q.lecId === id) SyncEngine.trackDelete('question', q.id); });
+        if (Array.isArray(d.concepts)) d.concepts.forEach(function (c) { if (c.lectureId === id) SyncEngine.trackDelete('concept', c.id); });
+      }
       d.lectures = d.lectures.filter(function (x) { return x.id !== id; });
       d.myQuestions = d.myQuestions.filter(function (q) { return q.lecId !== id; });
       if (Array.isArray(d.concepts)) d.concepts = d.concepts.filter(function (c) { return c.lectureId !== id; });
@@ -549,8 +568,14 @@ function lecCtx(l, q) {
 
 function drawLc(l) {
   var b = $('lc-box'); if (!b) return;
-  b.innerHTML = (l.chat.length ? l.chat.map(function (m) {
-    return m.role === 'user' ? '<div class="msg me">' + esc(m.content) + '</div>' : '<div class="am">' + md(m.content) + '</div>';
+  b.innerHTML = (l.chat.length ? l.chat.map(function (m, i) {
+    return m.role === 'user'
+      ? '<div class="msg me">' + esc(m.content) + '</div>'
+      : '<div class="am">' + md(m.content) +
+          '<div class="acts">' +
+            '<button type="button" onclick="copyLcMsg(\'' + l.id + '\',' + i + ')">نسخ</button>' +
+            '<button type="button" onclick="speakLcMsg(\'' + l.id + '\',' + i + ')">🔊 استماع</button>' +
+          '</div></div>';
   }).join('') :
     '<div class="empty"><span class="mk" style="font-size:32px">✻</span><br>اسألني عن «' + esc(l.title) + '» — أجيب من نصها فقط.</div>' +
     '<div class="sug">' +
@@ -561,12 +586,26 @@ function drawLc(l) {
   b.scrollTop = b.scrollHeight;
 }
 
+function copyLcMsg(id, i) {
+  var l = getData().lectures.find(function (x) { return x.id === id; });
+  var t = l && l.chat && l.chat[i] && l.chat[i].content;
+  if (!t) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(function () { toast('تم النسخ ✓'); }).catch(function () { _fbCopy(t); });
+  } else { _fbCopy(t); }
+}
+function speakLcMsg(id, i) {
+  var l = getData().lectures.find(function (x) { return x.id === id; });
+  var t = l && l.chat && l.chat[i] && l.chat[i].content;
+  if (t && typeof speakText === 'function') speakText(t);
+}
+
 function lecChat(id) {
   var l = getData().lectures.find(function (x) { return x.id === id; }); if (!l) return;
   l.chat = l.chat || [];
   openOv(
     '<div class="ov-head">' +
-      '<button type="button" class="x-btn" onclick="viewLecture(\'' + id + '\',' + CUR.n + ',\'' + CUR.mode + '\')">← للمحاضرة</button>' +
+      '<button type="button" class="x-btn" onclick="viewLecture(\'' + id + '\',' + CUR.n + ')">← للمحاضرة</button>' +
       '<b>' + esc(l.title) + '</b>' +
       '<button type="button" class="x-btn danger" onclick="forceCloseOv();render()">✕</button>' +
     '</div>' +
