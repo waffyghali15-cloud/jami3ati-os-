@@ -1,15 +1,31 @@
 /* استخراج النص والمعادلات بالرؤية (سريع بالتوازي 3 صفحات مع مهلة زمنية) */
 var VisionOcr = (function () {
   var _busy = false;
+  var _groqVis = null;
+  async function detectGroqVision(key) {
+    if (_groqVis !== null) return _groqVis;
+    _groqVis = [];
+    try {
+      var r = await fetch('https://api.groq.com/openai/v1/models', { headers: { 'Authorization': 'Bearer ' + key } });
+      var j = await r.json();
+      _groqVis = (j.data || []).map(function (x) { return x.id || ''; }).filter(function (id) {
+        return /vision|maverick|scout|llama-4|pixtral|llava/i.test(id);
+      });
+    } catch (e) {}
+    return _groqVis;
+  }
   function pickProviders() {
     var out = [];
     if (typeof LLM_PROVIDERS === 'undefined') return out;
-    if (LLM_PROVIDERS.gemini && LLM_PROVIDERS.gemini.key())
-      out.push({ p: 'gemini', m: localStorage.getItem('JMT_M_gemini') || 'gemini-2.5-flash' });
-    if (LLM_PROVIDERS.groq && LLM_PROVIDERS.groq.key())
-      out.push({ p: 'groq', m: 'meta-llama/llama-4-scout-17b-16e-instruct' });
+    if (LLM_PROVIDERS.gemini && LLM_PROVIDERS.gemini.key()) {
+      var gm = localStorage.getItem('JMT_M_gemini') || 'gemini-2.5-flash';
+      out.push({ p: 'gemini', m: gm });
+      if (gm !== 'gemini-2.0-flash') out.push({ p: 'gemini', m: 'gemini-2.0-flash' });
+    }
     if (LLM_PROVIDERS.openrouter && LLM_PROVIDERS.openrouter.key())
       out.push({ p: 'openrouter', m: 'google/gemini-2.0-flash-exp:free' });
+    if (LLM_PROVIDERS.groq && LLM_PROVIDERS.groq.key())
+      out.push({ p: 'groq', m: '__AUTO__' });
     return out;
   }
   async function callVision(dataUrl) {
@@ -20,8 +36,16 @@ var VisionOcr = (function () {
       { type: 'text', text: prompt }, { type: 'image_url', image_url: { url: dataUrl } }
     ] }];
     var lastErr = null;
-    for (var i = 0; i < cands.length; i++) {
-      var c = cands[i], prov = LLM_PROVIDERS[c.p];
+    var resolved = [];
+    for (var k = 0; k < cands.length; k++) {
+      if (cands[k].p === 'groq' && cands[k].m === '__AUTO__') {
+        var gvs = await detectGroqVision(LLM_PROVIDERS.groq.key());
+        gvs.slice(0, 2).forEach(function (gm) { resolved.push({ p: 'groq', m: gm }); });
+      } else resolved.push(cands[k]);
+    }
+    if (!resolved.length) throw new Error('حساب Groq لا يدعم قراءة الصور — أضف مفتاح Gemini المجاني من أدوات ← الذكاء');
+    for (var i = 0; i < resolved.length; i++) {
+      var c = resolved[i], prov = LLM_PROVIDERS[c.p];
       var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
       var tm = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
       try {
