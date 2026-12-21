@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jami3ati-v56';
+const CACHE_NAME = 'jami3ati-v57';
 const ASSETS = [
   './',
   './index.html',

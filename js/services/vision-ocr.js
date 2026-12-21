@@ -22,7 +22,6 @@ var VisionOcr = (function () {
     if (LLM_PROVIDERS.gemini && LLM_PROVIDERS.gemini.key()) {
       var gm = localStorage.getItem('JMT_M_gemini') || 'gemini-3.5-flash-lite';
       out.push({ p: 'gemini', m: gm });
-      if (gm !== 'gemini-2.5-flash-lite') out.push({ p: 'gemini', m: 'gemini-2.5-flash-lite' });
     }
     if (LLM_PROVIDERS.groq && LLM_PROVIDERS.groq.key())
       out.push({ p: 'groq', m: '__AUTO__' });
