@@ -1,4 +1,4 @@
-/* استخراج النص والمعادلات بدقة عبر الرؤية (Vision AI) + ربط PDF المفقود */
+/* استخراج النص والمعادلات بالرؤية (سريع بالتوازي 3 صفحات مع مهلة زمنية) */
 var VisionOcr = (function () {
   var _busy = false;
   function pickProviders() {
@@ -15,29 +15,29 @@ var VisionOcr = (function () {
   async function callVision(dataUrl) {
     var cands = pickProviders();
     if (!cands.length) throw new Error('أضف مفتاح Gemini أو Groq في الإعدادات');
-    var prompt = 'انسخ كل ما في هذه الصفحة بدقة 100% دون اختصار.\n' +
-      '- حافظ على ترتيب النص العربي السليم والفقرات والأرقام.\n' +
-      '- اكتب المعادلات والكسور والأسس بصيغة رياضية واضحة على سطر مستقل.\n' +
-      '- أخرج النص المنسوخ فقط بلا مقدمات.';
+    var prompt = 'انسخ نص ومعادلات هذه الصفحة بدقة كما هي (عربي سليم ومعادلات مرتبة على أسطر مستقلة) بلا مقدمات أو شرح.';
     var msgs = [{ role: 'user', content: [
       { type: 'text', text: prompt }, { type: 'image_url', image_url: { url: dataUrl } }
     ] }];
     var lastErr = null;
     for (var i = 0; i < cands.length; i++) {
       var c = cands[i], prov = LLM_PROVIDERS[c.p];
+      var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var tm = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
       try {
         var r = await fetch(prov.url, {
-          method: 'POST',
+          method: 'POST', signal: ctl ? ctl.signal : undefined,
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + prov.key() },
-          body: JSON.stringify({ model: c.m, messages: msgs, temperature: 0.1, max_tokens: 2200 })
+          body: JSON.stringify({ model: c.m, messages: msgs, temperature: 0.1, max_tokens: 1500 })
         });
+        if (tm) clearTimeout(tm);
         var j = {}; try { j = await r.json(); } catch (e) {}
         if (!r.ok) throw new Error((j.error && j.error.message) || ('HTTP ' + r.status));
         var tx = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
         if (!tx) throw new Error('استجابة فارغة');
         if (typeof _llmTrackUsage === 'function') _llmTrackUsage(c.p + '|' + c.m, j.usage);
         return String(tx).replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-      } catch (e) { lastErr = e; }
+      } catch (e) { if (tm) clearTimeout(tm); lastErr = e; }
     }
     throw lastErr || new Error('فشل الاتصال بمزود الرؤية');
   }
@@ -45,14 +45,14 @@ var VisionOcr = (function () {
     if (!PDF_VIEWER.doc || PDF_VIEWER.pdfId !== pdfId) await loadPdfIntoViewer(pdfId);
     var pg = await PDF_VIEWER.doc.getPage(Math.max(1, Math.min(PDF_VIEWER.numPages, pageNum)));
     var vp1 = pg.getViewport({ scale: 1 });
-    var sc = Math.min(2.0, Math.max(1.2, 1400 / Math.max(300, vp1.width)));
+    var sc = Math.min(1.5, Math.max(1.0, 1050 / Math.max(300, vp1.width)));
     var vp = pg.getViewport({ scale: sc });
     var cv = document.createElement('canvas');
     cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
     var ctx = cv.getContext('2d');
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
     await pg.render({ canvasContext: ctx, viewport: vp }).promise;
-    return cv.toDataURL('image/jpeg', 0.85);
+    return cv.toDataURL('image/jpeg', 0.72);
   }
   async function extractPage(id, n) {
     if (_busy) return toast('الاستخراج قيد التنفيذ...');
@@ -68,7 +68,7 @@ var VisionOcr = (function () {
       while (P.length < n) P.push({ n: P.length + 1, text: '', src: 'pdf' });
       P[n - 1] = Object.assign(P[n - 1] || { n: n }, { n: n, text: txt, src: 'vision', ok: true });
       l.pages = P; await persistData(); ldHide();
-      toast('تم استخراج الصفحة بدقة ✓', 3500);
+      toast('تم استخراج الصفحة بدقة ✓', 3000);
       if (typeof openLecExtract === 'function') openLecExtract(id, n);
     } catch (e) { ldHide(); toast('فشل الاستخراج: ' + (e && e.message ? e.message : e), 4500); }
     finally { _busy = false; }
@@ -88,52 +88,46 @@ var VisionOcr = (function () {
         for (var i = P.length + 1; i <= PDF_VIEWER.numPages; i++) P.push({ n: i, text: '', src: 'pdf' });
         l.pages = P; await persistData(); ldHide();
         toast('تم ربط ملف PDF الأصلي ✓ (' + PDF_VIEWER.numPages + ' صفحة)', 3000);
-        viewLecture(id, CUR.n || 1, 'pdf');
+        viewLecture(id, CUR.n || 1);
       } catch (e) { ldHide(); toast('تعذّر ربط الملف: ' + e.message, 4000); }
     };
     inp.click();
   }
   async function ensureText(l, mode, onProg) {
     if (!l || !l.pdfId) return 0;
-    var P = lecPages(l);
-    var cur = (typeof CUR !== 'undefined' && CUR.n) ? CUR.n : 1;
-    var totalLen = P.reduce(function (a, x) { return a + String((x && x.text) || '').trim().length; }, 0);
-    if (mode === 'all' && totalLen >= 120) return totalLen;
-    if (mode !== 'all') {
-      var cp = P[cur - 1];
-      if (cp && String(cp.text || '').trim().length >= 30) return totalLen;
-    }
+    var P = lecPages(l), cur = (typeof CUR !== 'undefined' && CUR.n) ? CUR.n : 1;
+    var cleanLen = function (p) { return String((p && p.text) || '').replace(/الممسوحة ضوئي[ااً]\s*بـ?\s*CamScanner/gi, '').trim().length; };
+    var totalLen = P.reduce(function (a, x) { return a + cleanLen(x); }, 0);
+    if (mode === 'all' && totalLen >= 250) return totalLen;
+    if (mode !== 'all' && cleanLen(P[cur - 1]) >= 40) return totalLen;
     if (!PDF_VIEWER.doc || PDF_VIEWER.pdfId !== l.pdfId) await loadPdfIntoViewer(l.pdfId);
     var N = PDF_VIEWER.numPages || P.length || 1;
     while (P.length < N) P.push({ n: P.length + 1, text: '', src: 'pdf' });
     var targets = [];
     if (mode === 'all') {
-      for (var i = 1; i <= Math.min(N, 15); i++) {
-        if (String((P[i - 1] && P[i - 1].text) || '').trim().length < 30) targets.push(i);
-      }
-    } else {
-      targets.push(Math.max(1, Math.min(N, cur)));
-    }
+      for (var i = 1; i <= Math.min(N, 12); i++) if (cleanLen(P[i - 1]) < 40) targets.push(i);
+    } else targets.push(Math.max(1, Math.min(N, cur)));
     if (!targets.length) return totalLen;
-    var lastErr = null;
-    for (var k = 0; k < targets.length; k++) {
-      var pg = targets[k];
-      if (onProg) onProg(Math.round(((k + 0.3) / targets.length) * 100), 'قراءة الصفحة ' + pg + ' من ' + N + ' بالرؤية...');
-      try {
-        var jpg = await pageToJpeg(l.pdfId, pg);
-        var txt = await callVision(jpg);
-        P[pg - 1] = Object.assign(P[pg - 1] || { n: pg }, { n: pg, text: txt, src: 'vision', ok: true });
-        totalLen += txt.length;
-        l.pages = P;
-        if (k % 2 === 1 || k === targets.length - 1) await persistData();
-      } catch (e) {
-        lastErr = e;
-        if (totalLen >= 120) break;
+    var done = 0, lastErr = null, BATCH = 3;
+    for (var b = 0; b < targets.length; b += BATCH) {
+      var chunk = targets.slice(b, b + BATCH), imgs = [];
+      for (var j = 0; j < chunk.length; j++) {
+        try { imgs.push({ pg: chunk[j], jpg: await pageToJpeg(l.pdfId, chunk[j]) }); } catch (e) { lastErr = e; }
       }
+      if (onProg) onProg(Math.round(((done + 0.4) / targets.length) * 100), 'قراءة الصفحات ' + chunk[0] + '–' + chunk[chunk.length - 1] + ' من ' + N + ' بالتوازي...');
+      await Promise.all(imgs.map(async function (it) {
+        try {
+          var txt = await callVision(it.jpg);
+          P[it.pg - 1] = Object.assign(P[it.pg - 1] || { n: it.pg }, { n: it.pg, text: txt, src: 'vision', ok: true });
+          totalLen += txt.length;
+        } catch (e) { lastErr = e; }
+        done++;
+        if (onProg) onProg(Math.round((done / targets.length) * 100), 'اكتملت ' + done + ' من ' + targets.length + ' صفحة...');
+      }));
+      l.pages = P; await persistData();
     }
     if (totalLen < 40 && lastErr) throw lastErr;
     return totalLen;
   }
   return { extractPage: extractPage, reattachPdf: reattachPdf, ensureText: ensureText };
 })();
-
