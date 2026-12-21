@@ -141,24 +141,12 @@ function scheduleCloudSync() {
   clearTimeout(_syncTimer);
   STATE.syncState = 'syncing';
   _syncTimer = setTimeout(function () {
-    sb.from('user_data').upsert({
-      user_id: STATE.user.id,
-      profile: STATE.user,
-      payload: buildCloudPayload(STATE.data),
-      updated_at: new Date().toISOString()
-    }).then(function (res) {
-      STATE.syncState = res.error ? 'offline' : 'synced';
-    }).catch(function () {
-      STATE.syncState = 'offline';
-    });
+    if (typeof SyncEngine === 'undefined') { STATE.syncState = 'offline'; return; }
+    SyncEngine.pushAll(STATE.user, buildCloudPayload(STATE.data)).then(function (r) {
+      STATE.syncState = (r && r.ok) ? 'synced' : 'offline';
+    }).catch(function () { STATE.syncState = 'offline'; });
   }, 900);
 }
-
 function pullFromCloud(userId) {
-  if (!sb) return Promise.resolve(null);
-  return sb.from('user_data').select('profile,payload,updated_at').eq('user_id', userId).maybeSingle()
-    .then(function (res) {
-      if (res.error || !res.data) return null;
-      return res.data;
-    }).catch(function () { return null; });
+  return (sb && typeof SyncEngine !== 'undefined') ? SyncEngine.pullAll(userId) : Promise.resolve(null);
 }
