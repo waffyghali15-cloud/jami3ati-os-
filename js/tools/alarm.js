@@ -9,10 +9,10 @@ function alMmss2(ts) { var d = new Date(ts); return pad2(d.getHours()) + ':' + p
 
 function cAlarm() {
   var box = $('jt-b') || $('view');
-  var AL = alLoad(), now = new Date();
+  var AL = alLoad(), defT = new Date(Date.now() + 5 * 60000);
   box.innerHTML =
     '<div class="card">' +
-      '<div class="row" style="margin-bottom:8px"><div><label class="m">الوقت</label><input class="in" type="time" id="ja-t" value="' + pad2(now.getHours()) + ':' + pad2((now.getMinutes() + 5) % 60) + '"></div>' +
+      '<div class="row" style="margin-bottom:8px"><div><label class="m">الوقت</label><input class="in" type="time" id="ja-t" value="' + pad2(defT.getHours()) + ':' + pad2(defT.getMinutes()) + '"></div>' +
       '<div><label class="m">التكرار</label><select class="in" id="ja-r"><option value="once">مرة واحدة</option><option value="daily">يومياً</option><option value="study">أيام الدراسة (أحد–خميس)</option></select></div></div>' +
       '<input class="in" id="ja-l" placeholder="اسم المنبه (مثلاً: مراجعة الأحياء)" style="margin-bottom:8px">' +
       '<button type="button" class="btn" onclick="alAdd()">⏰ ضبط المنبه</button></div>' +

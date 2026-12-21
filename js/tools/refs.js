@@ -80,13 +80,14 @@ function rfOpen(id) {
     IDB.get(r.fk, 'files').then(function (b) {
       if (!b) return toast('الملف غير موجود');
       if ((r.fname || '').toLowerCase().endsWith('.pdf') || b.type === 'application/pdf') {
-        b.name = r.fname || (r.title + '.pdf');
-        openStandalonePdfReader(b);
+        var fileObj = (typeof File !== 'undefined' && b instanceof File) ? b : new Blob([b], { type: 'application/pdf' });
+        openStandalonePdfReader(fileObj);
       } else {
         downloadBlobFile(b, r.fname || r.title);
       }
     });
-  } else if (r.url) window.open(r.url, '_blank');
+  } else if (r.url && /^https?:\/\//i.test(String(r.url).trim())) window.open(String(r.url).trim(), '_blank', 'noopener');
+  else if (r.url) toast('الرابط يجب أن يبدأ بـ https:// أو http://');
   else toast('لا رابط ولا ملف مرفق');
 }
 

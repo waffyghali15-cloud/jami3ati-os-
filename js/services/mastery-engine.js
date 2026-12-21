@@ -13,7 +13,8 @@ var MasteryEngine = (function () {
     (items || []).forEach(function (it, i) {
       var t = String(it.title || '').trim();
       if (!t) return;
-      var ex = all.find(function (c) { return c.subject === subject && c.lectureId === lectureId && c.title === t; });
+      var nt = (typeof norm === 'function') ? norm(t) : t.toLowerCase();
+      var ex = all.find(function (c) { var ct = (typeof norm === 'function') ? norm(c.title) : String(c.title || '').toLowerCase(); return c.subject === subject && c.lectureId === lectureId && ct === nt; });
       if (ex) {
         ex.explanation = it.explanation || ex.explanation;
         ex.pageRef = +it.pageRef || ex.pageRef || 1;
@@ -56,10 +57,16 @@ var MasteryEngine = (function () {
     var cs = forSubject(subj), d = getData();
     var ready = cs.length ? Math.round(cs.reduce(function (a, c) { return a + effectiveMastery(c); }, 0) / cs.length) : 0;
     var exs = (d.exams || []).filter(function (e) { return !e.done && (e.subject === subj || e.title === subj) && (e.date || e.starts_at); });
-    var days = 30;
-    exs.forEach(function (e) { var df = Math.ceil((new Date(e.date || e.starts_at).getTime() - Date.now()) / 86400000); if (df >= 0 && df < days) days = df; });
+    var minDays = Infinity;
+    exs.forEach(function (e) {
+      var rawD = String(e.date || e.starts_at).slice(0, 10);
+      var df = Math.ceil((new Date(rawD + 'T09:00:00').getTime() - Date.now()) / 86400000);
+      if (df >= 0 && df < minDays) minDays = df;
+    });
+    var hasUpcoming = minDays !== Infinity;
+    var days = hasUpcoming ? minDays : 30;
     var sorted = cs.slice().sort(function (a, b) { return (effectiveMastery(a) - a.importance * 12) - (effectiveMastery(b) - b.importance * 12); });
-    return { subject: subj, total: cs.length, readiness: ready, daysToExam: exs.length ? days : null, risk: Math.min(100, Math.round(((100 - ready) * (30 / Math.max(1, days))) / 3)), status: ready >= 75 ? 'safe' : (ready >= 45 ? 'warn' : 'danger'), topWeak: sorted.slice(0, 3) };
+    return { subject: subj, total: cs.length, readiness: ready, daysToExam: hasUpcoming ? minDays : null, risk: Math.min(100, Math.round(((100 - ready) * (30 / Math.max(1, days))) / 3)), status: ready >= 75 ? 'safe' : (ready >= 45 ? 'warn' : 'danger'), topWeak: sorted.slice(0, 3) };
   }
 
   return { list: list, forSubject: forSubject, upsertConcepts: upsertConcepts, recordResult: recordResult, recordAttempt: recordAttempt, effectiveMastery: effectiveMastery, subjectRadar: subjectRadar };

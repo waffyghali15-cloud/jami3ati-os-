@@ -89,13 +89,21 @@ function fld(label, html) {
 }
 
 function md(s) {
-  return esc(s)
-    .replace(/```([\s\S]*?)```/g, '<pre>$1</pre>')
+  var blocks = [];
+  var out = esc(s)
+    .replace(/```([\s\S]*?)```/g, function (_, code) {
+      blocks.push('<pre>' + code + '</pre>');
+      return '\u0000B' + (blocks.length - 1) + '\u0000';
+    })
+    .replace(/`([^`]+)`/g, function (_, code) {
+      blocks.push('<code>' + code + '</code>');
+      return '\u0000B' + (blocks.length - 1) + '\u0000';
+    })
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/^#{1,4} (.+)$/gm, '<h4>$1</h4>')
     .replace(/^[-*•] (.+)$/gm, '<li>$1</li>')
     .replace(/(<li>.*<\/li>\n?)+/g, function (m) { return '<ul>' + m + '</ul>'; });
+  return out.replace(/\u0000B(\d+)\u0000/g, function (_, i) { return blocks[+i]; });
 }
 
 /* --- Toast --- */

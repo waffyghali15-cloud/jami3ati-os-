@@ -21,8 +21,8 @@ function _calcEval(s) {
   function pp() { var v = pa(); ws(); while (s[i] === '!' || s[i] === '%') { v = s[i++] === '!' ? _fact(v) : v / 100; ws(); } return v; }
   function pa() {
     ws(); var c = s[i];
-    if (c === '(') { i++; var v = pe(); ws(); if (s[i] === ')') i++; return v; }
-    var m = /^(\d+\.?\d*|\.\d+)/.exec(s.slice(i)); if (m) { i += m[0].length; return parseFloat(m[0]); }
+    if (c === '(') { i++; var v = pe(); ws(); if (s[i] !== ')') throw 0; i++; return v; }
+    var m = /^(\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/i.exec(s.slice(i)); if (m) { i += m[0].length; return parseFloat(m[0]); }
     var f = /^[a-z]+/i.exec(s.slice(i)); if (!f) throw 0;
     var n = f[0].toLowerCase(); i += n.length;
     if (n === 'pi') return Math.PI;
@@ -35,7 +35,7 @@ function _calcEval(s) {
       case 'cbrt': r = Math.cbrt(a); break; case 'abs': r = Math.abs(a); break; case 'exp': r = Math.exp(a); break;
       default: throw 0;
     }
-    return Math.round(r * 1e12) / 1e12;
+    return Math.abs(r) < 1e-12 && Math.abs(r) > 0 && /^(sin|cos|tan)$/.test(n) ? 0 : (Math.abs(r) >= 1e-9 || r === 0 ? Math.round(r * 1e12) / 1e12 : parseFloat(r.toPrecision(12)));
   }
   var v = pe(); ws(); if (i < s.length) throw 0; return v;
 }

@@ -17,7 +17,7 @@ var LLM_PROVIDERS = {
     key: function () { return (localStorage.getItem('GROQ_API_KEY') || APP_CONFIG.GROQ_API_KEY || '').trim(); },
     models: function () {
       var u = localStorage.getItem('GROQ_MODEL') || APP_CONFIG.GROQ_MODEL;
-      return [u, 'openai/gpt-oss-20b', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b'].filter(function (m, i, a) {
+      return [u, 'openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b'].filter(function (m, i, a) {
         return m && a.indexOf(m) === i;
       });
     }
@@ -25,12 +25,12 @@ var LLM_PROVIDERS = {
   cerebras: {
     url: 'https://api.cerebras.ai/v1/chat/completions',
     key: function () { return (localStorage.getItem('JMT_K_cerebras') || '').trim(); },
-    models: function () { return [localStorage.getItem('JMT_M_cerebras') || 'llama-4-scout-17b-16e-instruct']; }
+    models: function () { return [localStorage.getItem('JMT_M_cerebras') || 'qwen-3.8-27b', 'gpt-oss-120b'].filter(function (m, i, a) { return m && a.indexOf(m) === i; }); }
   },
   gemini: {
     url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
     key: function () { return (localStorage.getItem('JMT_K_gemini') || '').trim(); },
-    models: function () { return [localStorage.getItem('JMT_M_gemini') || 'gemini-2.5-flash', 'gemini-2.5-flash-lite']; }
+    models: function () { return [localStorage.getItem('JMT_M_gemini') || 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'].filter(function (m, i, a) { return m && a.indexOf(m) === i; }); }
   },
   openrouter: {
     url: 'https://openrouter.ai/api/v1/chat/completions',
@@ -99,14 +99,26 @@ async function _llmCallOne(s, msgs, temp, maxTok) {
   var ex = _llmExtras(s);
   if (ex) Object.assign(body, ex);
 
-  var r = await fetch(LLM_PROVIDERS[s.p].url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer ' + LLM_PROVIDERS[s.p].key()
-    },
-    body: JSON.stringify(body)
-  });
+  var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var tm = ctl ? setTimeout(function () { ctl.abort(); }, 35000) : null;
+  var r;
+  try {
+    r = await fetch(LLM_PROVIDERS[s.p].url, {
+      method: 'POST',
+      signal: ctl ? ctl.signal : undefined,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + LLM_PROVIDERS[s.p].key()
+      },
+      body: JSON.stringify(body)
+    });
+  } catch (fe) {
+    if (tm) clearTimeout(tm);
+    var te = new Error(fe && fe.name === 'AbortError' ? 'انتهت مهلة الاتصال (35ث)' : (fe.message || 'خطأ شبكة'));
+    te.status = fe && fe.name === 'AbortError' ? 504 : 0;
+    throw te;
+  }
+  if (tm) clearTimeout(tm);
 
   var j = {};
   try { j = await r.json(); } catch (e) {}
@@ -276,24 +288,27 @@ function buildRagContext(query, specificLectureId) {
     }
   });
   if (!chunks.length) return { context: '', sources: [] };
+  var ragSw = /^(في|من|على|الي|عن|مع|ما|هو|هي|هم|هن|ان|او|ثم|بل|لا|لم|لن|قد|كل|هذا|هذه|ذلك|تلك|التي|الذي|الذين|كان|كانت|يكون|تكون|الي|بين|حتي|عند|قبل|بعد|غير)$/;
+  var qWords = norm(query).replace(/[؟?،,.!]/g, ' ').split(/\s+/).filter(function (w) { return w.length >= 2 && !ragSw.test(w); });
+  chunks.forEach(function (c) {
+    var titleNorm = norm(c.subject + ' ' + c.title);
+    var hay = titleNorm + ' ' + norm(c.text), score = 0;
+    qWords.forEach(function (w) {
+      if (hay.indexOf(w) > -1) {
+        score += 2;
+        if (titleNorm.indexOf(w) > -1) score += 3;
+      }
+    });
+    c.score = score;
+  });
   if (specificLectureId) {
-    var top = chunks.slice(0, 8);
+    var matched = chunks.slice().sort(function (a, b) { return b.score - a.score; }).filter(function (c) { return c.score > 0; }).slice(0, 8);
+    var top = matched.length ? matched : chunks.slice(0, 8);
     return {
       context: top.map(function (c, i) { return '[' + (i + 1) + '] (' + c.subject + ' - ' + c.title + '): ' + c.text; }).join('\n\n'),
       sources: [top[0].title]
     };
   }
-  var qWords = norm(query).replace(/[؟?،,.!]/g, ' ').split(/\s+/).filter(function (w) { return w.length >= 2; });
-  chunks.forEach(function (c) {
-    var hay = norm(c.subject + ' ' + c.title + ' ' + c.text), score = 0;
-    qWords.forEach(function (w) {
-      if (hay.indexOf(w) > -1) {
-        score += 2;
-        if (norm(c.title).indexOf(w) > -1 || norm(c.subject).indexOf(w) > -1) score += 3;
-      }
-    });
-    c.score = score;
-  });
   chunks.sort(function (a, b) { return b.score - a.score; });
   var picked = chunks.filter(function (c) { return c.score > 0; }).slice(0, 5);
   if (!picked.length) picked = chunks.slice(0, 2);

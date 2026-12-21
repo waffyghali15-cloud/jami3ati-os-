@@ -2,14 +2,16 @@
 var VisionOcr = (function () {
   var _busy = false;
   var _groqVis = null;
+  var _groqVisKey = '';
   async function detectGroqVision(key) {
-    if (_groqVis !== null) return _groqVis;
+    if (_groqVis !== null && _groqVisKey === key) return _groqVis;
+    _groqVisKey = key;
     _groqVis = [];
     try {
       var r = await fetch('https://api.groq.com/openai/v1/models', { headers: { 'Authorization': 'Bearer ' + key } });
       var j = await r.json();
       _groqVis = (j.data || []).map(function (x) { return x.id || ''; }).filter(function (id) {
-        return /vision|maverick|scout|llama-4|pixtral|llava/i.test(id);
+        return /qwen3\.8|vision|maverick|scout|llama-4|pixtral|llava/i.test(id);
       });
     } catch (e) {}
     return _groqVis;
@@ -18,14 +20,14 @@ var VisionOcr = (function () {
     var out = [];
     if (typeof LLM_PROVIDERS === 'undefined') return out;
     if (LLM_PROVIDERS.gemini && LLM_PROVIDERS.gemini.key()) {
-      var gm = localStorage.getItem('JMT_M_gemini') || 'gemini-2.5-flash';
+      var gm = localStorage.getItem('JMT_M_gemini') || 'gemini-3.5-flash-lite';
       out.push({ p: 'gemini', m: gm });
-      if (gm !== 'gemini-2.0-flash') out.push({ p: 'gemini', m: 'gemini-2.0-flash' });
+      if (gm !== 'gemini-2.5-flash-lite') out.push({ p: 'gemini', m: 'gemini-2.5-flash-lite' });
     }
-    if (LLM_PROVIDERS.openrouter && LLM_PROVIDERS.openrouter.key())
-      out.push({ p: 'openrouter', m: 'google/gemini-2.0-flash-exp:free' });
     if (LLM_PROVIDERS.groq && LLM_PROVIDERS.groq.key())
       out.push({ p: 'groq', m: '__AUTO__' });
+    if (LLM_PROVIDERS.openrouter && LLM_PROVIDERS.openrouter.key())
+      out.push({ p: 'openrouter', m: localStorage.getItem('JMT_M_openrouter') || 'qwen/qwen3.8-27b' });
     return out;
   }
   async function callVision(dataUrl) {
@@ -65,18 +67,34 @@ var VisionOcr = (function () {
     }
     throw lastErr || new Error('فشل الاتصال بمزود الرؤية');
   }
-  async function pageToJpeg(pdfId, pageNum) {
-    if (!PDF_VIEWER.doc || PDF_VIEWER.pdfId !== pdfId) await loadPdfIntoViewer(pdfId);
-    var pg = await PDF_VIEWER.doc.getPage(Math.max(1, Math.min(PDF_VIEWER.numPages, pageNum)));
-    var vp1 = pg.getViewport({ scale: 1 });
-    var sc = Math.min(1.5, Math.max(1.0, 1050 / Math.max(300, vp1.width)));
-    var vp = pg.getViewport({ scale: sc });
-    var cv = document.createElement('canvas');
-    cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
-    var ctx = cv.getContext('2d');
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
-    await pg.render({ canvasContext: ctx, viewport: vp }).promise;
-    return cv.toDataURL('image/jpeg', 0.72);
+  async function openIsolatedDoc(pdfId) {
+    if (PDF_VIEWER.doc && PDF_VIEWER.pdfId === pdfId) return { doc: PDF_VIEWER.doc, own: false };
+    var pdfjs = await loadPdfJs();
+    var rec = await IDB.get(pdfId, 'pdfs');
+    if (!rec || !rec.blob) throw new Error('ملف PDF الأصلي غير محفوظ على هذا الجهاز');
+    var buf = await rec.blob.arrayBuffer();
+    var doc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
+    return { doc: doc, own: true };
+  }
+  async function pageToJpeg(pdfId, pageNum, docRef) {
+    var owned = !docRef;
+    var opened = docRef ? { doc: docRef, own: false } : await openIsolatedDoc(pdfId);
+    try {
+      var pg = await opened.doc.getPage(Math.max(1, Math.min(opened.doc.numPages, pageNum)));
+      var vp1 = pg.getViewport({ scale: 1 });
+      var sc = Math.min(1.5, Math.max(1.0, 1050 / Math.max(300, vp1.width)));
+      var vp = pg.getViewport({ scale: sc });
+      var cv = document.createElement('canvas');
+      cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+      var ctx = cv.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+      await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+      var out = cv.toDataURL('image/jpeg', 0.72);
+      cv.width = 0; cv.height = 0;
+      return out;
+    } finally {
+      if (owned && opened.own && opened.doc) { try { opened.doc.destroy(); } catch (e) {} }
+    }
   }
   async function extractPage(id, n) {
     if (_busy) return toast('الاستخراج قيد التنفيذ...');
@@ -112,47 +130,56 @@ var VisionOcr = (function () {
         for (var i = P.length + 1; i <= PDF_VIEWER.numPages; i++) P.push({ n: i, text: '', src: 'pdf' });
         l.pages = P; await persistData(); ldHide();
         toast('تم ربط ملف PDF الأصلي ✓ (' + PDF_VIEWER.numPages + ' صفحة)', 3000);
-        viewLecture(id, CUR.n || 1);
+        viewLecture(id, (typeof CUR !== 'undefined' && CUR.n) ? CUR.n : 1);
       } catch (e) { ldHide(); toast('تعذّر ربط الملف: ' + e.message, 4000); }
     };
     inp.click();
   }
   async function ensureText(l, mode, onProg) {
     if (!l || !l.pdfId) return 0;
+    if (_busy) throw new Error('استخراج نص آخر قيد التنفيذ حالياً');
     var P = lecPages(l), cur = (typeof CUR !== 'undefined' && CUR.n) ? CUR.n : 1;
     var cleanLen = function (p) { return String((p && p.text) || '').replace(/الممسوحة ضوئي[ااً]\s*بـ?\s*CamScanner/gi, '').trim().length; };
     var totalLen = P.reduce(function (a, x) { return a + cleanLen(x); }, 0);
     if (mode === 'all' && totalLen >= 250) return totalLen;
     if (mode !== 'all' && cleanLen(P[cur - 1]) >= 40) return totalLen;
-    if (!PDF_VIEWER.doc || PDF_VIEWER.pdfId !== l.pdfId) await loadPdfIntoViewer(l.pdfId);
-    var N = PDF_VIEWER.numPages || P.length || 1;
-    while (P.length < N) P.push({ n: P.length + 1, text: '', src: 'pdf' });
-    var targets = [];
-    if (mode === 'all') {
-      for (var i = 1; i <= Math.min(N, 12); i++) if (cleanLen(P[i - 1]) < 40) targets.push(i);
-    } else targets.push(Math.max(1, Math.min(N, cur)));
-    if (!targets.length) return totalLen;
     if (!pickProviders().length) throw new Error('أضف مفتاح Gemini أو Groq في الإعدادات');
-    var done = 0, lastErr = null, BATCH = 3;
-    for (var b = 0; b < targets.length; b += BATCH) {
-      var chunk = targets.slice(b, b + BATCH), imgs = [];
-      for (var j = 0; j < chunk.length; j++) {
-        try { imgs.push({ pg: chunk[j], jpg: await pageToJpeg(l.pdfId, chunk[j]) }); } catch (e) { lastErr = e; }
+    _busy = true;
+    var opened = null;
+    try {
+      opened = await openIsolatedDoc(l.pdfId);
+      var N = opened.doc.numPages || P.length || 1;
+      while (P.length < N) P.push({ n: P.length + 1, text: '', src: 'pdf' });
+      var targets = [];
+      if (mode === 'all') {
+        for (var i = 1; i <= Math.min(N, 12); i++) if (cleanLen(P[i - 1]) < 40) targets.push(i);
+        if (N > 12 && onProg) toast('سيتم استخراج أول 12 صفحة تلقائياً (يمكنك استخراج البقية صفحة بصفحة)', 3500);
+      } else targets.push(Math.max(1, Math.min(N, cur)));
+      if (!targets.length) return totalLen;
+      var done = 0, lastErr = null, BATCH = 3;
+      for (var b = 0; b < targets.length; b += BATCH) {
+        var chunk = targets.slice(b, b + BATCH), imgs = [];
+        for (var j = 0; j < chunk.length; j++) {
+          try { imgs.push({ pg: chunk[j], jpg: await pageToJpeg(l.pdfId, chunk[j], opened.doc) }); } catch (e) { lastErr = e; }
+        }
+        if (onProg) onProg(Math.round(((done + 0.4) / targets.length) * 100), 'قراءة الصفحات ' + chunk[0] + '–' + chunk[chunk.length - 1] + ' من ' + N + ' بالتوازي...');
+        await Promise.all(imgs.map(async function (it) {
+          try {
+            var txt = await callVision(it.jpg);
+            P[it.pg - 1] = Object.assign(P[it.pg - 1] || { n: it.pg }, { n: it.pg, text: txt, src: 'vision', ok: true });
+            totalLen += txt.length;
+          } catch (e) { lastErr = e; }
+          done++;
+          if (onProg) onProg(Math.round((done / targets.length) * 100), 'اكتملت ' + done + ' من ' + targets.length + ' صفحة...');
+        }));
+        l.pages = P; await persistData();
       }
-      if (onProg) onProg(Math.round(((done + 0.4) / targets.length) * 100), 'قراءة الصفحات ' + chunk[0] + '–' + chunk[chunk.length - 1] + ' من ' + N + ' بالتوازي...');
-      await Promise.all(imgs.map(async function (it) {
-        try {
-          var txt = await callVision(it.jpg);
-          P[it.pg - 1] = Object.assign(P[it.pg - 1] || { n: it.pg }, { n: it.pg, text: txt, src: 'vision', ok: true });
-          totalLen += txt.length;
-        } catch (e) { lastErr = e; }
-        done++;
-        if (onProg) onProg(Math.round((done / targets.length) * 100), 'اكتملت ' + done + ' من ' + targets.length + ' صفحة...');
-      }));
-      l.pages = P; await persistData();
+      if (totalLen < 40 && lastErr) throw lastErr;
+      return totalLen;
+    } finally {
+      _busy = false;
+      if (opened && opened.own && opened.doc) { try { opened.doc.destroy(); } catch (e) {} }
     }
-    if (totalLen < 40 && lastErr) throw lastErr;
-    return totalLen;
   }
   async function extractDataUrl(dataUrl) { return callVision(dataUrl); }
   return { extractPage: extractPage, reattachPdf: reattachPdf, ensureText: ensureText, extractDataUrl: extractDataUrl };

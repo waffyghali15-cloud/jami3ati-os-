@@ -1,15 +1,37 @@
 /* ============================================================================
    خوارزمية FSRS للمراجعة المتباعدة + نظام النقاط (XP) والشارات والسلسلة
 ============================================================================ */
+function cardDueMs(card) {
+  if (!card || card.due == null || card.due === '') return 0;
+  if (typeof card.due === 'number' && isFinite(card.due)) return card.due;
+  var p = Date.parse(card.due);
+  return isNaN(p) ? 0 : p;
+}
+
+function normalizeCard(card) {
+  if (!card || typeof card !== 'object') return card;
+  if (card.s == null && card.stability != null) card.s = +card.stability || 0.5;
+  if (card.d == null && card.difficulty != null) card.d = +card.difficulty || 5.0;
+  card.s = Number((+card.s || 0.5).toFixed(2));
+  card.d = Number((+card.d || 5.0).toFixed(2));
+  card.stability = card.s;
+  card.difficulty = card.d;
+  card.reps = +card.reps || 0;
+  card.lapses = +card.lapses || 0;
+  card.due = cardDueMs(card);
+  return card;
+}
+
 function fsrsNext(card, rating) {
+  normalizeCard(card);
   var now = Date.now(), s = card.s || 0.5, d = card.d || 5.0, reps = (card.reps || 0) + 1, lapses = card.lapses || 0, days = 1;
   if (rating === 1) { lapses++; d = Math.min(10, d + 1.2); s = Math.max(0.2, s * 0.25); days = 0.007; }
   else if (rating === 2) { d = Math.min(10, d + 0.4); s = reps === 1 ? 1 : s * 1.25; days = s; }
   else if (rating === 3) { d = Math.max(1, d - 0.15); s = reps === 1 ? 3 : s * (2.3 - d * 0.1); days = s; }
   else { d = Math.max(1, d - 0.6); s = reps === 1 ? 6 : s * (3.1 - d * 0.12); days = s; }
   days = Math.max(0.007, Math.min(180, days));
-  card.s = Number(s.toFixed(2));
-  card.d = Number(d.toFixed(2));
+  card.s = card.stability = Number(s.toFixed(2));
+  card.d = card.difficulty = Number(d.toFixed(2));
   card.reps = reps;
   card.lapses = lapses;
   card.due = now + Math.round(days * 86400000);
@@ -25,7 +47,7 @@ function fmtDays(d) {
 
 function dueCards() {
   var now = Date.now();
-  return getData().cards.filter(function (c) { return (c.due || 0) <= now; });
+  return getData().cards.filter(function (c) { return cardDueMs(c) <= now; });
 }
 
 function xpLevel(xp) {

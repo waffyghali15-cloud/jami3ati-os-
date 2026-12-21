@@ -12,8 +12,11 @@ function cAi() {
       return '<div class="card"><b>' + LLM_NAMES[p] + '</b> <span class="chip ' + (k ? 'ok' : '') + '">' + (k ? 'مفعّل' : 'بدون مفتاح') + '</span>' +
         (p === 'groq'
           ? '<small style="display:block;margin-top:4px">يُضبط المفتاح من تبويب الإعدادات</small>'
-          : '<input class="in" type="password" id="ak-' + p + '" placeholder="الصق المفتاح هنا" value="' + esc(k) + '" style="margin:8px 0">' +
-            '<div class="hd" style="margin-bottom:4px"><button type="button" class="btn g sm" onclick="akSave(\'' + p + '\')">حفظ</button><small>' + LLM_HINTS[p] + '</small></div>') +
+          : '<small style="display:block;margin-top:4px">' + (k ? 'محفوظ — ينتهي بـ ••••' + esc(k.slice(-4)) : 'لم يُضف مفتاح بعد') + '</small>' +
+            '<input class="in" type="password" autocomplete="off" id="ak-' + p + '" placeholder="' + (k ? 'اتركه فارغاً للإبقاء على المفتاح الحالي' : 'الصق المفتاح هنا') + '" style="margin:8px 0">' +
+            '<div class="hd" style="margin-bottom:4px"><button type="button" class="btn g sm" onclick="akSave(\'' + p + '\')">حفظ</button>' +
+            (k ? '<button type="button" class="btn d sm" onclick="akClear(\'' + p + '\')">حذف</button>' : '') +
+            '<small>' + LLM_HINTS[p] + '</small></div>') +
         (k ? LLM_PROVIDERS[p].models().map(function (m) {
           var id = p + '|' + m, c = (LLM_CD[id] || 0) > now;
           return '<div class="m" style="margin-top:5px;direction:ltr;text-align:left">' + esc(m) + ' · ' + (LLM_US.n[id] || 0) + ' req · ' + (LLM_US.t[id] || 0) + ' tok · ' + (c ? '⏳ ' + Math.ceil((LLM_CD[id] - now) / 6e4) + 'm' : '✓') + '</div>';
@@ -27,9 +30,18 @@ function cAi() {
 }
 
 function akSave(p) {
-  localStorage.setItem('JMT_K_' + p, ($('ak-' + p).value || '').trim());
+  var v = ($('ak-' + p).value || '').trim();
+  if (!v) { toast('أدخل مفتاحاً جديداً أو استخدم زر حذف'); return; }
+  localStorage.setItem('JMT_K_' + p, v);
   resetLlmCooldowns();
   toast('تم الحفظ ✓');
+  cAi();
+}
+
+function akClear(p) {
+  localStorage.removeItem('JMT_K_' + p);
+  resetLlmCooldowns();
+  toast('تم حذف المفتاح');
   cAi();
 }
 

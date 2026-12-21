@@ -52,16 +52,19 @@ function rvExit() {
 }
 
 function rvStart() {
-  RV.q = dueCards().slice().sort(function (a, b) { return a.due - b.due; }).slice(0, 30);
-  RV.i = 0; RV.f = 0; RV.on = 1; RV.n = 0; RV.gain = 0;
+  RV.q = dueCards().slice().sort(function (a, b) { return cardDueMs(a) - cardDueMs(b); }).slice(0, 30);
+  RV.i = 0; RV.f = 0; RV.on = 1; RV.n = 0; RV.gain = 0; RV.rq = {};
   cCards();
 }
 
 function rvRate(r) {
   var c = RV.q[RV.i], d = getData();
   fsrsNext(c, r);
+  delete c._rq;
   d.revN++; RV.n++; RV.gain += 5;
-  if (r === 1 && !c._rq) { c._rq = 1; RV.q.push(c); }
+  RV.rq = RV.rq || {};
+  var rk = c.id || (c.q || '');
+  if (r === 1 && !RV.rq[rk]) { RV.rq[rk] = 1; RV.q.push(c); }
   bump(1);
   persistData();
   RV.i++; RV.f = 0;

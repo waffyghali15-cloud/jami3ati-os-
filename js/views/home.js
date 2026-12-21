@@ -9,11 +9,12 @@ function vHome() {
   var u = STATE.user, d = getData();
   var h = new Date().getHours();
   var greet = h < 12 ? 'صباح الخير' : h < 18 ? 'نهارك سعيد' : 'مساء الخير';
-  var syncTxt = u.localOnly ? 'محلي' : (STATE.syncState === 'syncing' ? 'مزامنة…' : '☁ متزامن');
+  var syncTxt = u.localOnly ? 'محلي' : (STATE.syncState === 'syncing' ? 'مزامنة…' : (STATE.syncState === 'offline' ? '⚠ غير متصل' : (STATE.syncState === 'synced' ? '☁ متزامن' : '☁ جاهز')));
+  var syncCls = (u.localOnly || STATE.syncState === 'offline') ? 'warn' : 'ok';
 
   setTopbar(
     'جامعتي OS',
-    '<span class="chip ok">' + syncTxt + '</span>',
+    '<span class="chip ' + syncCls + '">' + syncTxt + '</span>',
     '<button type="button" class="tb-btn danger" onclick="requestAppExit()">خروج</button>'
   );
 
