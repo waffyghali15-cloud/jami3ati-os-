@@ -22,6 +22,7 @@ var PdfGestures = (function () {
   function attach(stage, cv) {
     if (!stage || !cv || stage._pgBound) return;
     stage._pgBound = 1;
+    stage.dir = 'ltr';
     stage.style.touchAction = 'pan-x pan-y';
     stage.style.webkitOverflowScrolling = 'touch';
     var g = { pinch: false, d0: 1, z0: 1, z: 1, fx: 0.5, fy: 0.5, mx: 0, my: 0,

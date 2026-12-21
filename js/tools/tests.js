@@ -45,7 +45,8 @@ function localQs(l, pages, k) {
 }
 
 async function genQs(l, n, onP) {
-  var Pg = lecPages(l).filter(function (p) { return (p.text || '').length > 20; });
+  var _csRe = /الممسوحة ضوئي[ااً]\s*بـ?\s*CamScanner/gi;
+  var Pg = lecPages(l).filter(function (p) { return String(p.text || '').replace(_csRe, '').trim().length > 20; });
   var ch = [], c = [], len = 0, all = [], bad = null;
   Pg.forEach(function (p) {
     if (len + p.text.length > 7000 && c.length) { ch.push(c); c = []; len = 0; }
@@ -119,9 +120,13 @@ function launchQuiz(title, list, sub) {
   ACTIVE_TOOL = 'tests';
   forceCloseOv();
   var qs = shuffle(list).map(function (q) {
-    var ix = shuffle(q.o.map(function (_, i) { return i; }));
-    return Object.assign({}, q, { o: ix.map(function (i) { return q.o[i]; }), a: ix.indexOf(q.a) });
-  });
+    var o = Array.isArray(q.o) ? q.o : (Array.isArray(q.options) ? q.options : []);
+    if (o.length < 2) return null;
+    var a = q.a != null ? +q.a : (+q.answer || 0), e = q.e || q.explanation || '';
+    var ix = shuffle(o.map(function (_, i) { return i; }));
+    return Object.assign({}, q, { o: ix.map(function (i) { return o[i]; }), a: ix.indexOf(a), e: e });
+  }).filter(Boolean);
+  if (!qs.length) return toast('لا توجد أسئلة صالحة لهذا الاختبار');
   QUIZ = { title: title, sub: sub || title, qs: qs, idx: 0, ans: [], t: qs.length * 75, tId: null };
   QUIZ.tId = setInterval(function () {
     if (!QUIZ) return;
@@ -248,6 +253,9 @@ async function startTest() {
     var Ls = shuffle(L).slice(0, Math.min(n, 3)), per = Math.ceil(n / Ls.length), qs = [];
     for (var i = 0; i < Ls.length && qs.length < n; i++) {
       ldSet((i / Ls.length) * 100, Ls[i].title);
+      if (Ls[i].pdfId && typeof VisionOcr !== 'undefined' && VisionOcr.ensureText) {
+        await VisionOcr.ensureText(Ls[i], 'all', function (p, m) { ldSet(((i + p / 100) / Ls.length) * 85, m); });
+      }
       qs = qs.concat((await genQs(Ls[i], per)).slice(0, per));
     }
     qs = shuffle(qs).slice(0, n);

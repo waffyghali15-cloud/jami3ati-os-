@@ -333,7 +333,8 @@ async function renderPdfPageToCanvas(pageNum, canvasId, stageId) {
     var isFs = stage.classList.contains('fs-stage');
     var availW = Math.max(240, isFs ? stage.clientWidth : (stage.clientWidth - 16));
     var vp1 = pg.getViewport({ scale: 1 });
-    var fitScale = isFs ? Math.min(availW / vp1.width, stage.clientHeight / vp1.height) : (availW / vp1.width);
+    var availH = Math.max(240, stage.clientHeight || window.innerHeight);
+    var fitScale = isFs ? Math.min(availW / vp1.width, availH / vp1.height) : (availW / vp1.width);
     var cssScale = fitScale * PDF_VIEWER.zoom;
     var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
 
@@ -341,8 +342,14 @@ async function renderPdfPageToCanvas(pageNum, canvasId, stageId) {
     var vp = pg.getViewport({ scale: Math.min(cssScale * dpr, maxR) });
     canvas.width = Math.floor(vp.width);
     canvas.height = Math.floor(vp.height);
-    canvas.style.width = Math.floor(vp1.width * cssScale) + 'px';
-    canvas.style.height = Math.floor(vp1.height * cssScale) + 'px';
+    var cssW = Math.round(vp1.width * cssScale), cssH = Math.round(vp1.height * cssScale);
+    stage.dir = 'ltr';
+    canvas.style.setProperty('width', cssW + 'px', 'important');
+    canvas.style.setProperty('height', cssH + 'px', 'important');
+    canvas.style.setProperty('min-width', cssW + 'px', 'important');
+    canvas.style.setProperty('min-height', cssH + 'px', 'important');
+    canvas.style.setProperty('max-width', 'none', 'important');
+    canvas.style.setProperty('max-height', 'none', 'important');
 
     var ctx = canvas.getContext('2d');
     ctx.fillStyle = '#ffffff';
@@ -424,7 +431,7 @@ function standalonePdfGo(n) {
 }
 
 function pdfZoomBy(delta) {
-  PDF_VIEWER.zoom = Math.max(0.6, Math.min(2.6, Number((PDF_VIEWER.zoom + delta).toFixed(2))));
+  PDF_VIEWER.zoom = Math.max(0.85, Math.min(4.0, Number((PDF_VIEWER.zoom + delta).toFixed(2))));
   renderPdfPageToCanvas(PDF_VIEWER.page, 'pdf-canvas', 'pdf-stage');
 }
 

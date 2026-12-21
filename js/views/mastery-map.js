@@ -15,7 +15,7 @@ function openMasteryMap(subj) {
       '<div style="font-weight:700;margin-bottom:4px">' + (ok ? '✅ ' : '') + esc(c.title) + '</div>' +
       '<div style="font-size:13px;opacity:.85;margin-bottom:8px;line-height:1.6">' + esc(c.explanation) + '</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-        (c.lectureId ? '<button type="button" class="x-btn" onclick="viewLecture(\'' + c.lectureId + '\',' + (c.pageRef || 1) + ')">📖 صفحة ' + (c.pageRef || 1) + '</button>' : '') +
+        ((c.lectureId && lecs.some(function (x) { return x.id === c.lectureId; })) ? '<button type="button" class="x-btn" onclick="viewLecture(\'' + c.lectureId + '\',' + (c.pageRef || 1) + ')">📖 صفحة ' + (c.pageRef || 1) + '</button>' : '') +
         '<button type="button" class="x-btn" style="' + (ok ? 'background:#059669;color:#fff' : '') + '" onclick="toggleTopicDone(\'' + c.id + '\')">' + (ok ? '✓ تمّت المراجعة' : '⬜ تحديد كمُراجع') + '</button>' +
       '</div></div>';
   }).join('') : '<div class="empty">لا توجد مواضيع مستخرجة بعد — اختر محاضرة بالأسفل لاستخراج أهم نقاطها</div>';

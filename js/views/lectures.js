@@ -68,7 +68,7 @@ function lecForm(keep) {
       '<input type="file" id="lf-img" accept="image/*" style="display:none" onchange="handleImgFile(this)">' +
       '<div class="box" style="margin-top:10px"><small>' +
         (s.pages ? '✅ جاهز: ' + s.pages.length + ' صفحة من «' + esc(s.fname || 'PDF') + '»' + (s.pdfId ? ' + النسخة الأصلية محفوظة لقارئ PDF' : '') + (s.ocrCount ? ' (' + s.ocrCount + ' صفحة عبر OCR)' : '')
-        : 'يُحفظ ملف الـ PDF الأصلي لقراءته داخل قارئ PDF المدمج، ويُستخرج النص العربي بترتيب بصري دقيق مع تشغيل OCR تلقائياً لأي صفحة ممسوحة أو مشوّهة الترميز.') +
+        : 'يُحفظ ملف الـ PDF الأصلي فوراً لقراءته بوضوح 100% مع ملء الشاشة والزوم، وتُقرأ الصفحات المصوّرة بالرؤية عند الحاجة فقط.') +
       '</small></div><div id="lf-prev"></div>' +
       fld('أو الصق / أضف نصاً', '<textarea class="in" id="lf-ta" style="min-height:100px">' + esc(s.text || '') + '</textarea>') +
       '<label class="chk"><input type="checkbox" id="lf-ai"> تنقيح بالذكاء الاصطناعي بعد الحفظ (اختياري)</label>' +
@@ -169,11 +169,11 @@ function showDraftImg() {
 async function ocrDraft() {
   ldShow('قراءة النص من الصورة');
   try {
-    var T = await loadTesseract();
-    ldSet(35, 'جارٍ التعرّف على الحروف…');
-    var r = await T.recognize(lecDraftImg, 'ara+eng');
+    ldSet(45, 'قراءة الصورة بالرؤية (عربي + معادلات)…');
+    var txt = (typeof VisionOcr !== 'undefined' && VisionOcr.extractDataUrl) ? await VisionOcr.extractDataUrl(lecDraftImg) : '';
+    if (!txt) throw new Error('أضف مفتاح Gemini أو Groq في الإعدادات');
     readLecFields();
-    lecState.text = ((lecState.text ? lecState.text + '\n\n' : '') + cleanExtractedText(r.data.text || '')).trim();
+    lecState.text = ((lecState.text ? lecState.text + '\n\n' : '') + txt).trim();
     ldHide(); lecForm(true); toast('تم استخراج النص ✓');
   } catch (e) { ldHide(); toast('تعذّر OCR: ' + e.message); }
 }
@@ -197,6 +197,7 @@ async function saveLecture() {
     title: s.title.trim(),
     date: iso(),
     pdfId: s.pdfId || null,
+    fname: s.fname || '',
     pages: pages,
     img: lecDraftImg,
     thumb: th,
@@ -278,17 +279,7 @@ function togglePdfFs(forceOff) {
   CUR.fs = on;
   var stage = $('pdf-stage'), cv = $('pdf-canvas');
   var fb = $('pdf-fs-bar'), ft = $('pdf-fs-top');
-  if (stage) {
-    if (on) {
-      stage.classList.add('fs-stage');
-      stage.style.cssText = 'position:fixed;inset:0;width:100vw;height:100dvh;margin:0;padding:0;border:none;border-radius:0;background:#000;z-index:9990;display:flex;flex-direction:column;overflow:auto';
-      if (cv) cv.style.cssText += ';margin:auto;display:block;flex-shrink:0;border-radius:0';
-    } else {
-      stage.classList.remove('fs-stage');
-      stage.style.cssText = 'min-height:68vh';
-      if (cv) cv.style.margin = '';
-    }
-  }
+  if (stage) { stage.classList.toggle('fs-stage', on); stage.scrollLeft = 0; stage.scrollTop = 0; }
   if (fb) fb.style.display = on ? 'flex' : 'none';
   if (ft) ft.style.display = on ? 'flex' : 'none';
   try {
@@ -317,6 +308,7 @@ function toggleFsHud() {
 function viewLecture(id, n) {
   var l = getData().lectures.find(function (x) { return x.id === id; });
   if (!l) return;
+  PDF_VIEWER.zoom = 1.0;
   CUR = { id: id, n: n || l.lastPage || 1, fs: false, mode: 'pdf', t: null };
   var N = Math.max(1, lecPages(l).length);
   openOv(
@@ -540,10 +532,11 @@ function delLecture(id) {
 /* --- محادثة خاصة بالمحاضرة --- */
 function lecCtx(l, q) {
   var w = norm(q).split(/\s+/).filter(function (x) { return x.length > 2; });
-  return lecPages(l).map(function (p) {
+  var lim = /(لخّص|لخص|تلخيص|كاملة|امتحان)/.test(q || '') ? 6 : 3;
+  return lecPages(l).filter(function (p) { return String(p.text || '').replace(/الممسوحة ضوئي[ااً]\s*بـ?\s*CamScanner/gi, '').trim().length > 15; }).map(function (p) {
     var h = norm(p.text);
     return { p: p, s: w.reduce(function (a, x) { return a + (h.indexOf(x) > -1 ? 1 : 0); }, 0) + (p.n === CUR.n ? 1.5 : 0) };
-  }).sort(function (a, b) { return b.s - a.s; }).slice(0, 3).sort(function (a, b) { return a.p.n - b.p.n; }).map(function (x) {
+  }).sort(function (a, b) { return b.s - a.s; }).slice(0, lim).sort(function (a, b) { return a.p.n - b.p.n; }).map(function (x) {
     return '[صفحة ' + x.p.n + ']\n' + x.p.text.slice(0, 1800);
   }).join('\n\n');
 }
@@ -622,7 +615,7 @@ async function runLecExam(id) {
     if (typeof VisionOcr !== 'undefined' && VisionOcr.ensureText) {
       await VisionOcr.ensureText(l, 'all', function (p, m) { ldSet(p * 0.45, m); });
     }
-    var qs = await genQs(l, n, function (i, t) { ldSet((i / t) * 100, 'تحليل الجزء ' + (i + 1) + ' من ' + t); });
+    var qs = await genQs(l, n, function (i, t) { ldSet(45 + ((i + 0.5) / Math.max(1, t)) * 52, 'توليد الأسئلة ' + (i + 1) + ' من ' + t); });
     getData().myQuestions = getData().myQuestions.concat(qs);
     await persistData();
     ldHide();

@@ -108,6 +108,7 @@ var VisionOcr = (function () {
       for (var i = 1; i <= Math.min(N, 12); i++) if (cleanLen(P[i - 1]) < 40) targets.push(i);
     } else targets.push(Math.max(1, Math.min(N, cur)));
     if (!targets.length) return totalLen;
+    if (!pickProviders().length) throw new Error('أضف مفتاح Gemini أو Groq في الإعدادات');
     var done = 0, lastErr = null, BATCH = 3;
     for (var b = 0; b < targets.length; b += BATCH) {
       var chunk = targets.slice(b, b + BATCH), imgs = [];
@@ -129,5 +130,6 @@ var VisionOcr = (function () {
     if (totalLen < 40 && lastErr) throw lastErr;
     return totalLen;
   }
-  return { extractPage: extractPage, reattachPdf: reattachPdf, ensureText: ensureText };
+  async function extractDataUrl(dataUrl) { return callVision(dataUrl); }
+  return { extractPage: extractPage, reattachPdf: reattachPdf, ensureText: ensureText, extractDataUrl: extractDataUrl };
 })();

@@ -211,15 +211,16 @@ function jmtSubjSave() {
   var d = getData(), old = jmtFrm.old;
   d.subjectMeta = d.subjectMeta || {};
   if (old && name !== old && jmtSubjects().some(function (s) { return s.name === name; })) return toast('يوجد مادة بهذا الاسم');
+  var prevMeta = (old && d.subjectMeta[old]) || d.subjectMeta[name] || {};
   if (old && old !== name) {
     d.lectures.forEach(function (l) { if (l.subject === old) l.subject = name; });
     d.exams.forEach(function (e) { if (e.subject === old) e.subject = name; });
     d.weekly.forEach(function (w) { if (w.subject === old) w.subject = name; });
-    ['myQuestions', 'results', 'cards', 'hw'].forEach(function (k) { (d[k] || []).forEach(function (x) { if (x && x.subject === old) x.subject = name; }); });
+    ['myQuestions', 'results', 'cards', 'hw', 'concepts', 'quizAttempts', 'chats'].forEach(function (k) { (d[k] || []).forEach(function (x) { if (x && x.subject === old) x.subject = name; }); });
     delete d.subjectMeta[old];
     jmtSubjOpen = name;
   }
-  d.subjectMeta[name] = { icon: jmtFrm.icon, color: jmtFrm.color };
+  d.subjectMeta[name] = Object.assign({}, prevMeta, { icon: jmtFrm.icon, color: jmtFrm.color });
   persistData().then(function () { forceCloseOv(); toast('تم الحفظ ✓'); render(); });
 }
 
