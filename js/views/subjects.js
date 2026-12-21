@@ -166,7 +166,7 @@ function jmtVSubject() {
       (ex ? '<span class="sj-ex static">' + ex + '</span>' : '') + '</div>' +
     '</div>' +
     '<button type="button" class="btn" style="margin-bottom:12px" onclick="jmtAddLec()">＋ إضافة محاضرة (PDF / نص / صورة)</button>' +
-    '<button type="button" class="btn" style="margin-bottom:12px;background:#1e293b" onclick="openMasteryMap(jmtSubjOpen)">🎯 خريطة إتقان أكسفورد' + (typeof MasteryEngine !== 'undefined' ? ' (' + MasteryEngine.subjectRadar(name).readiness + '%)' : '') + '</button>' +
+    '<button type="button" class="btn" style="margin-bottom:12px;background:#1e293b" onclick="openMasteryMap(jmtSubjOpen)">📋 مواضيع المادة والمراجعة</button>' +
     (lecs.length ? lecs.map(function (l) { return jmtLecRow(l, m.color); }).join('') : '<div class="empty">' + jmtIc(m.icon, 44) + '<br>لا محاضرات في هذه المادة بعد</div>');
 }
 

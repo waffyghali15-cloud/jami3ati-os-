@@ -47,12 +47,12 @@ var StudyPipeline = (function () {
     } finally { delete _busy[id]; }
   }
   async function runUi(id, cb) {
-    toast('جارٍ التفكيك الذري للمحاضرة...', 3500);
+    toast('جارٍ استخراج أهم مواضيع وأسئلة المحاضرة...', 3500);
     try {
       var r = await analyzeLecture(id);
       toast('تم: ' + r.concepts + ' مفاهيم · ' + r.cards + ' بطاقات · ' + r.questions + ' أسئلة', 4000);
       if (typeof cb === 'function') cb(r);
-    } catch (e) { toast('فشل التفكيك: ' + (e && e.message ? e.message : e), 4500); }
+    } catch (e) { toast('تعذّر الاتصال بخدمة الذكاء — تحقق من الإنترنت أو الـ VPN', 4500); }
   }
   return { analyzeLecture: analyzeLecture, runUi: runUi };
 })();

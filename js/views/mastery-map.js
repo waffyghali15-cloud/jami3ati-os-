@@ -1,58 +1,52 @@
-/* شاشة خريطة إتقان أكسفورد ورادار خطر الامتحان لكل مادة */
+/* قائمة مواضيع المادة ومراجعتها — واجهة بسيطة وواضحة للطالب */
 var _mmSubj = '';
 
 function openMasteryMap(subj) {
   if (!subj || typeof MasteryEngine === 'undefined') return;
   _mmSubj = subj;
-  var r = MasteryEngine.subjectRadar(subj);
   var cs = MasteryEngine.forSubject(subj);
+  var doneN = cs.filter(function (c) { return (c.mastery || 0) >= 80; }).length;
   var lecs = (getData().lectures || []).filter(function (l) { return (l.subject || l.subj) === subj; });
   var unparsed = lecs.filter(function (l) { return !cs.some(function (c) { return c.lectureId === l.id; }); });
-  var col = r.status === 'safe' ? '#059669' : (r.status === 'warn' ? '#d97706' : '#dc2626');
 
-  var cHtml = cs.length ? cs.slice().sort(function (a, b) {
-    return MasteryEngine.effectiveMastery(a) - MasteryEngine.effectiveMastery(b);
-  }).map(function (c) {
-    var m = MasteryEngine.effectiveMastery(c);
-    var bc = m >= 75 ? '#059669' : (m >= 45 ? '#d97706' : '#dc2626');
-    return '<div class="card" style="padding:12px;margin-bottom:10px;border-right:4px solid ' + bc + '">' +
-      '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center">' +
-        '<b>' + esc(c.title) + '</b>' +
-        '<span style="background:' + bc + ';color:#fff;padding:2px 8px;border-radius:99px;font-size:12px">' + m + '%</span>' +
-      '</div>' +
-      '<div style="font-size:13px;opacity:.85;margin:6px 0">' + esc(c.explanation) + '</div>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' +
-        (c.lectureId ? '<button type="button" class="x-btn" onclick="viewLecture(\'' + c.lectureId + '\',' + (c.pageRef || 1) + ')">📖 ص ' + (c.pageRef || 1) + '</button>' : '') +
-        (typeof OxfordTutor !== 'undefined' ? '<button type="button" class="x-btn" onclick="OxfordTutor.start(\'' + c.id + '\')">🎓 استجواب أكسفورد</button>' : '') +
-        '<button type="button" class="x-btn" onclick="rateConceptQuick(\'' + c.id + '\',25)">ضعيف</button>' +
-        '<button type="button" class="x-btn" onclick="rateConceptQuick(\'' + c.id + '\',65)">متوسط</button>' +
-        '<button type="button" class="x-btn" onclick="rateConceptQuick(\'' + c.id + '\',100)">متقَن ✓</button>' +
+  var cHtml = cs.length ? cs.map(function (c) {
+    var ok = (c.mastery || 0) >= 80;
+    return '<div class="card" style="padding:12px;margin-bottom:10px;border-right:4px solid ' + (ok ? '#059669' : '#64748b') + '">' +
+      '<div style="font-weight:700;margin-bottom:4px">' + (ok ? '✅ ' : '') + esc(c.title) + '</div>' +
+      '<div style="font-size:13px;opacity:.85;margin-bottom:8px;line-height:1.6">' + esc(c.explanation) + '</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        (c.lectureId ? '<button type="button" class="x-btn" onclick="viewLecture(\'' + c.lectureId + '\',' + (c.pageRef || 1) + ')">📖 صفحة ' + (c.pageRef || 1) + '</button>' : '') +
+        '<button type="button" class="x-btn" style="' + (ok ? 'background:#059669;color:#fff' : '') + '" onclick="toggleTopicDone(\'' + c.id + '\')">' + (ok ? '✓ تمّت المراجعة' : '⬜ تحديد كمُراجع') + '</button>' +
       '</div></div>';
-  }).join('') : '<div class="empty">لا توجد مفاهيم بعد — فكّك أي محاضرة بالأسفل لبناء خريطة أكسفورد</div>';
+  }).join('') : '<div class="empty">لا توجد مواضيع مستخرجة بعد — اختر محاضرة بالأسفل لاستخراج أهم نقاطها</div>';
 
-  var uHtml = unparsed.length ? '<div style="margin:12px 0"><b>محاضرات بانتظار التفكيك الذري:</b>' + unparsed.map(function (l) {
+  var uHtml = unparsed.length ? '<div style="margin-bottom:14px"><b>استخراج النقاط المهمة من المحاضرات:</b>' + unparsed.map(function (l) {
     return '<div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px;margin-top:8px;gap:8px">' +
       '<span style="font-size:13px">' + esc(l.title) + '</span>' +
-      '<button type="button" class="x-btn" onclick="StudyPipeline.runUi(\'' + l.id + '\',function(){openMasteryMap(_mmSubj)})">⚡ تفكيك</button></div>';
+      '<button type="button" class="x-btn" onclick="StudyPipeline.runUi(\'' + l.id + '\',function(){openMasteryMap(_mmSubj)})">استخراج</button></div>';
   }).join('') + '</div>' : '';
 
+  var pct = cs.length ? Math.round((doneN / cs.length) * 100) : 0;
   openOv(
     '<div class="ov-head">' +
       '<button type="button" class="x-btn danger" onclick="forceCloseOv();render()">✕ إغلاق</button>' +
-      '<b>🎯 خريطة أكسفورد — ' + esc(subj) + '</b>' +
+      '<b>📋 مواضيع ' + esc(subj) + '</b>' +
     '</div>' +
     '<div class="ov-body">' +
-      '<div class="card" style="padding:14px;margin-bottom:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center">' +
-        '<div><div style="font-size:20px;font-weight:700;color:' + col + '">' + r.readiness + '%</div><div style="font-size:11px;opacity:.75">الجاهزية</div></div>' +
-        '<div><div style="font-size:20px;font-weight:700;color:#dc2626">' + r.risk + '%</div><div style="font-size:11px;opacity:.75">خطر الامتحان</div></div>' +
-        '<div><div style="font-size:20px;font-weight:700">' + (r.daysToExam != null ? r.daysToExam + ' يوم' : r.total) + '</div><div style="font-size:11px;opacity:.75">' + (r.daysToExam != null ? 'للامتحان' : 'مفهوم') + '</div></div>' +
+      '<div class="card" style="padding:12px;margin-bottom:12px">' +
+        '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><b>تقدّم المراجعة</b><span>' + doneN + ' من ' + cs.length + ' موضوع (' + pct + '%)</span></div>' +
+        '<div style="height:8px;background:rgba(128,128,128,.2);border-radius:99px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:#059669"></div></div>' +
       '</div>' +
       uHtml + cHtml +
     '</div>'
   );
 }
 
-function rateConceptQuick(id, pct) {
-  MasteryEngine.recordResult(id, pct);
+function toggleTopicDone(id) {
+  var c = MasteryEngine.list().find(function (x) { return x.id === id; });
+  if (!c) return;
+  c.mastery = (c.mastery || 0) >= 80 ? 0 : 100;
+  c.updatedAt = new Date().toISOString();
+  persistData();
   openMasteryMap(_mmSubj);
 }
