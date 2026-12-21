@@ -156,4 +156,52 @@ assert(/qwen3\.8|vision|maverick|scout|llama-4|pixtral|llava/i.test('qwen/qwen3.
 assert(fs.existsSync(path.join(root, 'js/tools/oral-exam.js')), 'oral-exam.js missing');
 assert(fs.readFileSync(path.join(root, 'js/tools/oral-exam.js'), 'utf8').includes('function cOral()'), 'cOral missing');
 
-console.log('PASS 4: All runtime regression & v57 feature tests OK!');
+// 4j. v58 Ivy League additions tests
+for (const f of [
+  'js/services/katex-engine.js',
+  'js/tools/feynman.js',
+  'js/tools/campus-share.js',
+  'js/tools/academic-compass.js'
+]) {
+  vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx);
+}
+
+// KaTeX math detection
+assert(ctx.MathRender.hasMath('المعادلة هي $E = mc^2$'), 'KaTeX inline math detection failed');
+assert(ctx.MathRender.hasMath('$$\\int_0^1 x^2 dx = \\frac{1}{3}$$'), 'KaTeX display math detection failed');
+assert(!ctx.MathRender.hasMath('السعر 10 دولار تقريباً'), 'KaTeX false positive on plain prose');
+
+// Feynman interactive RTL SVG concept map
+const svgMap = ctx.buildConceptSvg('فيزياء 1', [{ id: 'c1', title: 'قانون نيوتن', pageRef: 2, mastery: 85 }, { id: 'c2', title: 'الطاقة الحركية', pageRef: 5, mastery: 30 }], 'c1');
+assert(svgMap.includes('<svg') && svgMap.includes('قانون نيوتن') && svgMap.includes('الطاقة الحركية'), 'Concept SVG map invalid');
+
+// Campus Studio: cohort pack round-trip export & import
+const packData = ctx.emptyUserData();
+packData.lectures.push({ id: 'L9', subject: 'تشريح', title: 'الجهاز العصبي', pages: [{ n: 1, text: 'مقدمة' }], summary: 'ملخص', audioScript: 'نص صوتي', cornell: { cues: ['س؟'], notes: ['ج'], summary: 'خ' } });
+packData.cards.push({ id: 'K1', subject: 'تشريح', lecId: 'L9', q: 'س؟', a: 'ج', s: 0.5, d: 5, reps: 0, lapses: 0, due: Date.now() });
+ctx.getData = () => packData;
+const pack = ctx.buildStudyPack('L9');
+assert.equal(pack.format, 'jami3ati-pack-v1');
+assert.equal(pack.cards.length, 1);
+const impRes = ctx.importStudyPackObject(pack);
+assert(impRes.title.includes('مستوردة') && impRes.cards === 1, 'Study pack import failed');
+assert.throws(() => ctx.importStudyPackObject({ format: 'invalid' }), 'Invalid study pack should throw');
+
+// Citations generator (APA, IEEE, Harvard, MLA)
+const ref = { author: 'Al-Kindi', title: 'Optics', year: 2025, url: 'https://example.edu/optics' };
+assert(ctx.formatCitation(ref, 'APA').includes('(2025)'));
+assert(ctx.formatCitation(ref, 'IEEE').includes('[Online]. Available:'));
+assert(ctx.formatCitation(ref, 'Harvard').includes('Available at:'));
+assert(ctx.formatCitation(ref, 'MLA').includes('"Optics."'));
+
+// Academic Compass: What-If GPA & Forgetting curve SVG
+const wi = ctx.calcWhatIfGpa([{ cr: 15, g: 80 }], 85, 15);
+assert.equal(wi.currentAvg, 80);
+assert.equal(wi.requiredAvg, 90);
+assert.equal(wi.achievable, true);
+const wiHard = ctx.calcWhatIfGpa([{ cr: 30, g: 60 }], 95, 10);
+assert.equal(wiHard.achievable, false);
+const fSvg = ctx.buildForgettingCurveSvg(70);
+assert(fSvg.includes('<polyline') && fSvg.includes('75%'), 'Forgetting curve SVG invalid');
+
+console.log('PASS 4: All runtime regression, v57, & v58 Ivy League tests OK!');
