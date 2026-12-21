@@ -131,7 +131,7 @@ function launchQuiz(title, list, sub) {
     return Object.assign({}, q, { o: ix.map(function (i) { return o[i]; }), a: ix.indexOf(rawA), e: e });
   }).filter(Boolean);
   if (!qs.length) return toast('لا توجد أسئلة صالحة لهذا الاختبار');
-  QUIZ = { title: title, sub: sub || title, qs: qs, idx: 0, ans: [], t: qs.length * 75, tId: null };
+  QUIZ = { title: title, sub: sub || title, qs: qs, idx: 0, ans: [], conf: [], useConf: !!TS.conf, pendAns: null, t: qs.length * 75, tId: null };
   QUIZ.tId = setInterval(function () {
     if (!QUIZ) return;
     QUIZ.t--;
@@ -158,19 +158,36 @@ function renderQuizQ() {
     '<p class="m">' + esc(q.lec || QUIZ.title) + (imp ? ' <span class="tag i' + q.imp + '">' + imp + '</span>' : '') + '</p>' +
     '<p class="q-text">' + esc(q.q) + '</p>' +
     q.o.map(function (o, i) {
-      var cls = done ? (i === q.a ? 'ok' : (i === a ? 'bad' : '')) : '';
-      return '<button type="button" class="opt ' + cls + '" ' + (done ? 'disabled' : '') + ' onclick="pickAns(' + i + ')">' + esc(o) + '</button>';
+      var cls = done ? (i === q.a ? 'ok' : (i === a ? 'bad' : '')) : (QUIZ.pendAns === i ? 'on' : '');
+      var sty = (!done && QUIZ.pendAns === i) ? ' style="border-color:var(--b);background:var(--c2)"' : '';
+      return '<button type="button" class="opt ' + cls + '"' + sty + ' ' + (done ? 'disabled' : '') + ' onclick="pickAns(' + i + ')">' + esc(o) + '</button>';
     }).join('') +
+    ((!done && QUIZ.useConf && QUIZ.pendAns !== null) ?
+      '<div class="card" style="margin-top:8px"><small style="display:block;margin-bottom:6px"><b>🧠 ما مدى ثقتك بهذه الإجابة؟</b> (لرصد الأخطاء الواثقة)</small>' +
+        '<div class="row">' +
+          '<button type="button" class="btn g sm" onclick="confirmConf(1)">🎲 تخمين</button>' +
+          '<button type="button" class="btn g sm" onclick="confirmConf(2)">🤔 متردد</button>' +
+          '<button type="button" class="btn sm" onclick="confirmConf(3)">💯 متأكد</button>' +
+        '</div></div>' : '') +
     (done ?
       '<div class="exp">' + (a === q.a ? '✅ صحيح' : '❌ الصحيح: ' + esc(q.o[q.a])) +
         (q.e ? '<br>💡 ' + esc(q.e) : '') + (q.pg ? '<br><small>📄 صفحة ' + q.pg + '</small>' : '') +
       '</div>' +
-      '<button type="button" class="btn" onclick="if(QUIZ.idx>=QUIZ.qs.length-1)finishQuiz();else{QUIZ.idx++;renderQuizQ()}">' + (QUIZ.idx >= n - 1 ? 'إنهاء وعرض النتيجة' : 'السؤال التالي') + '</button>' : '');
+      '<button type="button" class="btn" onclick="if(QUIZ.idx>=QUIZ.qs.length-1)finishQuiz();else{QUIZ.idx++;QUIZ.pendAns=null;renderQuizQ()}">' + (QUIZ.idx >= n - 1 ? 'إنهاء وعرض النتيجة' : 'السؤال التالي') + '</button>' : '');
 }
 
 function pickAns(i) {
   if (!QUIZ || QUIZ.ans[QUIZ.idx] !== undefined) return;
+  if (QUIZ.useConf) { QUIZ.pendAns = i; renderQuizQ(); return; }
   QUIZ.ans[QUIZ.idx] = i;
+  renderQuizQ();
+}
+
+function confirmConf(lvl) {
+  if (!QUIZ || QUIZ.pendAns === null || QUIZ.ans[QUIZ.idx] !== undefined) return;
+  QUIZ.conf[QUIZ.idx] = lvl;
+  QUIZ.ans[QUIZ.idx] = QUIZ.pendAns;
+  QUIZ.pendAns = null;
   renderQuizQ();
 }
 
@@ -181,6 +198,8 @@ function finishQuiz() {
   var ok = Q.qs.filter(function (q, i) { return Q.ans[i] === q.a; }).length;
   var answered = Q.ans.filter(function (x) { return x !== undefined; }).length;
   var pct = Math.round((ok / Q.qs.length) * 100);
+  var blindSpots = Q.qs.filter(function (q, i) { return Q.ans[i] !== undefined && Q.ans[i] !== q.a && Q.conf[i] === 3; });
+  var luckyGuesses = Q.qs.filter(function (q, i) { return Q.ans[i] === q.a && Q.conf[i] === 1; });
   getData().results.push({ subject: Q.sub, title: Q.title, correct: ok, total: Q.qs.length, pct: pct, at: Date.now() });
   if (typeof MasteryEngine !== 'undefined' && Q.sub && Q.sub !== 'عشوائي') {
     MasteryEngine.recordAttempt(Q.sub, pct, []);
@@ -197,6 +216,8 @@ function finishQuiz() {
   );
   $('view').innerHTML =
     '<div class="card" style="text-align:center"><h2>النتيجة النهائية</h2><div class="score-big">' + pct + '%</div><small>' + ok + ' من ' + Q.qs.length + ' · ' + esc(Q.title) + '</small></div>' +
+    (Q.useConf ? '<div class="stat3"><div><b>' + blindSpots.length + '</b>⚠️ أخطاء واثقة</div><div><b>' + luckyGuesses.length + '</b>🎲 صواب بالتخمين</div><div><b>' + (ok - luckyGuesses.length) + '</b>✅ إتقان حقيقي</div></div>' : '') +
+    (blindSpots.length ? '<div class="card" style="border-inline-start:4px solid var(--bad)"><b>⚠️ أخطر نقاط العمى المعرفي (كنت متأكداً وأخطأت):</b>' + blindSpots.map(function (q) { return '<div style="margin-top:6px"><small><b>' + esc(q.q) + '</b><br>الصحيح: ' + esc(q.o[q.a]) + '</small></div>'; }).join('') + '</div>' : '') +
     (wr.length ? '<h3>مراجعة الأخطاء</h3>' + wr.map(function (q) {
       return '<div class="card"><p class="q-text" style="font-size:14px">' + esc(q.q) + '</p><div class="exp">✅ ' + esc(q.o[q.a]) + (q.e ? '<br>💡 ' + esc(q.e) : '') + '</div></div>';
     }).join('') : '<div class="box" style="text-align:center">🎉 ممتاز! إجابات كاملة بلا أخطاء</div>') +
@@ -237,6 +258,7 @@ function vTests() {
         }).join('') + '</div>' +
         '<div class="seg"><button type="button" class="' + (TS.src === 'bank' ? 'on' : '') + '" onclick="TS.src=\'bank\';vTests()">من المحفوظة</button>' +
         '<button type="button" class="' + (TS.src === 'new' ? 'on' : '') + '" onclick="TS.src=\'new\';vTests()">توليد جديد</button></div>' +
+        '<label class="chk"><input type="checkbox" ' + (TS.conf ? 'checked' : '') + ' onchange="TS.conf=this.checked"> وضع الدقة العلمية (قياس الثقة لرصد الأخطاء الواثقة)</label>' +
         '<button type="button" class="btn" onclick="startTest()">ابدأ الاختبار</button></div>'
       : '<div class="empty"><span class="big">📝</span>أضف محاضرة أولاً لتبدأ الاختبارات</div>') +
     (st.length ? '<h3>مستواك بحسب المادة</h3>' + st.map(function (s) {

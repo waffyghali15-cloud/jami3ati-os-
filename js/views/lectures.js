@@ -356,12 +356,49 @@ function openLecSummary(id) {
   var sumHtml = l.summary
     ? '<div class="card" style="padding:12px;margin-bottom:12px;line-height:1.75;white-space:pre-wrap">' + esc(l.summary) + '</div>'
     : '<div class="empty" style="margin-bottom:12px">لم يتم تلخيص هذه المحاضرة بعد</div>';
+  var cornellHtml = l.cornell
+    ? '<div class="card" style="padding:12px;margin-bottom:12px"><b>🏛️ ملاحظات كورنيل (Cornell Notes)</b>' +
+        '<div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;margin:8px 0;font-size:12.5px">' +
+          '<div class="box" style="margin:0"><b>أسئلة/مفاتيح</b><br>' + esc((l.cornell.cues || []).join('\n• ')) + '</div>' +
+          '<div class="box" style="margin:0"><b>الملاحظات</b><br>' + esc((l.cornell.notes || []).join('\n• ')) + '</div>' +
+        '</div>' +
+        '<div class="exp" style="margin:0"><b>الخلاصة:</b> ' + esc(l.cornell.summary || '') + '</div></div>'
+    : '';
   openOv(
     '<div class="ov-head"><button type="button" class="x-btn" onclick="viewLecture(\'' + id + '\',CUR.n)">← المحاضرة</button><b>📝 تلخيص المحاضرة</b></div>' +
-    '<div class="ov-body">' + sumHtml + ptsHtml +
-      '<button type="button" class="btn" onclick="StudyPipeline.runUi(\'' + id + '\',function(){openLecSummary(\'' + id + '\')})">✨ ' + (l.summary ? 'إعادة التلخيص واستخراج النقاط' : 'تلخيص المحاضرة الآن') + '</button>' +
+    '<div class="ov-body">' + sumHtml + cornellHtml + ptsHtml +
+      '<button type="button" class="btn" style="margin-bottom:8px" onclick="StudyPipeline.runUi(\'' + id + '\',function(){openLecSummary(\'' + id + '\')})">✨ ' + (l.summary ? 'إعادة التلخيص واستخراج النقاط' : 'تلخيص المحاضرة الآن') + '</button>' +
+      '<div class="row" style="margin-bottom:8px">' +
+        '<button type="button" class="btn g sm" onclick="genCornellNotes(\'' + id + '\')">🏛️ ملاحظات كورنيل</button>' +
+        '<button type="button" class="btn g sm" onclick="if(typeof CS_STATE!==\'undefined\'){CS_STATE.tab=\'pod\';CS_STATE.lecId=\'' + id + '\';openTool(\'campus\')}">🎧 بودكاست</button>' +
+        '<button type="button" class="btn g sm" onclick="if(typeof FY!==\'undefined\'){FY.tab=\'map\';FY.lecId=\'' + id + '\';openTool(\'feynman\')}">🗺️ خريطة</button>' +
+      '</div>' +
     '</div>'
   );
+}
+
+async function genCornellNotes(id) {
+  var l = getData().lectures.find(function (x) { return x.id === id; });
+  if (!l) return;
+  ldShow('إعداد ملاحظات كورنيل');
+  try {
+    if (l.pdfId && typeof VisionOcr !== 'undefined' && VisionOcr.ensureText) {
+      await VisionOcr.ensureText(l, 'all', function (p, m) { ldSet(p * 0.45, m); });
+    }
+    var txt = lecText(l).slice(0, 7500);
+    if (txt.trim().length < 40) throw new Error('النص قصير جداً — استخرج النص أولاً');
+    var raw = await callGroqMessages([
+      { role: 'system', content: 'أنشئ ملاحظات بنظام جامعة كورنيل (Cornell Notes). أرجع JSON فقط: {"cues":["سؤال/كلمة مفتاحية"],"notes":["نقطة شرح مركزة"],"summary":"خلاصة المحاضرة في سطرين"}' },
+      { role: 'user', content: l.title + '\n\n' + txt }
+    ], 0.25, 900);
+    var p = salvageJsonObjects(raw)[0];
+    if (!p || !Array.isArray(p.notes)) throw new Error('تعذّر بناء الملاحظات — أعد المحاولة');
+    l.cornell = { cues: p.cues || [], notes: p.notes || [], summary: String(p.summary || '') };
+    await persistData();
+    ldHide();
+    toast('🏛️ تم إعداد ملاحظات كورنيل بنجاح!');
+    openLecSummary(id);
+  } catch (e) { ldHide(); toast('❌ ' + (e.message || e), 4500); }
 }
 
 function openLecExtract(id, n) {
@@ -584,6 +621,7 @@ function drawLc(l) {
       '<button type="button" class="btn g" onclick="lecSend(\'' + l.id + '\',\'ما أهم النقاط المتوقعة للامتحان؟\')">أهم نقاط الامتحان</button>' +
     '</div>') + (AI_BUSY ? '<div class="typing"><i></i><i></i><i></i></div>' : '');
   b.scrollTop = b.scrollHeight;
+  if (typeof MathRender !== 'undefined') MathRender.renderIn(b);
 }
 
 function copyLcMsg(id, i) {

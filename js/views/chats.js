@@ -146,6 +146,7 @@ function drawCh() {
       '<button type="button" class="btn g" onclick="chSend(\'اشرح لي طريقة فعالة لحفظ المواد الطويلة\')">طريقة فعالة للحفظ</button>' +
     '</div>') + (AI_BUSY ? '<div class="typing"><i></i><i></i><i></i></div>' : '');
   b.scrollTop = b.scrollHeight;
+  if (typeof MathRender !== 'undefined') MathRender.renderIn(b);
 }
 
 function copyMsg(i) {
