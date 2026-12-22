@@ -209,7 +209,7 @@ function loadScriptOnce(src, chk) {
 function syncSystemBarColors() {
   try {
     var cs = getComputedStyle(document.body);
-    var barBg = (cs.getPropertyValue('--bar-bg') || '').trim() || '#f3f0e7';
+    var barBg = (cs.getPropertyValue('--bar-bg') || '').trim() || '#f1f3f7';
     var meta = $('meta-theme-color');
     if (meta) meta.setAttribute('content', barBg);
     var isDark = document.documentElement.getAttribute('data-theme') === 'dark';

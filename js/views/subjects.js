@@ -3,7 +3,7 @@
 ============================================================================ */
 var jmtSubjOpen = null, jmtSubjTab = 'lecs', jmtKeep = 0, jmtSubjList = [], jmtFrm = null;
 
-var JMT_SJ_COLORS = ['#a94a2d', '#2c6b53', '#2b557c', '#7a5438', '#9c7129', '#246b73', '#80343e', '#3e464e', '#274c63', '#566936'];
+var JMT_SJ_COLORS = ['#1d4670', '#236b55', '#2f5c8a', '#7c5c32', '#9d742b', '#1d6673', '#7f3545', '#344152', '#1f4e5f', '#4e6639'];
 var JMT_SJ_ICONS = {
   book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M8 8h8M8 12h6"/>',
   flask: '<path d="M9 3h6M10 3v6.5L4.6 18.4a2 2 0 0 0 1.7 3.1h11.4a2 2 0 0 0 1.7-3.1L14 9.5V3"/><path d="M7.5 15h9"/>',
@@ -113,10 +113,19 @@ function vLectures() {
   }).join('');
 
   $('view').innerHTML =
-    '<div class="hd" style="margin-bottom:10px">' +
-      '<div><h1>موادي</h1><small>' + jmtSubjList.length + ' مادة · ' + d.lectures.length + ' محاضرة</small></div>' +
-      '<div class="row" style="flex:none"><button type="button" class="btn sm" onclick="jmtSubjForm(false)">＋ مادة</button>' +
-      '<button type="button" class="btn g sm" onclick="lecForm()">＋ محاضرة</button></div>' +
+    '<div class="ui-portal-banner light">' +
+      '<img src="./assets/art/portal-subjects.jpg" alt="" decoding="async" onerror="this.style.display=\'none\'">' +
+      '<div class="ui-portal-scrim">' +
+        '<div>' +
+          '<span class="ui-portal-eyebrow">' + (typeof uiIcon === 'function' ? uiIcon('subjects', 12) : '') + ' المكتبة الأكاديمية</span>' +
+          '<h1>موادي</h1>' +
+          '<p class="ui-portal-sub">' + jmtSubjList.length + ' مادة · ' + d.lectures.length + ' محاضرة · استوديو البودكاست الكامل</p>' +
+        '</div>' +
+        '<div class="ui-portal-acts">' +
+          '<button type="button" class="btn sm" onclick="jmtSubjForm(false)">' + (typeof uiIcon === 'function' ? uiIcon('plus', 15) : '＋') + 'مادة جديدة</button>' +
+          '<button type="button" class="btn g sm" onclick="lecForm()">' + (typeof uiIcon === 'function' ? uiIcon('plus', 15) : '＋') + 'محاضرة</button>' +
+        '</div>' +
+      '</div>' +
     '</div>' +
     '<input class="in" id="sj-q" placeholder="ابحث في كل محاضراتك…" oninput="jmtSjSearch(this.value)" style="margin-bottom:12px">' +
     '<div id="sj-grid">' + (cards
@@ -124,7 +133,7 @@ function vLectures() {
       : uiEmptyArt(
           'ابدأ بإضافة مادتك الأولى',
           'نظّم محاضراتك من PDF أو صور أو نص واستمتع بالبودكاست الكامل.',
-          '<button type="button" class="btn sm" onclick="jmtSubjForm(false)">＋ إضافة مادة</button>'
+          '<button type="button" class="btn sm" onclick="jmtSubjForm(false)">' + (typeof uiIcon === 'function' ? uiIcon('plus', 15) : '＋') + 'إضافة مادة</button>'
         )) + '</div>' +
     '<div id="lec-list" style="display:none"></div>';
 }
@@ -148,12 +157,14 @@ function jmtDocThumb(color) {
 function jmtLecRow(l, color) {
   var n = lecPages(l).length, m = l.maxPage || 0, pct = n ? Math.round(Math.min(n, m) / n * 100) : 0, id = esc(l.id), im = l.thumb || l.img;
   var podP = (typeof GeminiTTS !== 'undefined' && GeminiTTS.getBestProgressForLecture) ? GeminiTTS.getBestProgressForLecture(l.id) : null;
+  var podIc = typeof uiIcon === 'function' ? uiIcon('headphones', 18) : jmtIc('headphones', 18);
+  var trIc = typeof uiIcon === 'function' ? uiIcon('trash', 17) : jmtIc('trash', 17);
   return '<div class="lc" onclick="viewLecture(\'' + id + '\')">' +
     (im ? '<img class="lc-th" alt="" src="' + esc(im) + '">' : jmtDocThumb(color)) +
-    '<span class="lc-b"><b>' + esc(l.title) + '</b><small>' + n + ' صفحة' + (l.pdfId ? ' · PDF' : '') + (l.proof ? ' · منقّحة' : '') + (pct ? ' · ' + pct + '%' : '') + (podP && podP.pct > 0 ? ' · 🎧 ' + podP.pct + '%' : '') + '</small>' +
+    '<span class="lc-b"><b>' + esc(l.title) + '</b><small>' + n + ' صفحة' + (l.pdfId ? ' · PDF' : '') + (l.proof ? ' · منقّحة' : '') + (pct ? ' · ' + pct + '%' : '') + (podP && podP.pct > 0 ? ' · صوت ' + podP.pct + '%' : '') + '</small>' +
     '<span class="sj-bar dk"><i style="width:' + pct + '%"></i></span></span>' +
-    '<button type="button" class="lc-x" style="color:var(--b)" aria-label="استماع للبودكاست الكامل" onclick="event.stopPropagation();openSubjectPodcast(jmtSubjOpen,\'' + id + '\')" title="استوديو البودكاست الكامل">' + jmtIc('headphones', 18) + '</button>' +
-    '<button type="button" class="lc-x" aria-label="حذف" onclick="event.stopPropagation();delLecture(\'' + id + '\')">' + jmtIc('trash', 17) + '</button></div>';
+    '<button type="button" class="lc-x" style="color:var(--b)" aria-label="استماع للبودكاست الكامل" onclick="event.stopPropagation();openSubjectPodcast(jmtSubjOpen,\'' + id + '\')" title="استوديو البودكاست الكامل">' + podIc + '</button>' +
+    '<button type="button" class="lc-x" aria-label="حذف" onclick="event.stopPropagation();delLecture(\'' + id + '\')">' + trIc + '</button></div>';
 }
 
 function jmtSubjectTestQuick(subj) {
@@ -190,8 +201,9 @@ function jmtVSubject() {
   }
   var podCta =
     '<button type="button" class="sj-pod-hero" onclick="openSubjectPodcast(jmtSubjOpen' + (resumeLec ? ',\'' + esc(resumeLec.id) + '\'' : '') + ')">' +
+      '<img class="sj-pod-art" src="./assets/art/portal-podcast.jpg" alt="" decoding="async" onerror="this.style.display=\'none\'">' +
       '<span class="sj-pod-glow" aria-hidden="true"></span>' +
-      '<span class="sj-pod-icon" aria-hidden="true">' + jmtIc('headphones', 24) + '</span>' +
+      '<span class="sj-pod-icon" aria-hidden="true">' + (typeof uiIcon === 'function' ? uiIcon('headphones', 24) : jmtIc('headphones', 24)) + '</span>' +
       '<span class="sj-pod-body">' +
         '<span class="sj-pod-badge">استوديو Gemini 3.8 · قراءة حرفية كاملة</span>' +
         '<b>بودكاست وصوت المادة الكامل</b>' +
@@ -283,14 +295,14 @@ function jmtSubjForm(edit) {
   jmtFrm = { old: cur, icon: m.icon, color: m.color };
 
   openOv(
-    '<div class="ov-head"><button type="button" class="x-btn danger" onclick="closeOv()">✕ خروج</button><b>' + (cur ? 'تعديل المادة' : 'مادة جديدة') + '</b></div>' +
+    '<div class="ov-head"><button type="button" class="x-btn danger" onclick="closeOv()">' + (typeof uiIcon === 'function' ? uiIcon('close', 14) : '✕') + ' خروج</button><b>' + (cur ? 'تعديل المادة' : 'مادة جديدة') + '</b></div>' +
     '<div class="ov-body">' +
       fld('اسم المادة *', '<input class="in" id="sf-name" maxlength="60" value="' + esc(cur || '') + '">') +
       '<div class="field"><label>الأيقونة</label><div class="sf-icons" id="sf-icons"></div></div>' +
       '<div class="field"><label>اللون</label><div class="sf-cols" id="sf-cols"></div></div>' +
       '<div id="sf-prev"></div>' +
-      '<button type="button" class="btn" onclick="jmtSubjSave()">💾 حفظ</button>' +
-      (cur ? '<button type="button" class="btn d" style="margin-top:8px" onclick="jmtSubjDel()">🗑 حذف المادة</button>' : '') +
+      '<button type="button" class="btn" onclick="jmtSubjSave()">' + (typeof uiIcon === 'function' ? uiIcon('check', 16) : '') + 'حفظ المادة</button>' +
+      (cur ? '<button type="button" class="btn d" style="margin-top:8px" onclick="jmtSubjDel()">' + (typeof uiIcon === 'function' ? uiIcon('trash', 16) : '') + 'حذف المادة</button>' : '') +
     '</div>'
   );
   jmtFrmDraw();

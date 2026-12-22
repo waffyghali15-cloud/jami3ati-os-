@@ -76,41 +76,49 @@ function vSettings() {
       '</div>';
   } else {
     body =
-      '<div class="ui-profile-hero">' +
-        '<div class="ui-profile-top">' +
-          uiAvatar(u.name, 52) +
-          '<div class="grow"><b>' + esc(u.name) + '</b><small>' + esc(u.email) + '</small></div>' +
-          '<span class="chip ' + (u.localOnly ? 'warn' : 'ok') + '"><i class="sdot"></i>' + (u.localOnly ? 'محلي' : 'سحابي') + '</span>' +
+      '<div class="ui-portal-banner light profile-banner">' +
+        '<img src="./assets/art/portal-profile.jpg" alt="" decoding="async" onerror="this.style.display=\'none\'">' +
+        '<div class="ui-portal-scrim">' +
+          '<div class="ui-profile-top">' +
+            uiAvatar(u.name, 54) +
+            '<div class="grow">' +
+              '<span class="ui-portal-eyebrow">' + (u.localOnly ? 'حساب محلي' : 'حساب سحابي') + '</span>' +
+              '<h1>' + esc(u.name) + '</h1>' +
+              '<small style="display:block;color:var(--ink-2)">' + esc(u.email) + '</small>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ui-portal-acts">' +
+            (!u.localOnly ? '<button type="button" class="btn sm" onclick="jmtManualSync()">' + uiIcon('cloud', 15) + 'مزامنة الآن</button>' : '<span class="chip warn"><i class="sdot"></i>محفوظ على الجهاز</span>') +
+          '</div>' +
         '</div>' +
-        '<div class="kpi-strip" style="background:var(--bg-elev);margin-bottom:' + (!u.localOnly ? '12px' : '0') + '">' +
-          '<div><b>' + d.lectures.length + '</b>محاضرة</div>' +
-          '<div><b>' + d.chats.length + '</b>محادثة</div>' +
-          '<div><b>' + d.myQuestions.length + '</b>سؤال</div>' +
-        '</div>' +
-        (!u.localOnly ? '<button type="button" class="btn g" onclick="jmtManualSync()">مزامنة سحابية فورية</button>' : '') +
+      '</div>' +
+      '<div class="kpi-strip" style="margin-bottom:12px">' +
+        '<div><b>' + d.lectures.length + '</b>محاضرة</div>' +
+        '<div><b>' + d.chats.length + '</b>محادثة</div>' +
+        '<div><b>' + d.myQuestions.length + '</b>سؤال</div>' +
       '</div>' +
       '<div class="card">' +
-        '<b style="display:block;margin-bottom:10px">المظهر والألوان</b>' +
-        '<div class="set" style="margin-bottom:12px"><span class="grow">الوضع الداكن<small>مريح للقراءة الليلية</small></span>' +
+        '<b style="display:flex;align-items:center;gap:7px;margin-bottom:10px">' + uiIcon(theme === 'dark' ? 'moon' : 'sun', 18) + 'المظهر والأجواء</b>' +
+        '<div class="set" style="margin-bottom:12px"><span class="grow">الوضع الداكن<small>مرصد منتصف الليل المريح للعين</small></span>' +
           '<label class="switch"><input type="checkbox" ' + (theme === 'dark' ? 'checked' : '') + ' onchange="toggleTheme()"><span class="sw"></span></label></div>' +
-        '<small style="display:block;margin-bottom:8px">سمة الخلفية والرصيف العائم</small>' +
+        '<small style="display:block;margin-bottom:8px">سمة الألوان والرصيف العائم</small>' +
         '<div class="row-wrap">' + JMT_BGS.map(function (b) {
           return '<button type="button" class="pill ' + (bg === b[0] ? 'on' : '') + '" onclick="jmtBg(\'' + b[0] + '\')">' + b[1] + '</button>';
         }).join('') + '</div>' +
       '</div>' +
       '<div class="card">' +
-        '<b style="display:block;margin-bottom:4px">النسخ الاحتياطي والاستعادة</b>' +
+        '<b style="display:flex;align-items:center;gap:7px;margin-bottom:4px">' + uiIcon('archive', 18) + 'النسخ الاحتياطي والاستعادة</b>' +
         '<small style="display:block;margin-bottom:10px">احفظ كل محاضراتك وبطاقاتك وأخطائك وملفات PDF في ملف واحد دون إنترنت.</small>' +
-        '<button type="button" class="btn" style="margin-bottom:8px" onclick="exportFullBackupZip()">تصدير نسخة كاملة مع PDF (ZIP)</button>' +
+        '<button type="button" class="btn" style="margin-bottom:8px" onclick="exportFullBackupZip()">' + uiIcon('download', 16) + 'تصدير نسخة كاملة مع PDF (ZIP)</button>' +
         '<div class="row">' +
           '<button type="button" class="btn g sm" onclick="exportBackupJson()">بيانات فقط (JSON)</button>' +
-          '<button type="button" class="btn g sm" onclick="openRestorePicker()">استعادة نسخة</button>' +
+          '<button type="button" class="btn g sm" onclick="openRestorePicker()">' + uiIcon('upload', 15) + 'استعادة نسخة</button>' +
         '</div>' +
       '</div>' +
       '<div class="ui-row-group">' +
-        '<button type="button" class="ui-row" onclick="jmtRefreshApp()"><span class="grow"><b>تحديث التطبيق</b><small>تفريغ الكاش وجلب آخر نسخة</small></span>' + uiChevronSvg() + '</button>' +
-        '<button type="button" class="ui-row" onclick="requestAppExit()"><span class="grow"><b>إغلاق التطبيق</b><small>الخروج الآمن من الجلسة الحالية</small></span>' + uiChevronSvg() + '</button>' +
-        '<button type="button" class="ui-row" onclick="logout()"><span class="grow"><b style="color:var(--bad)">تسجيل الخروج</b><small>العودة إلى شاشة الدخول</small></span>' + uiChevronSvg() + '</button>' +
+        '<button type="button" class="ui-row" onclick="jmtRefreshApp()"><span class="tile-ic">' + uiIcon('refresh', 18) + '</span><span class="grow"><b>تحديث التطبيق</b><small>تفريغ الكاش وجلب آخر نسخة</small></span>' + uiChevronSvg() + '</button>' +
+        '<button type="button" class="ui-row" onclick="requestAppExit()"><span class="tile-ic bronze">' + uiIcon('power', 18) + '</span><span class="grow"><b>إغلاق التطبيق</b><small>الخروج الآمن من الجلسة الحالية</small></span>' + uiChevronSvg() + '</button>' +
+        '<button type="button" class="ui-row" onclick="logout()"><span class="tile-ic" style="background:var(--bad-soft);color:var(--bad)">' + uiIcon('logout', 18) + '</span><span class="grow"><b style="color:var(--bad)">تسجيل الخروج</b><small>العودة إلى شاشة الدخول</small></span>' + uiChevronSvg() + '</button>' +
       '</div>';
   }
 
@@ -153,10 +161,10 @@ function jmtTestGroq() {
         if (!r.ok) { st.textContent = 'فشل (' + r.status + '): ' + ((j.error && j.error.message) || ''); return; }
         var ids = (j.data || []).map(function (x) { return x.id; });
         var m = ($('jm-model').value || '').trim() || APP_CONFIG.GROQ_MODEL;
-        st.textContent = '✅ الاتصال ناجح' + (ids.indexOf(m) > -1 ? ' والنموذج متاح' : ' — النموذج «' + m + '» غير متوفر في حسابك');
+        st.textContent = 'الاتصال ناجح ✓' + (ids.indexOf(m) > -1 ? ' والنموذج متاح' : ' — النموذج «' + m + '» غير متوفر في حسابك');
       });
     })
-    .catch(function () { st.textContent = '❌ تعذّر الوصول للشبكة'; });
+    .catch(function () { st.textContent = 'تعذّر الوصول للشبكة'; });
 }
 
 function renderVoiceSettingsCard(voice) {
@@ -170,15 +178,15 @@ function renderVoiceSettingsCard(voice) {
   var isGemini = cfg.engine !== 'browser';
 
   return '<div class="card">' +
-    '<div class="hd" style="margin-bottom:8px"><b>الصوت وأصوات Gemini الحديثة</b>' +
-      '<span class="chip ' + (st.ready && st.mode !== 'browser' ? 'ok' : (st.mode === 'fallback' ? '' : 'ok')) + '">' +
-      (st.mode === 'gateway' ? '☁️ Gateway' : st.mode === 'direct' ? '✨ Gemini' : st.mode === 'browser' ? '📱 أوفلاين' : '⚠ يحتاج مفتاح') +
+    '<div class="hd" style="margin-bottom:8px"><b style="display:flex;align-items:center;gap:6px">' + uiIcon('headphones', 18) + 'الصوت وأصوات Gemini الحديثة</b>' +
+      '<span class="chip ' + (st.ready ? 'ok' : 'warn') + '">' +
+      (st.mode === 'gateway' ? 'Gateway' : st.mode === 'direct' ? 'Gemini' : st.mode === 'browser' ? 'أوفلاين' : 'يحتاج مفتاح') +
       '</span></div>' +
     '<div class="set" style="margin-bottom:10px"><span class="grow">الرد الصوتي التلقائي<small>ينطق المساعد ردوده تلقائياً</small></span>' +
       '<label class="switch"><input type="checkbox" ' + (voice ? 'checked' : '') + ' onchange="jmtVoice(this.checked)"><span class="sw"></span></label></div>' +
     '<div class="row-wrap" style="margin-bottom:8px">' +
-      '<button type="button" class="pill ' + (isGemini ? 'on' : '') + '" onclick="jmtTtsSet(JMT_KEYS.ttsEngine,\'gemini\')">✨ أصوات Gemini الحديثة</button>' +
-      '<button type="button" class="pill ' + (!isGemini ? 'on' : '') + '" onclick="jmtTtsSet(JMT_KEYS.ttsEngine,\'browser\')">📱 صوت المتصفح (أوفلاين)</button>' +
+      '<button type="button" class="pill ' + (isGemini ? 'on' : '') + '" onclick="jmtTtsSet(JMT_KEYS.ttsEngine,\'gemini\')">أصوات Gemini الحديثة</button>' +
+      '<button type="button" class="pill ' + (!isGemini ? 'on' : '') + '" onclick="jmtTtsSet(JMT_KEYS.ttsEngine,\'browser\')">صوت المتصفح (أوفلاين)</button>' +
     '</div>' +
     '<small style="display:block;margin-bottom:10px;color:var(--m)">' + esc(st.label) + '</small>' +
     (isGemini
@@ -204,12 +212,12 @@ function renderVoiceSettingsCard(voice) {
         '</select>') +
         '<div id="jm-tts-st" style="font-size:12px;min-height:18px;margin-bottom:8px;color:var(--a)"></div>' +
         '<div class="row-wrap">' +
-          '<button type="button" class="btn sm" onclick="jmtTtsPreview()">🔊 تجربة الصوت</button>' +
-          '<button type="button" class="btn g sm" onclick="stopSpeaking()">⏹ إيقاف</button>' +
-          (!st.ready ? '<button type="button" class="btn g sm" onclick="openTool(\'ai\')">🔑 مفتاح Gemini</button>' : '') +
-          (cacheN ? '<button type="button" class="btn g sm" onclick="jmtClearTtsCache()">🧹 مسح الكاش (' + cacheN + ')</button>' : '') +
+          '<button type="button" class="btn sm" onclick="jmtTtsPreview()">' + uiIcon('speaker', 15) + 'تجربة الصوت</button>' +
+          '<button type="button" class="btn g sm" onclick="stopSpeaking()">' + uiIcon('stop', 14) + 'إيقاف</button>' +
+          (!st.ready ? '<button type="button" class="btn g sm" onclick="openTool(\'ai\')">' + uiIcon('key', 14) + 'مفتاح Gemini</button>' : '') +
+          (cacheN ? '<button type="button" class="btn g sm" onclick="jmtClearTtsCache()">' + uiIcon('broom', 14) + 'مسح الكاش (' + cacheN + ')</button>' : '') +
         '</div>'
-      : '<button type="button" class="btn g sm" onclick="speakText(\'مرحباً بك في جامعتي، أنا مساعدك الدراسي الذكي.\',null,{forceBrowser:true})">🔊 تجربة صوت المتصفح</button>') +
+      : '<button type="button" class="btn g sm" onclick="speakText(\'مرحباً بك في جامعتي، أنا مساعدك الدراسي الذكي.\',null,{forceBrowser:true})">' + uiIcon('speaker', 15) + 'تجربة صوت المتصفح</button>') +
   '</div>';
 }
 

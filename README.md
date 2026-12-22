@@ -1,4 +1,4 @@
-# جامعتي OS — الإصدار المفكّك v66 (النهضة المعمارية للواجهة + رسوم حصرية + رصيف عائم)
+# جامعتي OS — الإصدار المفكّك v67 (الياقوت الإيجي والنحاس + صور كل بوابة + رموز ثنائية الطبقة)
 
 تم تفكيك التطبيق بالكامل إلى وحدات مستقلة بحيث يمكن إصلاح أو تطوير أي قسم أو تبويب أو أداة دون لمس باقي الملفات.
 
@@ -7,18 +7,19 @@
 ### الهيكل والـ PWA
 - `index.html`: الهيكل النظيف فقط (Topbar + View + Floating Pill Dock + Overlays + Modal Root).
 - `manifest.json`: تعريف تطبيق PWA مع الأيقونات الحقيقية (`icon-192.png`, `icon-512.png`).
-- `assets/art/`: الرسوم التحريرية الحصرية المحسّنة للعمل أوفلاين (`hero-sanctuary.jpg`, `auth-library.jpg`, `tools-atelier.jpg`, `empty-desk.jpg`).
-- `sw.js`: Service Worker (`jami3ati-v66`) يخزّن جميع الملفات المفككة والأيقونات والرسوم + إشعارات الجوال التفاعلية للمنبّه (`notificationclick`, `snooze`, `dismiss`).
+- `assets/art/`: 12 لوحة تحريرية حصرية محسّنة للأوفلاين لكل بوابة وقسم (`hero-sanctuary`, `auth-library`, `portal-subjects`, `portal-assistant`, `portal-profile`, `portal-podcast`, `tools-atelier`, `empty-desk`, `cat-study`, `cat-plan`, `cat-studio`, `cat-focus`).
+- `sw.js`: Service Worker (`jami3ati-v67`) يخزّن جميع الملفات المفككة والأيقونات والرسوم + إشعارات الجوال التفاعلية للمنبّه (`notificationclick`, `snooze`, `dismiss`).
 
 ### الأنماط (CSS)
-- `css/tokens.css`: الهوية المعمارية الدافئة (Warm Alabaster / Obsidian Ink) ومتغيّرات الرصيف العائم.
+- `css/tokens.css`: الهوية الملكية (Silk Ivory & Royal Aegean Sapphire + Champagne Brass / Midnight Observatory) + 4 أجواء اختيارية متناسقة.
 - `css/layout.css`: التناسب التام مع الشاشة (`100dvh`/`100vw`)، الملمس الورقي الدقيق، ورصيف التنقل الزجاجي العائم + `safe-area-inset`.
-- `css/components.css`: البطاقات، الأزرار، الحقول، التنبيهات، ونافذة تأكيد الخروج.
-- `css/views.css`: أنماط المصادقة المعمارية، البانر التحريري، الأتيليه، المواد، قارئ PDF، المحادثة، الاختبار، الأدوات، ووضع الصوت.
+- `css/components.css`: البطاقات، الأزرار، الرموز ثنائية الطبقة (`.ui-ico`)، الحقول، التنبيهات، ونافذة تأكيد الخروج.
+- `css/views.css`: أنماط المصادقة المعمارية، البوابات المصوّرة، بطاقات الفئات، المواد، البودكاست، قارئ PDF، المحادثة، الاختبار، والأدوات.
 
 ### النواة والخدمات (Core & Services)
 - `js/core/config.js`: إعدادات التطبيق (خالٍ من أي مفاتيح سرية).
 - `js/core/utils.js`: أدوات التنسيق، Markdown، Toast، نافذة التأكيد، ومزامنة ألوان شريط النظام (`theme-color`).
+- `js/core/ui-icons.js`: مكتبة رموز sculptural duotone SVG عالية الجودة خالية من الإيموجي العادية.
 - `js/core/ui-art.js`: رسوم SVG ناعمة (مخطط مساحي انسيابي، حلقة التقدّم، ميدالية الحرف، الحالة الفارغة الفنية، والأسهم التحريرية).
 - `js/core/storage.js`: IndexedDB (`kv`, `pdfs`, `files`) + عزل الحسابات + مزامنة Supabase.
 - `js/core/router.js`: التنقل بين التبويبات الخمسة (`اليوم` | `موادي` | `المساعد` | `الأدوات` | `حسابي`) + زر الرجوع في أندرويد + نافذة تأكيد الخروج.

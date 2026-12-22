@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jami3ati-v66';
+const CACHE_NAME = 'jami3ati-v67';
 const ASSETS = [
   './',
   './index.html',
@@ -9,12 +9,21 @@ const ASSETS = [
   './assets/art/auth-library.jpg',
   './assets/art/tools-atelier.jpg',
   './assets/art/empty-desk.jpg',
+  './assets/art/portal-subjects.jpg',
+  './assets/art/portal-assistant.jpg',
+  './assets/art/portal-profile.jpg',
+  './assets/art/portal-podcast.jpg',
+  './assets/art/cat-study.jpg',
+  './assets/art/cat-plan.jpg',
+  './assets/art/cat-studio.jpg',
+  './assets/art/cat-focus.jpg',
   './css/tokens.css',
   './css/layout.css',
   './css/components.css',
   './css/views.css',
   './js/core/config.js',
   './js/core/utils.js',
+  './js/core/ui-icons.js',
   './js/core/ui-art.js',
   './js/core/storage.js',
   './js/services/sync-engine.js',
