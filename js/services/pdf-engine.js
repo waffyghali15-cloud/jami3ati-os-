@@ -293,6 +293,7 @@ function pdfCleanup() {
   PDF_VIEWER.pdfId = null;
   PDF_VIEWER.rendering = false;
   PDF_VIEWER.pendingPage = null;
+  if (typeof PDF_PRO !== 'undefined') PDF_PRO.tool = 'none';
 }
 
 async function loadPdfIntoViewer(pdfIdOrBlob) {
@@ -342,7 +343,22 @@ async function renderPdfPageToCanvas(pageNum, canvasId, stageId) {
     var vp = pg.getViewport({ scale: Math.min(cssScale * dpr, maxR) });
     canvas.width = Math.floor(vp.width);
     canvas.height = Math.floor(vp.height);
+
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+
     var cssW = Math.round(vp1.width * cssScale), cssH = Math.round(vp1.height * cssScale);
+    if (typeof PDF_PRO !== 'undefined' && PDF_PRO.crop && typeof cropCanvasMargins === 'function') {
+      var cropped = cropCanvasMargins(canvas);
+      if (cropped && cropped.cropped && canvas.width > 0) {
+        var aspect = canvas.height / canvas.width;
+        cssW = Math.round((isFs ? Math.min(availW, availH / aspect) : availW) * PDF_VIEWER.zoom);
+        cssH = Math.round(cssW * aspect);
+      }
+    }
+
     stage.dir = 'ltr';
     canvas.style.setProperty('width', cssW + 'px', 'important');
     canvas.style.setProperty('height', cssH + 'px', 'important');
@@ -350,14 +366,19 @@ async function renderPdfPageToCanvas(pageNum, canvasId, stageId) {
     canvas.style.setProperty('min-height', cssH + 'px', 'important');
     canvas.style.setProperty('max-width', 'none', 'important');
     canvas.style.setProperty('max-height', 'none', 'important');
+    var wrap = canvas.parentElement;
+    if (wrap && wrap.classList && wrap.classList.contains('pdf-page-wrap')) {
+      wrap.style.width = cssW + 'px';
+      wrap.style.height = cssH + 'px';
+    }
 
-    var ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    await pg.render({ canvasContext: ctx, viewport: vp }).promise;
-
-    stage.classList.toggle('night', !!PDF_VIEWER.night);
+    if (typeof pdfApplyReadMode === 'function') pdfApplyReadMode(stage);
+    else stage.classList.toggle('night', !!PDF_VIEWER.night);
     if (typeof PdfGestures !== 'undefined') PdfGestures.attach(stage, canvas);
+    var curLecId = (typeof CUR !== 'undefined' && CUR && CUR.id) ? CUR.id : '';
+    if (typeof pdfRenderOverlayMarks === 'function') pdfRenderOverlayMarks(curLecId, n);
+    if (typeof pdfBindAnnotationLayer === 'function') pdfBindAnnotationLayer(curLecId);
+    if (typeof pdfHighlightActiveThumb === 'function') pdfHighlightActiveThumb(n);
     var zl = $('pdf-zoom-lbl');
     if (zl) zl.textContent = Math.round(PDF_VIEWER.zoom * 100) + '%';
   } catch (e) {
@@ -388,30 +409,37 @@ async function openStandalonePdfReader(file) {
   try {
     ldSet(35, 'تحميل القارئ…');
     PDF_VIEWER.zoom = 1.0;
-    PDF_VIEWER.night = document.documentElement.getAttribute('data-theme') === 'dark';
+    if (typeof CUR !== 'undefined') CUR = null;
+    if (typeof PDF_PRO !== 'undefined') {
+      PDF_PRO.tool = 'none';
+      PDF_PRO.thumbsOpen = false;
+    }
     await loadPdfIntoViewer(file);
     ldHide();
 
     var N = PDF_VIEWER.numPages;
-    openOv(
-      '<div class="ov-head">' +
-        '<button type="button" class="x-btn danger" onclick="closeOv()">✕ خروج</button>' +
-        '<b>📖 ' + esc(file.name) + '</b>' +
-        '<button type="button" class="x-btn" onclick="downloadBlobFile(window._standalonePdfFile, window._standalonePdfFile.name)" title="تصدير">⬇️</button>' +
-      '</div>' +
-      '<div class="ov-body">' +
-        '<div class="pdf-toolbar">' +
+    var tbHtml = (typeof pdfBuildProToolbar === 'function')
+      ? pdfBuildProToolbar('')
+      : ('<div class="pdf-toolbar">' +
           '<button type="button" class="tb-btn" onclick="pdfZoomBy(-0.2)">−</button>' +
           '<button type="button" class="tb-btn" onclick="pdfZoomReset()"><span id="pdf-zoom-lbl">100%</span></button>' +
           '<button type="button" class="tb-btn" onclick="pdfZoomBy(0.2)">+</button>' +
-          '<button type="button" class="tb-btn" onclick="pdfToggleNight()">🌓 ليلي</button>' +
-        '</div>' +
-        '<div id="pdf-stage" class="pdf-stage"><canvas id="pdf-canvas"></canvas></div>' +
+          '<button type="button" class="tb-btn" onclick="pdfToggleNight()">ليلي</button>' +
+        '</div>');
+    openOv(
+      '<div class="ov-head">' +
+        '<button type="button" class="x-btn danger" onclick="closeOv()">✕ خروج</button>' +
+        '<b style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(file.name) + '</b>' +
+        '<button type="button" class="x-btn" onclick="downloadBlobFile(window._standalonePdfFile, window._standalonePdfFile.name)" title="تصدير">⬇️</button>' +
+      '</div>' +
+      '<div class="ov-body" style="padding:8px">' +
+        tbHtml +
+        '<div id="pdf-stage" class="pdf-stage"><div class="pdf-page-wrap"><canvas id="pdf-canvas"></canvas><div id="pdf-ann-layer" class="pdf-ann-layer"></div></div></div>' +
       '</div>' +
       '<div class="pgbar">' +
         '<button type="button" class="x-btn" onclick="standalonePdfGo(PDF_VIEWER.page+1)">›</button>' +
         '<input type="range" id="sp-r" min="1" max="' + N + '" value="1" oninput="standalonePdfGo(+this.value)">' +
-        '<span class="tm" id="sp-n">1 / ' + N + '</span>' +
+        '<span class="tm" id="sp-n" dir="ltr">1 / ' + N + '</span>' +
         '<button type="button" class="x-btn" onclick="standalonePdfGo(PDF_VIEWER.page-1)">‹</button>' +
       '</div>'
     );
@@ -441,6 +469,7 @@ function pdfZoomReset() {
 }
 
 function pdfToggleNight() {
+  if (typeof pdfCycleReadMode === 'function') { pdfCycleReadMode(); return; }
   PDF_VIEWER.night = !PDF_VIEWER.night;
   var st = $('pdf-stage');
   if (st) st.classList.toggle('night', PDF_VIEWER.night);

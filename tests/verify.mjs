@@ -452,7 +452,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v64'") && sw.includes('./js/tools/attendance.js'), 'SW v64 bump or attendance.js precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v65'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js'), 'SW v65 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -553,4 +553,46 @@ assert.equal(replaced.lectures[0].id, 'L9');
 assert(syncSrc.includes('errorLog: Array.isArray(d.errorLog)') && syncSrc.includes('comparisons: Array.isArray(d.comparisons)'), 'sync pushAll missing errorLog/comparisons');
 assert(syncSrc.includes('stats.errorLog') && syncSrc.includes('stats.comparisons'), 'sync pullAll missing errorLog/comparisons');
 
-console.log('PASS 4: All runtime regression, v57–v64 tests OK!');
+// 4o. v65 Pro PDF Reader tests
+ctx.PDF_VIEWER = { doc: null, pdfId: null, page: 1, numPages: 0, zoom: 1.0, night: false };
+vm.runInContext(fs.readFileSync(path.join(root, 'js/services/pdf-pro.js'), 'utf8'), ctx);
+assert.deepEqual(Object.keys(ctx.PDF_HL_COLORS), ['yellow', 'green', 'red', 'blue'], 'Must have 4 semantic highlight colors');
+
+// Auto Margin Crop: white 200x300 page with centered dark ink box (40..160, 60..240)
+const W = 200, H = 300;
+const rgba = new Uint8Array(W * H * 4).fill(255);
+for (let y = 60; y <= 240; y++) {
+  for (let x = 40; x <= 160; x++) {
+    const i = (y * W + x) * 4;
+    rgba[i] = 20; rgba[i + 1] = 20; rgba[i + 2] = 20; rgba[i + 3] = 255;
+  }
+}
+const bCrop = ctx.detectContentBounds(rgba, W, H, { step: 4, pad: 8 });
+assert.equal(bCrop.cropped, true, 'Expected margin crop on wide white borders');
+assert(bCrop.savedPct >= 40 && bCrop.x <= 40 && bCrop.y <= 60 && bCrop.w < W && bCrop.h < H, 'Invalid crop rectangle');
+
+// Blank page & tight page should NOT crop
+const blank = new Uint8Array(W * H * 4).fill(255);
+assert.equal(ctx.detectContentBounds(blank, W, H, { step: 4 }).cropped, false, 'Blank page must not crop');
+const fullInk = new Uint8Array(W * H * 4).fill(30);
+for (let i = 3; i < fullInk.length; i += 4) fullInk[i] = 255;
+assert.equal(ctx.detectContentBounds(fullInk, W, H, { step: 4 }).cropped, false, 'Tight full-bleed page must not crop');
+
+// Sticky Notes & 4-color Semantic Highlights coexist with legacy l.hl['1:0']
+const proLec = { id: 'LP1', title: 'القلب', subject: 'تشريح 2', hl: { '1:0': 1 }, pages: [{ n: 1, text: 'مقدمة' }] };
+v64Data.lectures.push(proLec);
+const note1 = ctx.pdfAddNote('LP1', 2, 'مهم جداً للامتحان النهائي', 'red');
+assert(note1 && ctx.pdfNotesForPage(proLec, 2).length === 1);
+ctx.pdfUpdateNote('LP1', note1.id, 'سؤال متوقع في الفحص', 'yellow');
+assert.equal(ctx.pdfNotesForPage(proLec, 2)[0].color, 'yellow');
+const mark1 = ctx.pdfAddMark('LP1', { page: 2, color: 'red', text: 'تعريف الصمام', rect: { x: 0.1, y: 0.2, w: 0.5, h: 0.1 } });
+assert(mark1 && ctx.pdfMarksForPage(proLec, 2).length === 1);
+assert.equal(proLec.hl['1:0'], 1, 'Legacy paragraph highlight must remain intact');
+const mdAnn = ctx.pdfAnnotationsMarkdown(proLec);
+assert(mdAnn.includes('## صفحة 2') && mdAnn.includes('امتحاني / خطير') && mdAnn.includes('سؤال متوقع في الفحص'), 'Annotations Markdown export invalid');
+assert.equal(ctx.pdfDeleteNote('LP1', note1.id), true);
+assert.equal(ctx.pdfDeleteMark('LP1', mark1.id), true);
+assert.equal(ctx.pdfNotesForPage(proLec, 2).length, 0);
+assert.equal(ctx.pdfMarksForPage(proLec, 2).length, 0);
+
+console.log('PASS 4: All runtime regression, v57–v65 tests OK!');
