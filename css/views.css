@@ -416,21 +416,7 @@
 .jt-tm { position: absolute; inset: 0; display: grid; place-items: center; font-size: 38px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .jw-i { float: left; width: 60px; height: 60px; object-fit: cover; border-radius: 10px; margin: 0 10px 6px 0; }
 
-#jt-ring {
-  position: absolute;
-  inset: 0;
-  z-index: 70;
-  background: var(--bg);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 24px;
-  text-align: center;
-}
-#jt-ring .row { width: 100%; }
-.jt-rb { font-size: 76px; }
+/* (تم استبدال #jt-ring القديم بشاشة الرنين السينمائية .al-ring-screen بالأسفل) */
 
 #vm {
   position: absolute;
@@ -674,4 +660,200 @@
   margin-bottom: 10px;
   box-shadow: var(--shadow-sm);
 }
+
+/* --- المنبّه الذكي الحديث (v62) --- */
+.al-hero {
+  background: linear-gradient(145deg, #1b1815 0%, #3a1d11 60%, #7d331a 100%);
+  color: #fff;
+  border-radius: 22px;
+  padding: 18px 16px 14px;
+  margin-bottom: 11px;
+  border: 1px solid rgba(246, 213, 142, 0.2);
+  box-shadow: 0 12px 28px rgba(20, 17, 15, 0.26);
+}
+.al-hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.al-clock { font-size: 38px; font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 4px; }
+.al-clock small { font-size: 16px; font-weight: 600; color: #f6d58e; opacity: 0.9; }
+.al-date { font-size: 12px; color: rgba(255, 244, 224, 0.8); margin-top: 4px; }
+.al-ns-btn {
+  border: 1px solid rgba(246, 213, 142, 0.28);
+  background: rgba(255, 244, 224, 0.1);
+  color: #fdecc8;
+  border-radius: 12px;
+  padding: 7px 11px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.al-next {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 244, 224, 0.14);
+  font-size: 12px;
+  color: rgba(255, 244, 224, 0.88);
+}
+.al-notif {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 14px;
+  padding: 9px 12px;
+  margin-bottom: 11px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+}
+.al-notif.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.al-notif.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.al-notif.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+
+.al-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 14px;
+  margin-bottom: 10px;
+  box-shadow: var(--shadow-sm);
+  transition: opacity 0.2s, border-color 0.2s;
+}
+.al-card.off { opacity: 0.62; }
+.al-card-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.al-time-box { flex: 1; min-width: 0; cursor: pointer; }
+.al-time { font-size: 30px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--ink); text-align: right; unicode-bidi: plaintext; }
+.al-meta { font-size: 12.5px; color: var(--mut); margin-top: 2px; font-weight: 600; }
+.al-day-dots { display: flex; gap: 5px; margin-top: 9px; }
+.al-day-dots i {
+  font-style: normal;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--c2);
+  color: var(--mut);
+}
+.al-day-dots i.on { background: var(--a-soft); color: var(--b); }
+.al-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+.al-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.al-acts .pill { font-size: 11px; padding: 5px 10px; }
+.al-acts .al-del { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 28%, var(--line)); }
+
+.al-nap-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.al-nap-tile {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 16px;
+  padding: 15px 12px;
+  text-align: right;
+  box-shadow: var(--shadow-sm);
+}
+.al-nap-tile:active { transform: scale(0.97); border-color: var(--b); }
+.al-nap-tile b { display: block; font-size: 15px; font-weight: 800; color: var(--b); margin-bottom: 2px; }
+.al-nap-tile small { font-size: 11px; color: var(--mut); }
+
+.al-ed-time-wrap { text-align: center; margin-bottom: 12px; }
+.al-ed-time {
+  font-size: 34px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: var(--card);
+  color: var(--ink);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 20px;
+  padding: 10px 14px;
+  direction: ltr;
+  text-align: center;
+  width: 100%;
+  max-width: 310px;
+}
+.al-days-pick { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.al-days-pick button {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  background: var(--bg-elev);
+  color: var(--mut);
+  font-weight: 700;
+  font-size: 12.5px;
+}
+.al-days-pick button.on { background: var(--b); border-color: var(--b); color: #fff; }
+
+/* شاشة الرنين السينمائية */
+.al-ring-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 85;
+  background: radial-gradient(circle at 50% 30%, #4c2112 0%, #161311 72%);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 18px;
+  text-align: center;
+  overflow-y: auto;
+}
+.al-ring-halo {
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(246, 213, 142, 0.14);
+  animation: alHalo 1.6s ease-out infinite;
+  margin-bottom: 14px;
+}
+.al-ring-core {
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 40px;
+  background: linear-gradient(145deg, #d4714e, #9a381b);
+  box-shadow: 0 8px 24px rgba(184, 83, 50, 0.45);
+}
+@keyframes alHalo {
+  0% { box-shadow: 0 0 0 0 rgba(246, 213, 142, 0.45); }
+  100% { box-shadow: 0 0 0 38px rgba(246, 213, 142, 0); }
+}
+.al-ring-time { font-size: 52px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; color: #fdecc8; }
+.al-chal {
+  width: 100%;
+  max-width: 340px;
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 18px;
+  background: rgba(255, 248, 235, 0.08);
+  border: 1px solid rgba(246, 213, 142, 0.25);
+}
+.al-chal small { color: #f6d58e; display: block; margin-bottom: 6px; font-weight: 600; }
+.al-chal-q { font-size: 22px; font-weight: 800; color: #fff; margin-bottom: 10px; }
+.al-chal-phrase { font-size: 16px; font-weight: 700; color: #fdecc8; margin-bottom: 10px; }
+
+/* وضع السرير الليلي OLED */
+.al-nightstand {
+  position: absolute;
+  inset: 0;
+  z-index: 88;
+  background: #080706;
+  color: #e5b357;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  cursor: pointer;
+}
+.al-ns-clock { font-size: 76px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; opacity: 0.92; }
+.al-ns-date { font-size: 16px; color: rgba(229, 179, 87, 0.72); }
+.al-ns-next { font-size: 14px; color: rgba(229, 179, 87, 0.85); margin-top: 14px; padding: 8px 16px; border-radius: 99px; border: 1px solid rgba(229, 179, 87, 0.24); }
+.al-ns-hint { position: absolute; bottom: 28px; font-size: 11.5px; color: rgba(229, 179, 87, 0.42); }
+
 

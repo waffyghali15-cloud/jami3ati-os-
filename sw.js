@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jami3ati-v61';
+const CACHE_NAME = 'jami3ati-v62';
 const ASSETS = [
   './',
   './index.html',
@@ -83,4 +83,75 @@ self.addEventListener('fetch', (event) => {
       })
       .catch(() => caches.match(req))
   );
+});
+
+/* --- إشعارات الجوال التفاعلية للمنبّه (غفوة / إيقاف / فتح مباشر) --- */
+self.addEventListener('notificationclick', (event) => {
+  const notif = event.notification;
+  const data = (notif && notif.data) || {};
+  const action = event.action || 'open';
+  notif.close();
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      if (clients.length) {
+        const target = clients[0];
+        target.postMessage({
+          type: 'JMT_ALARM_ACTION',
+          action: action,
+          id: data.id || '',
+          snoozeMin: Number(data.snoozeMin) || 5,
+          label: data.label || ''
+        });
+        if (action !== 'dismiss' && target.focus) return target.focus();
+        return undefined;
+      }
+      if (action === 'dismiss') return undefined;
+      if (action === 'snooze') {
+        const min = Number(data.snoozeMin) || 5;
+        const snoozeAt = Date.now() + min * 60000;
+        const title = '💤 غفوة ' + min + ' دقائق: ' + (data.label || 'منبّه جامعتي');
+        const opts = {
+          body: 'تم تأجيل المنبّه — اضغط لفتح التطبيق',
+          icon: './icon-192.png',
+          badge: './icon-192.png',
+          tag: 'jmt-alarm-' + (data.id || 'snooze'),
+          renotify: true,
+          data: Object.assign({}, data, { snoozeAt })
+        };
+        if (typeof TimestampTrigger !== 'undefined' && 'showTrigger' in Notification.prototype) {
+          opts.showTrigger = new TimestampTrigger(snoozeAt);
+        }
+        return self.registration.showNotification(title, opts);
+      }
+      if (self.clients.openWindow) return self.clients.openWindow('./');
+      return undefined;
+    })
+  );
+});
+
+self.addEventListener('message', (event) => {
+  const msg = event.data || {};
+  if (!msg || !self.registration || !self.registration.showNotification) return;
+
+  if (msg.type === 'JMT_SHOW_NOTIFICATION' && msg.title) {
+    event.waitUntil(
+      self.registration.showNotification(msg.title, msg.options || {})
+    );
+  } else if (msg.type === 'JMT_SCHEDULE_NOTIFICATION' && msg.title && msg.at) {
+    if (typeof TimestampTrigger !== 'undefined' && 'showTrigger' in Notification.prototype) {
+      const opts = Object.assign({}, msg.options || {}, {
+        showTrigger: new TimestampTrigger(Number(msg.at))
+      });
+      event.waitUntil(
+        self.registration.showNotification(msg.title, opts).catch(() => {})
+      );
+    }
+  } else if (msg.type === 'JMT_CANCEL_NOTIFICATION' && msg.tag && self.registration.getNotifications) {
+    event.waitUntil(
+      self.registration.getNotifications({ tag: msg.tag, includeTriggered: true }).then((list) => {
+        list.forEach((n) => n.close());
+      }).catch(() => {})
+    );
+  }
 });

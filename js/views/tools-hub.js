@@ -46,7 +46,7 @@ var TOOLS_CATALOG = [
   { id: 'wiki', group: 'studio', tone: 'slate', title: 'ويكيبيديا', sub: 'بحث علمي وحفظ كمراجع', render: function () { cWiki(); } },
 
   { id: 'timer', group: 'focus', tone: '', title: 'مؤقت التركيز', sub: 'بومودورو 25/5 و50/10', render: function () { cTimer(); } },
-  { id: 'alarm', group: 'focus', tone: 'bronze', title: 'المنبّه', sub: 'منبهات دراسية يومية ومؤقتة', render: function () { cAlarm(); } },
+  { id: 'alarm', group: 'focus', tone: 'bronze', title: 'المنبّه الذكي', sub: 'إشعارات الجوال · نغمات · تحديات · قيلولة', render: function () { cAlarm(); } },
   { id: 'calc', group: 'focus', tone: 'slate', title: 'حاسبة علمية', sub: 'دوال مثلثية ولوغاريتمات وسجل', render: function () { cCalc(); } },
   { id: 'ai', group: 'focus', tone: 'sage', title: 'مزوّدو الذكاء', sub: 'Groq وGemini وCerebras وOpenRouter', render: function () { cAi(); } }
 ];
