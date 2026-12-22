@@ -1,7 +1,7 @@
 /* ============================================================================
    تبويب المواد (Subjects Grid + Subject Detail + CRUD)
 ============================================================================ */
-var jmtSubjOpen = null, jmtKeep = 0, jmtSubjList = [], jmtFrm = null;
+var jmtSubjOpen = null, jmtSubjTab = 'lecs', jmtKeep = 0, jmtSubjList = [], jmtFrm = null;
 
 var JMT_SJ_COLORS = ['#4361ee', '#0d9488', '#d97706', '#dc2626', '#7c3aed', '#db2777', '#059669', '#0284c7', '#ea580c', '#475569'];
 var JMT_SJ_ICONS = {
@@ -128,7 +128,7 @@ function jmtSjSearch(q) {
   lecSearch(q);
 }
 
-function jmtOpenSubj(i) { var s = jmtSubjList[i]; if (!s) return; jmtSubjOpen = s.name; render(); }
+function jmtOpenSubj(i) { var s = jmtSubjList[i]; if (!s) return; jmtSubjOpen = s.name; jmtSubjTab = 'lecs'; render(); }
 function jmtSubjBack() { jmtSubjOpen = null; render(); }
 
 function jmtDocThumb(color) {
@@ -146,10 +146,16 @@ function jmtLecRow(l, color) {
     '<button type="button" class="lc-x" aria-label="حذف" onclick="event.stopPropagation();delLecture(\'' + id + '\')">' + jmtIc('trash', 17) + '</button></div>';
 }
 
+function jmtSubjectTestQuick(subj) {
+  if (typeof TS !== 'undefined') { TS.mode = 'subject'; TS.sub = subj; }
+  openTool('tests');
+}
+
 function jmtVSubject() {
   var name = jmtSubjOpen, s = null;
   jmtSubjects().forEach(function (x) { if (x.name === name) s = x; });
   if (!s) { jmtSubjOpen = null; return vLectures(); }
+  var d = getData(), ek = ea(name);
 
   setTopbar(
     name,
@@ -159,6 +165,7 @@ function jmtVSubject() {
 
   var m = jmtSjMeta(name), st = jmtSjStats(s), ex = jmtNextExam(s);
   var lecs = s.lecs.slice().sort(function (a, b) { return a.title.localeCompare(b.title, 'ar', { numeric: true }) || a.created - b.created; });
+  var att = (typeof attCalc === 'function') ? attCalc(name) : null;
 
   /* البحث عن آخر موضع استماع محفوظ في هذه المادة لعرض زر المتابعة */
   var resumeLec = null, resumeProg = null;
@@ -185,6 +192,56 @@ function jmtVSubject() {
       '<span class="sj-pod-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' +
     '</button>';
 
+  var seg =
+    '<div class="seg" style="margin-bottom:14px">' +
+      '<button type="button" class="' + (jmtSubjTab === 'lecs' ? 'on' : '') + '" onclick="jmtSubjTab=\'lecs\';jmtVSubject()">المحاضرات</button>' +
+      '<button type="button" class="' + (jmtSubjTab === 'att' ? 'on' : '') + '" onclick="jmtSubjTab=\'att\';jmtVSubject()">الحضور والجدول' + (att && (att.level === 'danger' || att.level === 'deprived') && att.absentCount > 0 ? ' •' : '') + '</button>' +
+      '<button type="button" class="' + (jmtSubjTab === 'stats' ? 'on' : '') + '" onclick="jmtSubjTab=\'stats\';jmtVSubject()">الملخص والأداء</button>' +
+    '</div>';
+
+  var tabBody = '';
+  if (jmtSubjTab === 'att') {
+    tabBody = (typeof renderSubjectAttendanceCard === 'function' ? renderSubjectAttendanceCard(name) : '') +
+      (typeof renderSubjectWeeklyCard === 'function' ? renderSubjectWeeklyCard(name) : '');
+  } else if (jmtSubjTab === 'stats') {
+    var subjRes = (d.results || []).filter(function (r) { return r.subject === name; });
+    var avgScore = subjRes.length ? Math.round(subjRes.reduce(function (a, r) { return a + (+r.pct || 0); }, 0) / subjRes.length) : null;
+    var wkMin = (typeof subjectWeeklyMinutes === 'function') ? subjectWeeklyMinutes(name, 7) : 0;
+    var subjDue = (typeof dueCards === 'function') ? dueCards().filter(function (c) { return c.subject === name; }).length : 0;
+    var upExams = s.exams.filter(isUpcoming).sort(function (a, b) { return examTs(a) - examTs(b); });
+    tabBody =
+      '<div class="ch-kpis">' +
+        '<div><b>' + (avgScore == null ? '—' : avgScore + '%') + '</b>متوسط الاختبارات</div>' +
+        '<div><b>' + st.pct + '%</b>نسبة القراءة</div>' +
+        '<div><b>' + wkMin + ' د</b>مذاكرة الأسبوع</div>' +
+        '<div><b>' + subjDue + '</b>بطاقة مستحقة</div>' +
+      '</div>' +
+      (att ? '<div class="card" style="cursor:pointer" onclick="jmtSubjTab=\'att\';jmtVSubject()">' +
+        '<div class="hd" style="margin-bottom:4px"><b style="font-size:14px">حالة الغياب والحرمان</b><span class="chip ' + att.chipCls + '">' + att.label + '</span></div>' +
+        '<small>' + att.absentCount + ' من ' + att.maxAllowed + ' غياب مسموح · متبقّي ' + att.remaining + '</small>' +
+        '<div class="att-bar ' + att.level + '" style="margin-top:8px"><i style="width:' + att.pct + '%"></i></div></div>' : '') +
+      '<div class="sec-lbl"><span>الامتحانات القادمة</span><span>' + upExams.length + '</span></div>' +
+      (upExams.length
+        ? upExams.map(function (e) {
+          return '<div class="it"><span class="grow"><b>' + esc(e.kind || 'امتحان') + ' · ' + esc(name) + '</b><small>' + fmtDate(e.date) + (e.time ? ' · ' + fmtTime(e.time) : '') + (e.hall ? ' · ' + esc(e.hall) : '') + '</small></span><span class="chip warn">' + fullCd(e.date, e.time) + '</span></div>';
+        }).join('')
+        : '<div class="box"><small>لا توجد امتحانات قادمة مسجّلة لهذه المادة.</small></div>') +
+      '<div class="sec-lbl"><span>إجراءات المادة</span></div>' +
+      '<div class="qa-grid">' +
+        '<button type="button" class="qa-tile" onclick="jmtSubjectTestQuick(decodeURIComponent(\'' + ek + '\'))"><span><b>اختبار المادة</b><small>أسئلة فورية ومخصّصة</small></span></button>' +
+        '<button type="button" class="qa-tile" onclick="openSubjectTimer(decodeURIComponent(\'' + ek + '\'))"><span><b>مؤقّت تركيز</b><small>تُحسب ساعاتك للمادة</small></span></button>' +
+        '<button type="button" class="qa-tile" onclick="openMasteryMap(jmtSubjOpen)"><span><b>خطة الإنقاذ</b><small>خريطة المواضيع والإتقان</small></span></button>' +
+        '<button type="button" class="qa-tile" onclick="openTool(\'oral\')"><span><b>امتحان شفهي</b><small>محاكاة لجنة صوتية</small></span></button>' +
+      '</div>';
+  } else {
+    tabBody =
+      '<div class="row" style="margin-bottom:14px">' +
+        '<button type="button" class="btn" onclick="jmtAddLec()">' + jmtIc('plus', 17) + 'إضافة محاضرة</button>' +
+        '<button type="button" class="btn g" onclick="openMasteryMap(jmtSubjOpen)">مواضيع المادة</button>' +
+      '</div>' +
+      (lecs.length ? '<div class="sec-lbl"><span>محاضرات المادة</span><span>' + lecs.length + '</span></div>' + lecs.map(function (l) { return jmtLecRow(l, m.color); }).join('') : '<div class="empty">' + jmtIc(m.icon, 44) + '<br>لا محاضرات في هذه المادة بعد</div>');
+  }
+
   $('view').innerHTML =
     '<div class="sj-banner" style="background:linear-gradient(150deg,' + m.color + ',' + jmtShade(m.color, 0.58) + ')">' +
       '<span class="sj-wm" style="top:-24px">' + jmtIc(m.icon, 160) + '</span>' +
@@ -194,11 +251,8 @@ function jmtVSubject() {
       (ex ? '<span class="sj-ex static">' + ex + '</span>' : '') + '</div>' +
     '</div>' +
     podCta +
-    '<div class="row" style="margin-bottom:14px">' +
-      '<button type="button" class="btn" onclick="jmtAddLec()">' + jmtIc('plus', 17) + 'إضافة محاضرة</button>' +
-      '<button type="button" class="btn g" onclick="openMasteryMap(jmtSubjOpen)">مواضيع المادة</button>' +
-    '</div>' +
-    (lecs.length ? '<div class="sec-lbl"><span>محاضرات المادة</span><span>' + lecs.length + '</span></div>' + lecs.map(function (l) { return jmtLecRow(l, m.color); }).join('') : '<div class="empty">' + jmtIc(m.icon, 44) + '<br>لا محاضرات في هذه المادة بعد</div>');
+    seg +
+    tabBody;
 }
 
 function jmtAddLec() {
@@ -248,6 +302,7 @@ function jmtSubjSave() {
     d.exams.forEach(function (e) { if (e.subject === old) e.subject = name; });
     d.weekly.forEach(function (w) { if (w.subject === old) w.subject = name; });
     ['myQuestions', 'results', 'cards', 'hw', 'concepts', 'quizAttempts', 'chats'].forEach(function (k) { (d[k] || []).forEach(function (x) { if (x && x.subject === old) x.subject = name; }); });
+    if (typeof attRenameSubject === 'function') attRenameSubject(old, name);
     delete d.subjectMeta[old];
     if (typeof SyncEngine !== 'undefined' && SyncEngine.trackDelete) SyncEngine.trackDelete('subject', old);
     jmtSubjOpen = name;

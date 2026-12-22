@@ -100,6 +100,8 @@ function emptyUserData() {
     badges: {},
     goal: 100,
     revN: 0,
+    attendance: {},
+    studyLog: [],
     updatedAt: Date.now()
   };
 }
@@ -111,6 +113,8 @@ function getData() {
   if (!d.cards) d.cards = [];
   if (!d.subjectMeta) d.subjectMeta = {};
   if (!d.activity) d.activity = {};
+  if (!d.attendance || typeof d.attendance !== 'object') d.attendance = {};
+  if (!Array.isArray(d.studyLog)) d.studyLog = [];
   return d;
 }
 

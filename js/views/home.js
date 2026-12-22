@@ -79,6 +79,24 @@ function vHome() {
       '<div class="bar"><i style="width:' + top.readiness + '%"></i></div></div>';
   })();
 
+  var attWarnHtml = (function () {
+    if (typeof attCalc !== 'function') return '';
+    var risky = knownSubjects().map(attCalc).filter(function (s) {
+      return (s.level === 'danger' || s.level === 'deprived') && s.absentCount > 0;
+    }).sort(function (a, b) {
+      return (a.level === 'deprived' ? -1 : 0) - (b.level === 'deprived' ? -1 : 0) || (a.remaining - b.remaining);
+    });
+    if (!risky.length) return '';
+    var top = risky[0];
+    var msg = top.level === 'deprived'
+      ? ('تجاوزت حدّ الغياب المسموح (' + top.absentCount + '/' + top.maxAllowed + ')')
+      : (top.remaining === 0 ? 'على حافة الحرمان — الغياب القادم حرمان!' : 'متبقّي غياب واحد فقط قبل الحرمان');
+    return '<div class="card att-home-warn" style="cursor:pointer" onclick="openSubjectScheduleTab(decodeURIComponent(\'' + ea(top.subject) + '\'))">' +
+      '<div class="hd" style="margin-bottom:4px"><b>تنبيه غياب: ' + esc(top.subject) + '</b><span class="chip bad">' + (risky.length > 1 ? risky.length + ' مواد' : top.label) + '</span></div>' +
+      '<small>' + msg + ' — اضغط لإدارة الحضور والجدول</small>' +
+      '<div class="att-bar ' + top.level + '" style="margin-top:8px"><i style="width:' + top.pct + '%"></i></div></div>';
+  })();
+
   $('view').innerHTML =
     '<div class="hd" style="margin-bottom:12px">' +
       '<div><small>' + greet + '</small><h1>' + esc(u.name.split(' ')[0]) + '</h1></div>' +
@@ -92,6 +110,8 @@ function vHome() {
       '<div><b>' + d.lectures.length + '</b>محاضرة</div>' +
       '<div><b>' + (avg === null ? '—' : avg + '%') + '</b>متوسط النتائج</div>' +
     '</div>' +
+
+    attWarnHtml +
 
     (last
       ? '<div class="card" style="cursor:pointer" onclick="viewLecture(\'' + last.id + '\')">' +

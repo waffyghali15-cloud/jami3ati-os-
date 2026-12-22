@@ -211,8 +211,8 @@
 .sf-icons { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
 .sf-icons button { aspect-ratio: 1; border: 1.5px solid var(--line); background: var(--card); border-radius: 11px; color: var(--ink); display: grid; place-items: center; }
 .sf-icons button.on { border-color: var(--b); background: var(--c2); color: var(--b); }
-.sf-cols { display: flex; flex-wrap: wrap; gap: 9px; }
-.sf-cols button { width: 32px; height: 32px; border-radius: 50%; border: 3px solid transparent; outline: 1.5px solid var(--line); }
+.sf-cols { display: grid; grid-template-columns: repeat(5, 34px); justify-content: start; gap: 10px; }
+.sf-cols button { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; outline: 1.5px solid var(--line); }
 .sf-cols button.on { border-color: var(--card); outline: 2.5px solid var(--b); }
 
 /* قارئ PDF المدمج */
@@ -856,4 +856,309 @@
 .al-ns-next { font-size: 14px; color: rgba(229, 179, 87, 0.85); margin-top: 14px; padding: 8px 16px; border-radius: 99px; border: 1px solid rgba(229, 179, 87, 0.24); }
 .al-ns-hint { position: absolute; bottom: 28px; font-size: 11.5px; color: rgba(229, 179, 87, 0.42); }
 
+/* ============================================================================
+   v63 — الدوام الأسبوعي الملوّن + عدّاد الغياب والحرمان + حقيبة المادة + ساعات المذاكرة
+============================================================================ */
+.wk-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.wk-days button {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink-2);
+  border-radius: 13px;
+  padding: 8px 2px 7px;
+  min-height: 0;
+  line-height: 1.15;
+  font-weight: 700;
+  font-size: 13.5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-shadow: var(--shadow-sm);
+  transition: background 0.16s var(--ease), color 0.16s, border-color 0.16s, transform 0.12s;
+}
+.wk-days button:active { transform: scale(0.95); }
+.wk-days button.today { border-color: color-mix(in srgb, var(--b) 55%, var(--line)); }
+.wk-days button.on {
+  background: linear-gradient(180deg, var(--a), var(--b));
+  border-color: var(--b);
+  color: #fff;
+}
+.wk-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--b); display: block; }
+.wk-days button.on .wk-dot { background: #fff; }
+.wk-dot.empty { opacity: 0; }
 
+.wk-slot {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--b);
+  border-radius: 16px;
+  padding: 13px;
+  margin-bottom: 10px;
+  box-shadow: var(--shadow-sm);
+}
+.wk-slot.lab { border-inline-start-color: var(--ok); }
+.wk-slot.theory { border-inline-start-color: var(--b); }
+.wk-slot.compact { padding: 11px 12px; }
+.wk-slot-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wk-slot-top b { font-size: 14.5px; color: var(--ink); min-width: 0; }
+.wk-kind {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  flex: none;
+}
+.wk-kind.theory { background: var(--a-soft); color: var(--b); }
+.wk-kind.lab { background: var(--ok-soft); color: var(--ok); }
+.wk-time {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wk-slot-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 7px;
+  font-size: 12px;
+  color: var(--mut);
+}
+.wk-slot-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.wk-slot-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+.wk-slot-acts .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  font-size: 11.5px;
+}
+.wk-slot-acts .pill.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.wk-slot-acts .pill.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+.wk-slot-acts .pill svg { fill: none; stroke: currentColor; stroke-width: 1.9; }
+
+.wk-grid-all {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+@media (max-width: 340px) {
+  .wk-grid-all { grid-template-columns: 1fr; }
+}
+.wk-day-col {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 10px;
+  box-shadow: var(--shadow-sm);
+}
+.wk-day-col.today { border-color: color-mix(in srgb, var(--b) 55%, var(--line)); }
+.wk-day-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 7px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.wk-day-hd b { font-size: 13px; color: var(--ink); }
+.wk-day-hd small { font-size: 10.5px; }
+.wk-mini {
+  width: 100%;
+  text-align: right;
+  border: 0;
+  border-inline-start: 3px solid var(--b);
+  background: var(--c2);
+  border-radius: 9px;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wk-mini:last-child { margin-bottom: 0; }
+.wk-mini.lab { border-inline-start-color: var(--ok); background: var(--ok-soft); }
+.wk-mini.theory { border-inline-start-color: var(--b); background: var(--a-soft); }
+.wk-mini b { font-size: 12px; color: var(--ink); line-height: 1.3; }
+.wk-mini small { font-size: 10.5px; color: var(--ink-2); }
+
+/* بطاقة الغياب والحرمان */
+.att-card { padding: 14px; }
+.att-card.lvl-danger, .att-card.lvl-deprived, .att-home-warn {
+  border-color: color-mix(in srgb, var(--bad) 36%, var(--line));
+}
+.att-card.lvl-warn {
+  border-color: color-mix(in srgb, var(--warn) 38%, var(--line));
+}
+.att-home-warn {
+  background: linear-gradient(135deg, var(--bad-soft) 0%, var(--card) 70%);
+}
+.att-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.att-title-wrap { min-width: 0; flex: 1; }
+.att-title-wrap b { display: block; font-size: 15px; color: var(--ink); }
+.att-title-wrap small { display: block; margin-top: 2px; }
+.att-bar-wrap { margin-top: 10px; }
+.att-bar {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--c3);
+  overflow: hidden;
+}
+.att-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.28s var(--ease);
+}
+.att-bar.safe i { background: var(--ok); }
+.att-bar.warn i { background: var(--warn); }
+.att-bar.danger i, .att-bar.deprived i { background: var(--bad); }
+.att-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+  font-size: 11.5px;
+}
+.att-rem { font-weight: 700; }
+.att-rem.safe { color: var(--ok); }
+.att-rem.warn { color: var(--warn); }
+.att-rem.danger, .att-rem.deprived { color: var(--bad); }
+.att-counts { color: var(--mut); }
+.att-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 11px;
+}
+.att-act {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 8px 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--c2);
+  color: var(--ink);
+  transition: transform 0.12s var(--ease);
+}
+.att-act:active { transform: scale(0.95); }
+.att-act.abs { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+.att-act.late { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.att-act.exc { background: var(--info-soft); color: var(--info); border-color: transparent; }
+.att-act.prs { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.att-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+.att-foot .pill { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; padding: 5px 10px; }
+.att-hist { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.att-hist-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--c2);
+}
+.att-hist-row .del {
+  border: 0;
+  background: transparent;
+  color: var(--bad);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0;
+}
+.att-hist-row .del:active { background: var(--bad-soft); }
+.att-hist-row .del svg { fill: none; stroke: currentColor; stroke-width: 1.9; }
+
+/* مؤشرات حقيبة المادة */
+.ch-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.ch-kpis > div {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 10px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--mut);
+  box-shadow: var(--shadow-sm);
+}
+.ch-kpis b {
+  display: block;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 2px;
+}
+
+/* تقرير ساعات المذاكرة */
+.sh-row { margin-bottom: 12px; }
+.sh-row:last-child { margin-bottom: 0; }
+.sh-row-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.sh-row-hd b { font-size: 13.5px; color: var(--ink); }
+.sh-bar {
+  height: 10px;
+  border-radius: 99px;
+  background: var(--c2);
+  overflow: hidden;
+}
+.sh-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.3s var(--ease);
+}
