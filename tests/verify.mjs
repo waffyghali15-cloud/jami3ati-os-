@@ -452,7 +452,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v65'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js'), 'SW v65 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v65-1'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js'), 'SW v65.1 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -595,4 +595,49 @@ assert.equal(ctx.pdfDeleteMark('LP1', mark1.id), true);
 assert.equal(ctx.pdfNotesForPage(proLec, 2).length, 0);
 assert.equal(ctx.pdfMarksForPage(proLec, 2).length, 0);
 
-console.log('PASS 4: All runtime regression, v57–v65 tests OK!');
+// 4p. v65.1 Smart Highlight Erase, Undo, Clear & AI Priority Context tests
+// Undo restores deleted mark
+const undone = ctx.pdfUndoLastMark('LP1');
+assert(undone && ctx.pdfMarksForPage(proLec, 2).length === 1, 'Undo must restore deleted highlight');
+
+// Paragraph highlight add/recolor/erase syncs legacy l.hl['p:i']
+proLec.pages = [{ n: 1, text: 'الفقرة الأولى تعريف مهم\nالفقرة الثانية مثال تطبيقي\nالفقرة الثالثة سؤال امتحاني' }];
+delete proLec.hl['1:0'];
+ctx.PDF_PRO.tool = 'hl';
+const tAdd = ctx.pdfToggleParaMark('LP1', 1, 1, 'الفقرة الثانية مثال تطبيقي', 'green');
+assert.equal(tAdd.action, 'added');
+assert.equal(proLec.hl['1:1'], 1, 'Must sync legacy highlight key on para mark');
+const tRec = ctx.pdfToggleParaMark('LP1', 1, 1, 'الفقرة الثانية مثال تطبيقي', 'red');
+assert.equal(tRec.action, 'recolored');
+assert.equal(ctx.pdfMarksForPage(proLec, 1)[0].color, 'red');
+ctx.PDF_PRO.tool = 'erase';
+const tEr = ctx.pdfToggleParaMark('LP1', 1, 1, 'الفقرة الثانية مثال تطبيقي', 'red');
+assert.equal(tEr.action, 'erased');
+assert.equal(proLec.hl['1:1'], undefined, 'Must remove legacy key when para mark erased');
+ctx.pdfUndoLastMark('LP1');
+assert.equal(proLec.hl['1:1'], 1, 'Undo must also restore legacy key');
+
+// AI Priority Context ordering: red (exam) > yellow (def) > green (example) > blue (link) + legacy p:i
+proLec.hl['1:0'] = 1; // legacy paragraph 0 -> yellow weight 3
+ctx.pdfAddMark('LP1', { page: 1, color: 'blue', text: 'رابط إضافي', paraIdx: 2 });
+ctx.pdfAddNote('LP1', 1, 'الدكتور شدد على هذه النقطة', 'red');
+const aiCtx = ctx.getLectureHighlightedContext(proLec, 2000);
+assert(aiCtx.count >= 4 && aiCtx.examCount >= 2 && aiCtx.noteCount === 1, 'AI highlight digest counts invalid');
+assert(aiCtx.items[0].color === 'red', 'Exam/red highlights must have highest AI priority');
+assert(aiCtx.text.includes('أعطِها الأولوية القصوى') && aiCtx.text.includes('الدكتور شدد على هذه النقطة'), 'AI priority block malformed');
+
+// Clear page marks clears only that page; clear all clears everything except notes when includeNotes=false
+assert(ctx.pdfClearPageMarks('LP1', 1) >= 2);
+assert.equal(ctx.pdfMarksForPage(proLec, 1).length, 0);
+assert.equal(ctx.pdfMarksForPage(proLec, 2).length, 1, 'Clearing page 1 must keep page 2 marks');
+ctx.pdfClearAllMarks('LP1', false);
+assert.equal(proLec.hl._marks.length, 0);
+assert.equal(proLec.hl._notes.length, 1, 'Clearing marks without includeNotes must keep sticky notes');
+
+// Verify AI hooks exist in lectures.js, tests.js, and study-pipeline.js
+const lecSrc = fs.readFileSync(path.join(root, 'js/views/lectures.js'), 'utf8');
+const testsSrc = fs.readFileSync(path.join(root, 'js/tools/tests.js'), 'utf8');
+const pipeSrc = fs.readFileSync(path.join(root, 'js/services/study-pipeline.js'), 'utf8');
+assert(lecSrc.includes('getLectureHighlightedContext') && testsSrc.includes('getLectureHighlightedContext') && pipeSrc.includes('getLectureHighlightedContext'), 'Missing AI highlight priority hook');
+
+console.log('PASS 4: All runtime regression, v57–v65.1 tests OK!');

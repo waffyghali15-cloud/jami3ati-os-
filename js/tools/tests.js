@@ -64,15 +64,18 @@ async function genQs(l, n, onP) {
   var sz = ch.map(function (s) { return s.reduce(function (b, p) { return b + p.text.length; }, 0); });
   var tot = sz.reduce(function (a, b) { return a + b; }, 0) || 1;
 
+  var hlCtx = (typeof getLectureHighlightedContext === 'function') ? getLectureHighlightedContext(l, 2200) : { count: 0, text: '' };
+  var hlInstr = hlCtx.count ? ' أعطِ الأولوية القصوى لتوليد أسئلة من المقاطع والملاحظات التي علّمها الطالب بنفسه (خصوصاً المصنّفة امتحاني/خطير ومهم).' : '';
+
   for (var idx = 0; idx < ch.length; idx++) {
     var k = Math.max(1, Math.min(12, Math.round(n * sz[idx] / tot)));
     if (onP) onP(idx, ch.length);
-    var txt = ch[idx].map(function (p) { return '[صفحة ' + p.n + ']\n' + p.text; }).join('\n\n');
+    var txt = (idx === 0 && hlCtx.text ? (hlCtx.text + '\n\n') : '') + ch[idx].map(function (p) { return '[صفحة ' + p.n + ']\n' + p.text; }).join('\n\n');
     try {
       var raw = await callGroqMessages([
-        { role: 'system', content: 'أنت أستاذ جامعي صارم. من نص محاضرة «' + l.title + '» (' + l.subject + ') فقط ولّد ' + k + ' أسئلة اختيار من متعدد صعبة تتطلب فهماً وتحليلاً، بمموّهات قوية، دون أي معلومة من خارج النص. imp: 3 الأهم، 2 مهم، 1 محتمل. أرجع JSON فقط: [{"q":"","o":["","","",""],"a":0,"e":"تعليل من النص","imp":3,"pg":1,"t":"الموضوع"}]' },
+        { role: 'system', content: 'أنت أستاذ جامعي صارم. من نص محاضرة «' + l.title + '» (' + l.subject + ') فقط ولّد ' + k + ' أسئلة اختيار من متعدد صعبة تتطلب فهماً وتحليلاً، بمموّهات قوية، دون أي معلومة من خارج النص.' + hlInstr + ' imp: 3 الأهم، 2 مهم، 1 محتمل. أرجع JSON فقط: [{"q":"","o":["","","",""],"a":0,"e":"تعليل من النص","imp":3,"pg":1,"t":"الموضوع"}]' },
         { role: 'user', content: txt }
-      ], 0.4, Math.min(3800, 260 * k + 400), { cache: 1 });
+      ], 0.4, Math.min(3800, 260 * k + 400), { cache: hlCtx.count ? 0 : 1 });
       salvageJsonObjects(raw).forEach(function (x) {
         if (!x || !x.q || !Array.isArray(x.o) || x.o.length < 3) return;
         var a = parseInt(x.a, 10);
