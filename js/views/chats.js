@@ -6,12 +6,12 @@ var CH = null, CQ = '';
 function vChats() {
   setTopbar(
     'المحادثات الذكية',
-    '<button type="button" class="tb-btn" onclick="go(\'home\')">← رجوع</button>',
+    '<button type="button" class="tb-btn" onclick="go(\'home\')">← الرئيسية</button>',
     '<button type="button" class="tb-btn" onclick="newChat()">＋ جديدة</button>'
   );
   $('view').innerHTML =
-    '<button type="button" class="btn" onclick="newChat()">＋ محادثة جديدة</button>' +
-    '<input class="in" style="margin:10px 0" placeholder="🔍 بحث في المحادثات…" value="' + esc(CQ) + '" oninput="CQ=this.value;chatList()">' +
+    '<input class="in" style="margin-bottom:10px" placeholder="ابحث في المحادثات…" value="' + esc(CQ) + '" oninput="CQ=this.value;chatList()">' +
+    '<button type="button" class="btn" style="margin-bottom:6px" onclick="newChat()">محادثة ذكية جديدة</button>' +
     '<div id="cl"></div>';
   chatList();
 }
@@ -27,12 +27,13 @@ function chatList() {
   });
   var ks = ['اليوم', 'أمس', 'آخر 7 أيام', 'أقدم'].filter(function (k) { return g[k]; });
   $('cl').innerHTML = ks.length ? ks.map(function (k) {
-    return '<h3>' + k + '</h3>' + g[k].map(function (c) {
+    return '<div class="sec-lbl"><span>' + k + '</span><span>' + g[k].length + '</span></div>' + g[k].map(function (c) {
       return '<div class="it" style="cursor:pointer" onclick="openChat(\'' + c.id + '\')">' +
-        '<span class="grow"><b>' + esc(c.title) + '</b><small>' + esc((c.messages[c.messages.length - 1].content || '').replace(/\n/g, ' ').slice(0, 60)) + '</small></span>' +
-        '<button type="button" class="del" onclick="event.stopPropagation();delChat(\'' + c.id + '\')">🗑</button></div>';
+        '<span class="chat-ic" aria-hidden="true">✻</span>' +
+        '<span class="grow"><b>' + esc(c.title) + '</b><small>' + esc((c.messages[c.messages.length - 1].content || '').replace(/\n/g, ' ').slice(0, 62)) + '</small></span>' +
+        '<button type="button" class="del" onclick="event.stopPropagation();delChat(\'' + c.id + '\')" aria-label="حذف">✕</button></div>';
     }).join('');
-  }).join('') : '<div class="empty"><span class="mk" style="font-size:38px">✻</span><br>ابدأ محادثتك الأولى</div>';
+  }).join('') : '<div class="empty" style="margin-top:12px"><span class="mk" style="font-size:36px">✻</span><br>ابدأ محادثتك الأولى مع المساعد الدراسي</div>';
 }
 
 function newChat() {

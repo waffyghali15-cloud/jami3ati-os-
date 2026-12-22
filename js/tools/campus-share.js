@@ -158,7 +158,7 @@ function renderPodcastHtml() {
       '<button type="button" class="pill ' + (podMode === 'duo' ? 'on' : '') + '" onclick="CS_STATE.podMode=\'duo\';cCampus()">👥 حوار مذيعين (NotebookLM)</button>' +
       '<button type="button" class="pill ' + (podMode === 'solo' ? 'on' : '') + '" onclick="CS_STATE.podMode=\'solo\';cCampus()">🎙️ مقدّم واحد</button>' +
     '</div>' +
-    '<button type="button" class="btn" style="margin-bottom:8px;background:linear-gradient(135deg,#312e81,#7c3aed,#b9532f)" onclick="openSubjectPodcast(\'' + esc(cur.subject) + '\',\'' + esc(cur.id) + '\')">🎧 فتح الاستوديو الكامل داخل المادة (حرفي + متابعة + تحميل الكل)</button>' +
+    '<button type="button" class="btn" style="margin-bottom:8px;background:linear-gradient(135deg,#1c1917,#431c0d,#8f3a1f);border:1px solid rgba(240,196,108,.24)" onclick="openSubjectPodcast(\'' + esc(cur.subject) + '\',\'' + esc(cur.id) + '\')">فتح الاستوديو الكامل داخل المادة (حرفي + متابعة + تحميل الكل)</button>' +
     '<button type="button" class="btn g" onclick="generateLecturePodcast(\'' + esc(cur.id) + '\')">✨ ' + (cur.audioScript ? 'إعادة توليد حلقة البودكاست' : 'ولّد حلقة البودكاست الآن') + '</button>' +
   '</div>' +
   (cur && cur.audioScript
