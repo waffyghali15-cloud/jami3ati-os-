@@ -338,7 +338,7 @@ textarea.in { resize: vertical; min-height: 84px; line-height: 1.7; }
 
 #tt {
   position: absolute;
-  top: calc(14px + env(safe-area-inset-top, 0px));
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
   inset-inline: 16px;
   z-index: 95;
   background: var(--ink);
@@ -351,6 +351,7 @@ textarea.in { resize: vertical; min-height: 84px; line-height: 1.7; }
   line-height: 1.6;
   box-shadow: var(--shadow-lg);
   text-align: center;
+  pointer-events: none;
 }
 #tt.show { display: block; animation: fadeSlide 0.22s var(--ease); }
 

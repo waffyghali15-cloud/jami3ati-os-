@@ -456,14 +456,17 @@ async function lecPage(id, n, fromSlider) {
 
   if (l.pdfId) {
     if (!$('pdf-canvas')) {
+      var proTb = (typeof pdfBuildProToolbar === 'function')
+        ? pdfBuildProToolbar(id)
+        : ('<div id="pdf-tb" class="pdf-toolbar" style="margin-bottom:8px">' +
+            '<button type="button" class="tb-btn" onclick="pdfZoomBy(-0.2)">−</button>' +
+            '<button type="button" class="tb-btn" onclick="pdfZoomReset()"><span id="pdf-zoom-lbl">' + Math.round(PDF_VIEWER.zoom * 100) + '%</span></button>' +
+            '<button type="button" class="tb-btn" onclick="pdfZoomBy(0.2)">+</button>' +
+            '<button type="button" class="tb-btn" onclick="pdfToggleNight()">ليلي</button>' +
+            '<button type="button" class="tb-btn" onclick="togglePdfFs()">ملء الشاشة</button>' +
+          '</div>');
       $('pg-box').innerHTML = studyBar +
-        '<div id="pdf-tb" class="pdf-toolbar" style="margin-bottom:8px">' +
-          '<button type="button" class="tb-btn" onclick="pdfZoomBy(-0.2)">−</button>' +
-          '<button type="button" class="tb-btn" onclick="pdfZoomReset()"><span id="pdf-zoom-lbl">' + Math.round(PDF_VIEWER.zoom * 100) + '%</span></button>' +
-          '<button type="button" class="tb-btn" onclick="pdfZoomBy(0.2)">+</button>' +
-          '<button type="button" class="tb-btn" onclick="pdfToggleNight()">🌓</button>' +
-          '<button type="button" class="tb-btn" onclick="togglePdfFs()">⛶ ملء الشاشة</button>' +
-        '</div>' +
+        proTb +
         '<div id="pdf-fs-top" style="display:none;position:fixed;top:12px;right:12px;z-index:9999">' +
           '<button type="button" class="tb-btn" style="background:rgba(220,38,38,.92);color:#fff;padding:8px 14px;border-radius:99px" onclick="togglePdfFs(true)">✕ إنهاء</button>' +
         '</div>' +
@@ -474,7 +477,7 @@ async function lecPage(id, n, fromSlider) {
           '<button type="button" class="tb-btn" onclick="pdfZoomBy(0.2)">+</button>' +
           '<button type="button" class="tb-btn" onclick="pdfZoomBy(-0.2)">−</button>' +
         '</div>' +
-        '<div id="pdf-stage" class="pdf-stage ' + (PDF_VIEWER.night ? 'night' : '') + '" style="min-height:68vh" onclick="toggleFsHud()"><canvas id="pdf-canvas"></canvas></div>';
+        '<div id="pdf-stage" class="pdf-stage ' + (typeof PDF_PRO !== 'undefined' && PDF_PRO.mode !== 'normal' ? PDF_PRO.mode : (PDF_VIEWER.night ? 'night' : '')) + '" style="min-height:68vh" onclick="if(typeof PDF_PRO===\'undefined\'||PDF_PRO.tool===\'none\')toggleFsHud()"><div class="pdf-page-wrap"><canvas id="pdf-canvas"></canvas><div id="pdf-ann-layer" class="pdf-ann-layer"></div></div></div>';
     }
     try {
       if (!PDF_VIEWER.doc || PDF_VIEWER.pdfId !== l.pdfId) {
@@ -494,10 +497,49 @@ async function lecPage(id, n, fromSlider) {
   }
 
   var p = P[n - 1] || { n: n, text: '' };
-  $('pg-box').innerHTML = studyBar +
+  var hasPro = typeof PDF_PRO !== 'undefined' && typeof pdfNotesForPage === 'function';
+  var tNotes = hasPro ? pdfNotesForPage(l, n) : [];
+  var tMarks = hasPro ? pdfMarksForPage(l, n) : [];
+  var modeCls = (hasPro && PDF_PRO.mode === 'sepia') ? ' sepia-text' : '';
+  var txtBar = hasPro
+    ? '<div class="pdf-toolbar pdf-pro-tb" style="margin-bottom:8px">' +
+        '<button type="button" class="tb-btn" id="pdf-mode-btn" onclick="pdfCycleReadMode();lecPage(\'' + id + '\',' + n + ')">' + pdfModeLabel(PDF_PRO.mode) + '</button>' +
+        '<button type="button" class="tb-btn" onclick="pdfOpenNotesSheet(\'' + id + '\',' + n + ')">ملاحظة' + (tNotes.length ? ' ' + tNotes.length : '') + '</button>' +
+        '<button type="button" class="tb-btn" onclick="pdfOpenAnnotations(\'' + id + '\')">السجل' + ((tNotes.length + tMarks.length) ? ' (' + ((l.hl && ((l.hl._notes || []).length + (l.hl._marks || []).length)) || 0) + ')' : '') + '</button>' +
+        Object.keys(PDF_HL_COLORS).map(function (ck) {
+          var c = PDF_HL_COLORS[ck];
+          return '<button type="button" class="tb-btn" onclick="pdfAddTextPageMark(\'' + id + '\',' + n + ',\'' + ck + '\')"><i class="pdf-sw-dot" style="background:' + c.border + '"></i>' + c.label.split(' ')[0] + '</button>';
+        }).join('') +
+      '</div>'
+    : '';
+  var annCards = (tMarks.length || tNotes.length)
+    ? '<div style="margin-top:12px">' +
+        tMarks.map(function (m) {
+          var c = PDF_HL_COLORS[m.color] || PDF_HL_COLORS.yellow;
+          return '<div class="card pdf-note-card" style="border-inline-start-color:' + c.border + ';padding:10px"><small style="color:' + c.border + ';font-weight:700">' + c.label + '</small><div style="font-size:13px;margin-top:2px">' + esc(m.text || 'صفحة مميّزة') + '</div></div>';
+        }).join('') +
+        tNotes.map(function (nt) {
+          var c = PDF_HL_COLORS[nt.color] || PDF_HL_COLORS.yellow;
+          return '<div class="card pdf-note-card" style="border-inline-start-color:' + c.border + ';padding:10px"><small style="font-weight:700">ملاحظة</small><div style="font-size:13px;white-space:pre-wrap;margin-top:2px">' + esc(nt.text) + '</div></div>';
+        }).join('') +
+      '</div>'
+    : '';
+  $('pg-box').innerHTML = studyBar + txtBar +
     (l.img && n === 1 ? '<img class="lec-img" src="' + esc(l.img) + '" style="width:100%;border-radius:10px">' : '') +
-    '<div style="white-space:pre-wrap;line-height:1.85;font-size:15px;padding:10px 4px">' + esc(p.text || 'صفحة فارغة') + '</div>';
+    '<div class="pdf-text-body' + modeCls + '">' + esc(p.text || 'صفحة فارغة') + '</div>' +
+    annCards;
   $('pg-box').scrollTop = 0;
+}
+
+function pdfAddTextPageMark(id, n, color) {
+  var l = getData().lectures.find(function (x) { return x.id === id; });
+  if (!l || typeof pdfAddMark !== 'function') return;
+  var sel = (window.getSelection ? String(window.getSelection() || '').trim() : '');
+  var pText = (lecPages(l)[n - 1] && lecPages(l)[n - 1].text) || '';
+  var excerpt = sel || pText.slice(0, 140);
+  pdfAddMark(id, { page: n, color: color, text: excerpt });
+  toast('تم حفظ تظليل «' + PDF_HL_COLORS[color].label + '» ✓', 1800);
+  lecPage(id, n);
 }
 
 
