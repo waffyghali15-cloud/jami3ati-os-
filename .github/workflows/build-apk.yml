@@ -1,0 +1,71 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Capacitor dependencies
+        run: npm install
+
+      - name: Prepare web assets (www)
+        run: |
+          rm -rf www
+          mkdir -p www
+          cp index.html manifest.json icon-192.png icon-512.png www/
+          cp -r css js www/
+
+      - name: Add and sync Android platform
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Apply app icon
+        run: |
+          mkdir -p assets
+          cp icon-512.png assets/icon.png
+          npx capacitor-assets generate --android || true
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jami3ati-os-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish direct APK to Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk jami3ati-os.apk
+          if gh release view latest-apk >/dev/null 2>&1; then
+            gh release upload latest-apk jami3ati-os.apk --clobber
+          else
+            gh release create latest-apk jami3ati-os.apk --title "جامعتي OS - APK" --notes "تطبيق أندرويد مستقل ومحدّث تلقائياً"
+          fi

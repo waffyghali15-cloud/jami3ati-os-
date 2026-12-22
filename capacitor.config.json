@@ -1,0 +1,8 @@
+{
+  "appId": "com.jami3ati.os",
+  "appName": "جامعتي OS",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  }
+}
