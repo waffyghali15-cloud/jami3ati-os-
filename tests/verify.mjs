@@ -327,4 +327,43 @@ assert(setSrc.includes('JMT_SET_TAB') && setSrc.includes('عام والحساب'
 assert(homeSrc.includes('kpi-strip') && homeSrc.includes('qa-grid'), 'Refined Home hierarchy missing');
 assert(!viewsCss.includes('#4c1d95') && !campusSrc.includes('#7c3aed'), 'Legacy purple-on-dark gradient should be replaced with warm obsidian-terracotta palette');
 
-console.log('PASS 4: All runtime regression, v57–v61 tests OK!');
+// 4n. v62 Modern Alarm Engine & native SW notifications
+vm.runInContext(fs.readFileSync(path.join(root, 'js/tools/alarm.js'), 'utf8'), ctx);
+const legNorm = ctx.alNormalize({ id: 'a1', t: '07:30', l: 'محاضرة صباحية', r: 'study', on: 1 });
+assert.deepEqual([...legNorm.days], [0, 1, 2, 3, 4], 'Legacy study repeat should map to Sun-Thu [0..4]');
+assert.equal(legNorm.tone, 'sunrise', 'Default modern ringtone should be sunrise');
+assert.equal(legNorm.gradual, true, 'Default gradual crescendo should be true');
+
+// alNextOccurrence: Tue Dec 22, 2026 10:00 local -> study alarm at 07:30 should land on Wed Dec 23 07:30
+const tue10 = new Date(2026, 11, 22, 10, 0, 0).getTime();
+const nextStudy = new Date(ctx.alNextOccurrence(legNorm, tue10));
+assert.equal(nextStudy.getDate(), 23, 'Next study alarm after Tue 10:00 must be Wed 23');
+assert.equal(nextStudy.getHours(), 7);
+assert.equal(nextStudy.getMinutes(), 30);
+
+// Friday filter: Fri Dec 25, 2026 07:30 should NOT fire a Sun-Thu study alarm
+const fri0730 = new Date(2026, 11, 25, 7, 30, 0).getTime();
+assert.equal(ctx.alShouldFire(legNorm, fri0730), false, 'Study alarm must NOT fire on Friday');
+const wed0730 = new Date(2026, 11, 23, 7, 30, 0).getTime();
+assert.equal(ctx.alShouldFire(legNorm, wed0730), true, 'Study alarm must fire on Wednesday 07:30');
+// Double-fire dedup inside 65s
+assert.equal(ctx.alShouldFire(Object.assign({}, legNorm, { lastFiredAt: wed0730 - 30000 }), wed0730), false, 'Must prevent double firing within 65s');
+
+// Countdown formatting
+assert(ctx.alFormatRemaining(tue10 + 135 * 60000, tue10).includes('2 س') && ctx.alFormatRemaining(tue10 + 135 * 60000, tue10).includes('15 د'));
+
+// Math challenge solver integrity across all 3 levels
+for (const lvl of [1, 2, 3]) {
+  const ch = ctx.alGenMathChallenge(lvl);
+  assert(ch.kind === 'math' && /^-?\d+$/.test(ch.answer), `Invalid math challenge at level ${lvl}`);
+}
+
+// RFC 5545 .ics export with VALARM and RRULE
+const ics = ctx.alBuildIcs(legNorm);
+assert(ics.includes('BEGIN:VCALENDAR') && ics.includes('BEGIN:VALARM') && ics.includes('RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH'), 'Invalid .ics VALARM export');
+
+// Service worker interactive notification listeners
+assert(sw.includes("addEventListener('notificationclick'") && sw.includes("action === 'snooze'") && sw.includes("action === 'dismiss'"), 'SW interactive notification handlers missing');
+assert(sw.includes('JMT_SCHEDULE_NOTIFICATION') && sw.includes('JMT_ALARM_ACTION'), 'SW alarm messaging missing');
+
+console.log('PASS 4: All runtime regression, v57–v62 tests OK!');
