@@ -16,8 +16,8 @@ var JMT_SET_TAB = 'general';
 
 function vSettings() {
   setTopbar(
-    'الإعدادات والحساب',
-    '<button type="button" class="tb-btn" onclick="go(\'home\')">← الرئيسية</button>',
+    'حسابي والإعدادات',
+    '<button type="button" class="tb-btn" onclick="go(\'home\')">← اليوم</button>',
     ''
   );
 
@@ -76,10 +76,13 @@ function vSettings() {
       '</div>';
   } else {
     body =
-      '<div class="card">' +
-        '<div class="hd" style="margin-bottom:10px"><div><b style="font-size:16px">' + esc(u.name) + '</b><small style="display:block">' + esc(u.email) + '</small></div>' +
-          '<span class="chip ' + (u.localOnly ? 'warn' : 'ok') + '">' + (u.localOnly ? 'محلي' : 'سحابي') + '</span></div>' +
-        '<div class="kpi-strip" style="margin-bottom:12px">' +
+      '<div class="ui-profile-hero">' +
+        '<div class="ui-profile-top">' +
+          uiAvatar(u.name, 52) +
+          '<div class="grow"><b>' + esc(u.name) + '</b><small>' + esc(u.email) + '</small></div>' +
+          '<span class="chip ' + (u.localOnly ? 'warn' : 'ok') + '"><i class="sdot"></i>' + (u.localOnly ? 'محلي' : 'سحابي') + '</span>' +
+        '</div>' +
+        '<div class="kpi-strip" style="background:var(--bg-elev);margin-bottom:' + (!u.localOnly ? '12px' : '0') + '">' +
           '<div><b>' + d.lectures.length + '</b>محاضرة</div>' +
           '<div><b>' + d.chats.length + '</b>محادثة</div>' +
           '<div><b>' + d.myQuestions.length + '</b>سؤال</div>' +
@@ -90,7 +93,7 @@ function vSettings() {
         '<b style="display:block;margin-bottom:10px">المظهر والألوان</b>' +
         '<div class="set" style="margin-bottom:12px"><span class="grow">الوضع الداكن<small>مريح للقراءة الليلية</small></span>' +
           '<label class="switch"><input type="checkbox" ' + (theme === 'dark' ? 'checked' : '') + ' onchange="toggleTheme()"><span class="sw"></span></label></div>' +
-        '<small style="display:block;margin-bottom:8px">سمة الخلفية والأشرطة</small>' +
+        '<small style="display:block;margin-bottom:8px">سمة الخلفية والرصيف العائم</small>' +
         '<div class="row-wrap">' + JMT_BGS.map(function (b) {
           return '<button type="button" class="pill ' + (bg === b[0] ? 'on' : '') + '" onclick="jmtBg(\'' + b[0] + '\')">' + b[1] + '</button>';
         }).join('') + '</div>' +
@@ -104,12 +107,10 @@ function vSettings() {
           '<button type="button" class="btn g sm" onclick="openRestorePicker()">استعادة نسخة</button>' +
         '</div>' +
       '</div>' +
-      '<div class="card">' +
-        '<div class="row">' +
-          '<button type="button" class="btn g" onclick="jmtRefreshApp()">تحديث التطبيق</button>' +
-          '<button type="button" class="btn d" onclick="logout()">تسجيل الخروج</button>' +
-        '</div>' +
-        '<button type="button" class="btn g" style="margin-top:8px" onclick="requestAppExit()">إغلاق التطبيق</button>' +
+      '<div class="ui-row-group">' +
+        '<button type="button" class="ui-row" onclick="jmtRefreshApp()"><span class="grow"><b>تحديث التطبيق</b><small>تفريغ الكاش وجلب آخر نسخة</small></span>' + uiChevronSvg() + '</button>' +
+        '<button type="button" class="ui-row" onclick="requestAppExit()"><span class="grow"><b>إغلاق التطبيق</b><small>الخروج الآمن من الجلسة الحالية</small></span>' + uiChevronSvg() + '</button>' +
+        '<button type="button" class="ui-row" onclick="logout()"><span class="grow"><b style="color:var(--bad)">تسجيل الخروج</b><small>العودة إلى شاشة الدخول</small></span>' + uiChevronSvg() + '</button>' +
       '</div>';
   }
 

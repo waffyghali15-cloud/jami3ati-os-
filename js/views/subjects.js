@@ -3,7 +3,7 @@
 ============================================================================ */
 var jmtSubjOpen = null, jmtSubjTab = 'lecs', jmtKeep = 0, jmtSubjList = [], jmtFrm = null;
 
-var JMT_SJ_COLORS = ['#4361ee', '#0d9488', '#d97706', '#dc2626', '#7c3aed', '#db2777', '#059669', '#0284c7', '#ea580c', '#475569'];
+var JMT_SJ_COLORS = ['#a94a2d', '#2c6b53', '#2b557c', '#7a5438', '#9c7129', '#246b73', '#80343e', '#3e464e', '#274c63', '#566936'];
 var JMT_SJ_ICONS = {
   book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M8 8h8M8 12h6"/>',
   flask: '<path d="M9 3h6M10 3v6.5L4.6 18.4a2 2 0 0 0 1.7 3.1h11.4a2 2 0 0 0 1.7-3.1L14 9.5V3"/><path d="M7.5 15h9"/>',
@@ -94,28 +94,38 @@ function vLectures() {
   jmtSubjList = jmtSubjects();
 
   setTopbar(
-    'المواد والمحاضرات',
-    '<button type="button" class="tb-btn" onclick="go(\'home\')">← رجوع</button>',
-    '<button type="button" class="tb-btn" onclick="openStandalonePdfPicker()">📖 PDF</button>'
+    'موادي',
+    '<button type="button" class="tb-btn" onclick="go(\'home\')">← اليوم</button>',
+    '<button type="button" class="tb-btn" onclick="openStandalonePdfPicker()">PDF</button>'
   );
 
   var cards = jmtSubjList.map(function (s, i) {
     var m = jmtSjMeta(s.name), st = jmtSjStats(s), ex = jmtNextExam(s);
-    return '<button type="button" class="sj-card" style="background:linear-gradient(150deg,' + m.color + ',' + jmtShade(m.color, 0.6) + ')" onclick="jmtOpenSubj(' + i + ')">' +
+    var att = typeof attCalc === 'function' ? attCalc(s.name) : null;
+    var attWarn = att && (att.level === 'danger' || att.level === 'deprived') && att.absentCount > 0;
+    return '<button type="button" class="sj-card" style="background:linear-gradient(155deg,' + m.color + ',' + jmtShade(m.color, 0.56) + ')" onclick="jmtOpenSubj(' + i + ')">' +
       '<span class="sj-wm">' + jmtIc(m.icon, 120) + '</span>' +
       '<span class="sj-tile">' + jmtIc(m.icon, 20) + '</span>' +
-      (ex ? '<span class="sj-ex">' + ex + '</span>' : '') +
+      (ex ? '<span class="sj-ex">' + ex + '</span>' : (attWarn ? '<span class="sj-att-dot" title="تنبيه غياب"></span>' : '')) +
       '<span class="sj-name">' + esc(s.name) + '</span>' +
-      '<span class="sj-meta">' + st.n + ' محاضرة · ' + st.pages + ' صفحة</span>' +
+      '<span class="sj-meta">' + st.n + ' محاضرة · ' + st.pages + ' صفحة' + (st.pct ? ' · ' + st.pct + '%' : '') + '</span>' +
       '<span class="sj-bar"><i style="width:' + st.pct + '%"></i></span></button>';
   }).join('');
 
   $('view').innerHTML =
-    '<div class="hd"><div><small>' + jmtSubjList.length + ' مادة · ' + d.lectures.length + ' محاضرة</small></div>' +
+    '<div class="hd" style="margin-bottom:10px">' +
+      '<div><h1>موادي</h1><small>' + jmtSubjList.length + ' مادة · ' + d.lectures.length + ' محاضرة</small></div>' +
       '<div class="row" style="flex:none"><button type="button" class="btn sm" onclick="jmtSubjForm(false)">＋ مادة</button>' +
-      '<button type="button" class="btn g sm" onclick="lecForm()">＋ محاضرة</button></div></div>' +
-    '<input class="in" id="sj-q" placeholder="🔍 ابحث في كل محاضراتك…" oninput="jmtSjSearch(this.value)" style="margin-bottom:12px">' +
-    '<div id="sj-grid">' + (cards ? '<div class="sj-grid">' + cards + '</div>' : '<div class="empty">' + jmtIc('book', 44) + '<br>ابدأ بإضافة مادتك الأولى<br><small>ثم أضف محاضراتك من PDF أو نص أو صور</small></div>') + '</div>' +
+      '<button type="button" class="btn g sm" onclick="lecForm()">＋ محاضرة</button></div>' +
+    '</div>' +
+    '<input class="in" id="sj-q" placeholder="ابحث في كل محاضراتك…" oninput="jmtSjSearch(this.value)" style="margin-bottom:12px">' +
+    '<div id="sj-grid">' + (cards
+      ? '<div class="sj-grid">' + cards + '</div>'
+      : uiEmptyArt(
+          'ابدأ بإضافة مادتك الأولى',
+          'نظّم محاضراتك من PDF أو صور أو نص واستمتع بالبودكاست الكامل.',
+          '<button type="button" class="btn sm" onclick="jmtSubjForm(false)">＋ إضافة مادة</button>'
+        )) + '</div>' +
     '<div id="lec-list" style="display:none"></div>';
 }
 
@@ -239,7 +249,13 @@ function jmtVSubject() {
         '<button type="button" class="btn" onclick="jmtAddLec()">' + jmtIc('plus', 17) + 'إضافة محاضرة</button>' +
         '<button type="button" class="btn g" onclick="openMasteryMap(jmtSubjOpen)">مواضيع المادة</button>' +
       '</div>' +
-      (lecs.length ? '<div class="sec-lbl"><span>محاضرات المادة</span><span>' + lecs.length + '</span></div>' + lecs.map(function (l) { return jmtLecRow(l, m.color); }).join('') : '<div class="empty">' + jmtIc(m.icon, 44) + '<br>لا محاضرات في هذه المادة بعد</div>');
+      (lecs.length
+        ? '<div class="sec-lbl"><span>محاضرات المادة</span><span>' + lecs.length + '</span></div>' + lecs.map(function (l) { return jmtLecRow(l, m.color); }).join('')
+        : uiEmptyArt(
+            'لا محاضرات بعد',
+            'أضف ملف PDF أو صوراً أو نصاً لتبدأ القراءة والاستماع.',
+            '<button type="button" class="btn sm" onclick="jmtAddLec()">＋ إضافة محاضرة</button>'
+          ));
   }
 
   $('view').innerHTML =

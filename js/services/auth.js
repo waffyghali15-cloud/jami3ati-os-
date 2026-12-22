@@ -7,39 +7,49 @@ function showAuth() {
   $('topbar').style.display = 'none';
   $('nav').style.display = 'none';
   $('ai-fab').style.display = 'none';
+  var vw = $('view');
+  if (vw) vw.classList.add('auth-mode');
   var isL = authMode === 'login';
-  $('view').innerHTML =
-    '<div class="auth-wrap">' +
-      '<div class="logo">🎓</div>' +
-      '<h2 style="text-align:center">جامعتي OS</h2>' +
-      '<p class="m" style="text-align:center;margin-bottom:14px">رفيقك الأكاديمي الذكي مع قارئ PDF ومزامنة سحابية</p>' +
-      '<div class="seg">' +
-        '<button type="button" class="' + (isL ? 'on' : '') + '" onclick="authMode=\'login\';showAuth()">تسجيل الدخول</button>' +
-        '<button type="button" class="' + (isL ? '' : 'on') + '" onclick="authMode=\'signup\';showAuth()">إنشاء حساب</button>' +
+  vw.innerHTML =
+    '<div class="ui-auth-shell">' +
+      '<div class="ui-auth-arch">' +
+        '<img src="./assets/art/auth-library.jpg" alt="" decoding="async" onerror="this.style.display=\'none\'">' +
+        '<div class="ui-auth-scrim">' +
+          '<span class="ui-auth-eyebrow">جامعتك الافتراضية</span>' +
+          '<h1>جامعتي OS</h1>' +
+          '<p>مساحة دراسية هادئة تجمع محاضراتك، البودكاست الكامل، البطاقات الذكية، والمزامنة السحابية.</p>' +
+        '</div>' +
       '</div>' +
-      '<div class="err" id="aerr"></div><div class="ok-msg" id="aok"></div>' +
-      (isL ?
-        fld('البريد الإلكتروني', '<input class="in" id="l-email" type="email" placeholder="name@example.com">') +
-        fld('كلمة المرور', '<input class="in" id="l-pass" type="password" placeholder="••••••••" onkeydown="if(event.key===\'Enter\')doLogin()">')
-      :
-        fld('الاسم الكامل *', '<input class="in" id="s-name" placeholder="اسمك الكامل">') +
-        fld('البريد الإلكتروني *', '<input class="in" id="s-email" type="email" placeholder="name@example.com">') +
-        '<div class="row">' +
-          fld('السنة الدراسية *', '<select class="in" id="s-year"><option value="">اختر…</option><option>السنة الأولى</option><option>السنة الثانية</option><option>السنة الثالثة</option><option>السنة الرابعة</option><option>السنة الخامسة</option><option>دراسات عليا</option></select>') +
-          fld('المعدل المستهدف %', '<input class="in" id="s-goal" type="number" min="50" max="100" value="85">') +
+      '<div class="ui-auth-sheet">' +
+        '<div class="seg" style="margin-bottom:14px">' +
+          '<button type="button" class="' + (isL ? 'on' : '') + '" onclick="authMode=\'login\';showAuth()">تسجيل الدخول</button>' +
+          '<button type="button" class="' + (isL ? '' : 'on') + '" onclick="authMode=\'signup\';showAuth()">إنشاء حساب</button>' +
         '</div>' +
-        '<div class="row">' +
-          fld('الجامعة', '<input class="in" id="s-uni" placeholder="اسم الجامعة">') +
-          fld('الكلية', '<input class="in" id="s-fac" placeholder="اسم الكلية">') +
-        '</div>' +
-        fld('التخصص', '<input class="in" id="s-maj" placeholder="تخصصك الجامعي">') +
-        '<div class="row">' +
-          fld('كلمة المرور * (6+)', '<input class="in" id="s-pass" type="password">') +
-          fld('تأكيد المرور *', '<input class="in" id="s-pass2" type="password" onkeydown="if(event.key===\'Enter\')doSignup()">') +
-        '</div>'
-      ) +
-      '<button class="btn" id="auth-btn" onclick="' + (isL ? 'doLogin()' : 'doSignup()') + '">' + (isL ? 'تسجيل الدخول' : 'إنشاء الحساب') + '</button>' +
-      '<button class="btn g" style="margin-top:8px" onclick="enterGuestMode()">الدخول محلياً بدون إنترنت</button>' +
+        '<div class="err" id="aerr"></div><div class="ok-msg" id="aok"></div>' +
+        (isL ?
+          fld('البريد الإلكتروني', '<input class="in" id="l-email" type="email" dir="ltr" placeholder="name@example.com">') +
+          fld('كلمة المرور', '<input class="in" id="l-pass" type="password" dir="ltr" placeholder="••••••••" onkeydown="if(event.key===\'Enter\')doLogin()">')
+        :
+          fld('الاسم الكامل *', '<input class="in" id="s-name" placeholder="اسمك الكامل">') +
+          fld('البريد الإلكتروني *', '<input class="in" id="s-email" type="email" dir="ltr" placeholder="name@example.com">') +
+          '<div class="row">' +
+            fld('السنة الدراسية *', '<select class="in" id="s-year"><option value="">اختر…</option><option>السنة الأولى</option><option>السنة الثانية</option><option>السنة الثالثة</option><option>السنة الرابعة</option><option>السنة الخامسة</option><option>دراسات عليا</option></select>') +
+            fld('المعدل المستهدف %', '<input class="in" id="s-goal" type="number" min="50" max="100" value="85">') +
+          '</div>' +
+          '<div class="row">' +
+            fld('الجامعة', '<input class="in" id="s-uni" placeholder="اسم الجامعة">') +
+            fld('الكلية', '<input class="in" id="s-fac" placeholder="اسم الكلية">') +
+          '</div>' +
+          fld('التخصص', '<input class="in" id="s-maj" placeholder="تخصصك الجامعي">') +
+          '<div class="row">' +
+            fld('كلمة المرور * (6+)', '<input class="in" id="s-pass" type="password" dir="ltr">') +
+            fld('تأكيد المرور *', '<input class="in" id="s-pass2" type="password" dir="ltr" onkeydown="if(event.key===\'Enter\')doSignup()">') +
+          '</div>'
+        ) +
+        '<button class="btn" id="auth-btn" onclick="' + (isL ? 'doLogin()' : 'doSignup()') + '">' + (isL ? 'دخول إلى جامعتي' : 'إنشاء الحساب') + '</button>' +
+        '<button class="btn g" style="margin-top:9px" onclick="enterGuestMode()">متابعة محلياً بدون إنترنت</button>' +
+      '</div>' +
+      '<div class="ui-auth-foot">بياناتك محفوظة محلياً وتعمل دون اتصال في أي وقت</div>' +
     '</div>';
 }
 

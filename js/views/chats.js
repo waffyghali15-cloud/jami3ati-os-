@@ -5,15 +5,29 @@ var CH = null, CQ = '';
 
 function vChats() {
   setTopbar(
-    'المحادثات الذكية',
-    '<button type="button" class="tb-btn" onclick="go(\'home\')">← الرئيسية</button>',
+    'المساعد الذكي',
+    '<button type="button" class="tb-btn" onclick="go(\'home\')">← اليوم</button>',
     '<button type="button" class="tb-btn" onclick="newChat()">＋ جديدة</button>'
   );
   $('view').innerHTML =
+    '<div class="hd" style="margin-bottom:10px">' +
+      '<div><h1>المساعد الذكي</h1><small>اسأل عن محاضراتك أو خطّط أسبوعك الدراسي</small></div>' +
+      '<button type="button" class="btn sm" onclick="newChat()">محادثة جديدة</button>' +
+    '</div>' +
     '<input class="in" style="margin-bottom:10px" placeholder="ابحث في المحادثات…" value="' + esc(CQ) + '" oninput="CQ=this.value;chatList()">' +
-    '<button type="button" class="btn" style="margin-bottom:6px" onclick="newChat()">محادثة ذكية جديدة</button>' +
+    '<div class="ui-quick-chips">' +
+      '<button type="button" onclick="quickStartChat(\'ساعدني أضع خطة دراسة لهذا الأسبوع\')">خطة أسبوعية</button>' +
+      '<button type="button" onclick="quickStartChat(\'اشرح لي مفهوماً معقداً بطريقة مبسطة\')">اشرح مفهوماً</button>' +
+      '<button type="button" onclick="quickStartChat(\'اصنع لي أسئلة امتحانية تدريبية مع الحل\')">أسئلة امتحانية</button>' +
+      '<button type="button" onclick="quickStartChat(\'كيف أتغلب على التشتت وأركّز أثناء المذاكرة؟\')">تقنيات تركيز</button>' +
+    '</div>' +
     '<div id="cl"></div>';
   chatList();
+}
+
+function quickStartChat(prompt) {
+  newChat();
+  setTimeout(function () { chSend(prompt); }, 60);
 }
 
 function chatList() {
@@ -27,13 +41,20 @@ function chatList() {
   });
   var ks = ['اليوم', 'أمس', 'آخر 7 أيام', 'أقدم'].filter(function (k) { return g[k]; });
   $('cl').innerHTML = ks.length ? ks.map(function (k) {
-    return '<div class="sec-lbl"><span>' + k + '</span><span>' + g[k].length + '</span></div>' + g[k].map(function (c) {
-      return '<div class="it" style="cursor:pointer" onclick="openChat(\'' + c.id + '\')">' +
-        '<span class="chat-ic" aria-hidden="true">✻</span>' +
-        '<span class="grow"><b>' + esc(c.title) + '</b><small>' + esc((c.messages[c.messages.length - 1].content || '').replace(/\n/g, ' ').slice(0, 62)) + '</small></span>' +
-        '<button type="button" class="del" onclick="event.stopPropagation();delChat(\'' + c.id + '\')" aria-label="حذف">✕</button></div>';
-    }).join('');
-  }).join('') : '<div class="empty" style="margin-top:12px"><span class="mk" style="font-size:36px">✻</span><br>ابدأ محادثتك الأولى مع المساعد الدراسي</div>';
+    return '<div class="sec-lbl"><span>' + k + '</span><span>' + g[k].length + '</span></div>' +
+      '<div class="ui-row-group">' + g[k].map(function (c) {
+        return '<div class="ui-row" onclick="openChat(\'' + c.id + '\')">' +
+          '<span class="chat-ic" aria-hidden="true">' + uiIconSvg('<path d="M12 3l1.7 4.8L18.5 9.5l-4.8 1.7L12 16l-1.7-4.8L5.5 9.5l4.8-1.7L12 3z"/>', 17) + '</span>' +
+          '<span class="grow"><b>' + esc(c.title) + '</b><small>' + esc((c.messages[c.messages.length - 1].content || '').replace(/\n/g, ' ').slice(0, 62)) + '</small></span>' +
+          '<button type="button" class="x-btn danger" style="min-width:30px;height:30px;padding:0;border:0;background:transparent;box-shadow:none" onclick="event.stopPropagation();delChat(\'' + c.id + '\')" aria-label="حذف">✕</button>' +
+          uiChevronSvg() +
+        '</div>';
+      }).join('') + '</div>';
+  }).join('') : uiEmptyArt(
+    'ابدأ محادثتك الأولى',
+    'اسأل المساعد عن أي محاضرة أو اطلب خطة مذاكرة مخصّصة لك.',
+    '<button type="button" class="btn sm" onclick="newChat()">ابدأ محادثة</button>'
+  );
 }
 
 function newChat() {
