@@ -96,6 +96,15 @@ function vSettings() {
         }).join('') + '</div>' +
       '</div>' +
       '<div class="card">' +
+        '<b style="display:block;margin-bottom:4px">النسخ الاحتياطي والاستعادة</b>' +
+        '<small style="display:block;margin-bottom:10px">احفظ كل محاضراتك وبطاقاتك وأخطائك وملفات PDF في ملف واحد دون إنترنت.</small>' +
+        '<button type="button" class="btn" style="margin-bottom:8px" onclick="exportFullBackupZip()">تصدير نسخة كاملة مع PDF (ZIP)</button>' +
+        '<div class="row">' +
+          '<button type="button" class="btn g sm" onclick="exportBackupJson()">بيانات فقط (JSON)</button>' +
+          '<button type="button" class="btn g sm" onclick="openRestorePicker()">استعادة نسخة</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card">' +
         '<div class="row">' +
           '<button type="button" class="btn g" onclick="jmtRefreshApp()">تحديث التطبيق</button>' +
           '<button type="button" class="btn d" onclick="logout()">تسجيل الخروج</button>' +

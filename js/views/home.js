@@ -27,7 +27,10 @@ function vHome() {
   setTopbar(
     'جامعتي OS',
     '<span class="chip ' + syncCls + '"><i class="sdot"></i>' + syncTxt + '</span>',
-    '<button type="button" class="tb-btn" onclick="openStandalonePdfPicker()">PDF</button>'
+    '<div class="row" style="gap:6px;flex:none">' +
+      '<button type="button" class="tb-btn" aria-label="البحث الشامل" onclick="openGlobalSearch()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>' +
+      '<button type="button" class="tb-btn" onclick="openStandalonePdfPicker()">PDF</button>' +
+    '</div>'
   );
 
   var next = d.exams.filter(isUpcoming).sort(function (a, b) { return examTs(a) - examTs(b); })[0];

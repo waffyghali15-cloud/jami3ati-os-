@@ -208,6 +208,23 @@ function finishQuiz() {
   persistData();
   QUIZ = null;
   var wr = Q.qs.filter(function (q, i) { return Q.ans[i] !== q.a; });
+  var loggedErrs = 0;
+  try {
+    Q.qs.forEach(function (q, i) {
+      var uAns = Q.ans[i];
+      if (uAns === undefined) return;
+      var subj = (Q.sub && Q.sub !== 'عشوائي') ? Q.sub : (q.t || 'عام');
+      if (uAns === q.a) {
+        if (typeof errResolveMatching === 'function') errResolveMatching(q.q, subj);
+      } else if (typeof errRecord === 'function') {
+        errRecord({
+          subject: subj, lec: q.t || Q.title, pg: q.pg || 0,
+          q: q.q, o: q.o, a: q.a, userAns: uAns, e: q.e || '', conf: Q.conf[i] || 0
+        });
+        loggedErrs++;
+      }
+    });
+  } catch (e) {}
 
   setTopbar(
     'نتيجة الاختبار',
@@ -216,12 +233,16 @@ function finishQuiz() {
   );
   $('view').innerHTML =
     '<div class="card" style="text-align:center"><h2>النتيجة النهائية</h2><div class="score-big">' + pct + '%</div><small>' + ok + ' من ' + Q.qs.length + ' · ' + esc(Q.title) + '</small></div>' +
-    (Q.useConf ? '<div class="stat3"><div><b>' + blindSpots.length + '</b>⚠️ أخطاء واثقة</div><div><b>' + luckyGuesses.length + '</b>🎲 صواب بالتخمين</div><div><b>' + (ok - luckyGuesses.length) + '</b>✅ إتقان حقيقي</div></div>' : '') +
-    (blindSpots.length ? '<div class="card" style="border-inline-start:4px solid var(--bad)"><b>⚠️ أخطر نقاط العمى المعرفي (كنت متأكداً وأخطأت):</b>' + blindSpots.map(function (q) { return '<div style="margin-top:6px"><small><b>' + esc(q.q) + '</b><br>الصحيح: ' + esc(q.o[q.a]) + '</small></div>'; }).join('') + '</div>' : '') +
+    (Q.useConf ? '<div class="stat3"><div><b>' + blindSpots.length + '</b>أخطاء واثقة</div><div><b>' + luckyGuesses.length + '</b>صواب بالتخمين</div><div><b>' + (ok - luckyGuesses.length) + '</b>إتقان حقيقي</div></div>' : '') +
+    (loggedErrs ? '<div class="box" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><small>حُفظ <b>' + loggedErrs + '</b> خطأ تلقائياً في دفتر أخطائي</small><button type="button" class="pill" style="flex:none" onclick="openErrorLog()">افتح الدفتر</button></div>' : '') +
+    (blindSpots.length ? '<div class="card" style="border-inline-start:4px solid var(--bad)"><b>نقاط العمى المعرفي (كنت متأكداً وأخطأت):</b>' + blindSpots.map(function (q) { return '<div style="margin-top:6px"><small><b>' + esc(q.q) + '</b><br>الصحيح: ' + esc(q.o[q.a]) + '</small></div>'; }).join('') + '</div>' : '') +
     (wr.length ? '<h3>مراجعة الأخطاء</h3>' + wr.map(function (q) {
       return '<div class="card"><p class="q-text" style="font-size:14px">' + esc(q.q) + '</p><div class="exp">✅ ' + esc(q.o[q.a]) + (q.e ? '<br>💡 ' + esc(q.e) : '') + '</div></div>';
-    }).join('') : '<div class="box" style="text-align:center">🎉 ممتاز! إجابات كاملة بلا أخطاء</div>') +
-    '<button type="button" class="btn" onclick="openTool(\'tests\')">رجوع للاختبارات</button>';
+    }).join('') : '<div class="box" style="text-align:center">ممتاز! إجابات كاملة بلا أخطاء</div>') +
+    '<div class="row">' +
+      '<button type="button" class="btn" onclick="openTool(\'tests\')">رجوع للاختبارات</button>' +
+      (loggedErrs ? '<button type="button" class="btn g" onclick="openErrorLog()">دفتر أخطائي</button>' : '') +
+    '</div>';
 }
 
 function scopeLecs() {

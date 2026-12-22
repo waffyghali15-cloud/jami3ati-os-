@@ -10,6 +10,9 @@ var TOOLS_GROUPS = [
 
 var TOOL_SVGS = {
   tests: '<circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/>',
+  errors: '<path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+  compare: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M12 4v16"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   oral: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
   feynman: '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M10.8 7.2L6.2 16.8M13.2 7.2l4.6 9.6M7.5 19h9"/>',
   cards: '<rect x="3" y="6" width="14" height="14" rx="2.5"/><path d="M7 3h11a2 2 0 0 1 2 2v11"/>',
@@ -31,9 +34,11 @@ var TOOL_SVGS = {
 
 var TOOLS_CATALOG = [
   { id: 'tests', group: 'study', tone: '', title: 'الاختبارات', sub: 'حسب المادة أو المحاضرة أو عشوائي', render: function () { vTests(); } },
+  { id: 'errors', group: 'study', tone: 'bronze', title: 'دفتر أخطائي', sub: 'أخطاؤك التلقائية وإعادة اختبارها', render: function () { cErrorLog(); } },
   { id: 'oral', group: 'study', tone: 'bronze', title: 'الامتحان الشفهي', sub: 'لجنة افتراضية تقيس فهمك صوتياً', render: function () { cOral(); } },
   { id: 'cards', group: 'study', tone: 'sage', title: 'بطاقات FSRS', sub: 'مراجعة متباعدة ذكية', render: function () { cCards(); } },
   { id: 'feynman', group: 'study', tone: 'slate', title: 'فاينمان والخرائط', sub: 'اشرح لتفهم مع خريطة مفاهيم', render: function () { cFeynman(); } },
+  { id: 'compare', group: 'study', tone: 'slate', title: 'جداول المقارنة', sub: 'مقارنة ذكية ويدوية مع تصدير PDF', render: function () { cCompare(); } },
 
   { id: 'schedule', group: 'plan', tone: '', title: 'الدوام والحرمان', sub: 'جدول أسبوعي، غياب، وساعات مذاكرة', render: function () { cSchedule(); } },
   { id: 'compass', group: 'plan', tone: 'slate', title: 'البوصلة الأكاديمية', sub: 'رادار الامتحانات وتوقّع المعدل', render: function () { cCompass(); } },
@@ -42,6 +47,7 @@ var TOOLS_CATALOG = [
   { id: 'prog', group: 'plan', tone: 'sage', title: 'إنجازاتي', sub: 'المستوى والنقاط والشارات', render: function () { cProg(); } },
   { id: 'gpa', group: 'plan', tone: 'slate', title: 'حاسبة المعدل', sub: 'المعدل المئوي والـ GPA', render: function () { cGpa(); } },
 
+  { id: 'search', group: 'studio', tone: '', title: 'البحث الشامل', sub: 'ابحث بكل محاضراتك وبطاقاتك ومحادثاتك', action: function () { openGlobalSearch(); } },
   { id: 'campus', group: 'studio', tone: '', title: 'الحرم الجامعي', sub: 'حزم الدفعة وبودكاست وتوثيق', render: function () { cCampus(); } },
   { id: 'pdf', group: 'studio', tone: 'bronze', title: 'قارئ PDF فوري', sub: 'افتح أي ملف PDF واقرأه مباشرة', action: function () { openStandalonePdfPicker(); } },
   { id: 'refs', group: 'studio', tone: 'sage', title: 'المراجع والكتب', sub: 'مكتبتك ومصادرك الدراسية', render: function () { cRefs(); } },
@@ -93,6 +99,7 @@ function renderToolsList() {
   var nq = norm(_toolsQuery).trim();
   var due = dueCards().length;
   var hwOpen = getData().hw.filter(function (h) { return !h.done; }).length;
+  var errOpen = (typeof errStats === 'function') ? errStats().open : 0;
 
   var html = TOOLS_GROUPS.map(function (g) {
     var items = TOOLS_CATALOG.filter(function (t) {
@@ -105,6 +112,7 @@ function renderToolsList() {
           var badge = '';
           if (t.id === 'cards' && due) badge = '<span class="tag">' + due + '</span>';
           if (t.id === 'hw' && hwOpen) badge = '<span class="tag w">' + hwOpen + '</span>';
+          if (t.id === 'errors' && errOpen) badge = '<span class="tag w">' + errOpen + '</span>';
           var clk = t.action ? 'runDirectTool(\'' + t.id + '\')' : 'openTool(\'' + t.id + '\')';
           return '<button type="button" class="tool-tile" onclick="' + clk + '">' +
             '<div class="tool-tile-top">' + _toolIcon(t.id, t.tone) + badge + '</div>' +

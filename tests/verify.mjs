@@ -452,9 +452,105 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v63'") && sw.includes('./js/tools/attendance.js'), 'SW v63 bump or attendance.js precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v64'") && sw.includes('./js/tools/attendance.js'), 'SW v64 bump or attendance.js precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
 
-console.log('PASS 4: All runtime regression, v57–v63 tests OK!');
+// 4n. v64 Error Log, Global Search, Comparison Table Generator & Full Backup ZIP tests
+ctx.TextEncoder = TextEncoder;
+ctx.TextDecoder = TextDecoder;
+ctx.Uint8Array = Uint8Array;
+ctx.Uint32Array = Uint32Array;
+ctx.DataView = DataView;
+const v64Data = ctx.emptyUserData();
+Object.assign(v64Data, { attendance: {}, studyLog: [], errorLog: [], comparisons: [], cards: [], lectures: [], chats: [], myQuestions: [], hw: [], exams: [] });
+ctx.STATE.data = v64Data;
+ctx.getData = () => v64Data;
+ctx.persistData = () => Promise.resolve(true);
+ctx.userLsGet = (k, d) => (k === 'JMT_RF' ? [{ title: 'أطلس التشريح', author: 'Netter', subject: 'تشريح', note: 'مرجع الأوعية الدموية' }] : d);
+
+for (const mod of ['js/tools/error-log.js', 'js/tools/global-search.js', 'js/tools/compare-table.js', 'js/tools/backup.js']) {
+  vm.runInContext(fs.readFileSync(path.join(root, mod), 'utf8'), ctx);
+}
+
+// Error Log: record, dedup, blindSpot escalation, convert to card, resolve matching, rename
+const err1 = ctx.errRecord({ subject: 'تشريح', lec: 'القلب', pg: 4, q: 'أين يقع الصمام التاجي؟', o: ['الأيمن', 'الأيسر'], a: 1, userAns: 0, e: 'بين الأذين والبطين الأيسر', conf: 1 });
+assert.equal(err1.wrongCount, 1);
+assert.equal(err1.blindSpot, false);
+const errDup = ctx.errRecord({ subject: 'تشريح', q: 'اين يقع الصمام التاجي؟', o: ['الأيمن', 'الأيسر'], a: 1, userAns: 0, conf: 3 });
+assert.equal(errDup.id, err1.id, 'Normalized duplicate question must merge into existing error');
+assert.equal(errDup.wrongCount, 2);
+assert.equal(errDup.blindSpot, true);
+assert.equal(ctx.errStats().blind, 1);
+const convRes = ctx.errConvertToCard(err1.id);
+assert(convRes.card && v64Data.cards.length === 1, 'Error must convert to FSRS card');
+assert.equal(ctx.errConvertToCard(err1.id).duplicate, true, 'Must prevent duplicate FSRS card');
+assert.equal(ctx.errResolveMatching('أين يقع الصمام التاجي؟', 'تشريح'), true);
+assert.equal(ctx.errStats().resolved, 1);
+assert.equal(ctx.errStats().open, 0);
+
+// Comparison Table Generator: parse, markdown, html, save, toCards
+const cmpRaw = '```json\n{"title":"الشرايين مقابل الأوردة","columns":["وجه المقارنة","الشرايين","الأوردة"],"rows":[["اتجاه الدم","من القلب","إلى القلب"],["الصمامات","لا توجد","توجد"]],"takeaway":"الشرايين تحمل ضغطاً أعلى"}\n```';
+const cmpParsed = ctx.parseComparisonJson(cmpRaw, 'fallback');
+assert(cmpParsed && cmpParsed.columns.length === 3 && cmpParsed.rows.length === 2, 'parseComparisonJson failed');
+cmpParsed.subject = 'تشريح';
+const cmpSaved = ctx.cmpSave(cmpParsed);
+assert(ctx.buildComparisonMarkdown(cmpSaved).includes('| الشرايين | الأوردة |'), 'Markdown table invalid');
+assert(ctx.buildComparisonHtml(cmpSaved).includes('<table class="cmp-tbl">'), 'HTML table invalid');
+assert.equal(ctx.cmpToCards(cmpSaved), 2, 'cmpToCards must create 2 FSRS cards');
+assert.equal(ctx.cmpToCards(cmpSaved), 0, 'cmpToCards must skip duplicates');
+
+// Global Search: Arabic normalization across lectures/pages, cards, errors, comparisons, refs
+v64Data.lectures.push({ id: 'L1', subject: 'تشريح', title: 'الدورة الدموية', summary: 'شرح الأوعية', pages: [{ n: 3, text: 'يُضخ الدم عبر الشرايين نحو الجسم' }] });
+v64Data.chats.push({ id: 'CH1', subject: 'تشريح', title: 'سؤال عن القلب', messages: [{ role: 'user', content: 'اشرح الصمام التاجي' }] });
+const gs1 = ctx.globalSearch('صمام تاجي');
+assert(gs1.total >= 2, 'Global search should match error log and chat');
+const gs2 = ctx.globalSearch('الشرايين');
+assert(gs2.groups.some((g) => g.key === 'lectures') && gs2.groups.some((g) => g.key === 'comparisons'), 'Global search must match lectures and comparisons');
+const gs3 = ctx.globalSearch('اوعيه');
+assert(gs3.groups.some((g) => g.key === 'lectures') && gs3.groups.some((g) => g.key === 'refs'), 'Global search Arabic normalization must match refs & lectures');
+
+// Rename migration across errorLog & comparisons
+ctx.errRenameSubject('تشريح', 'تشريح 2');
+ctx.cmpRenameSubject('تشريح', 'تشريح 2');
+assert.equal(v64Data.errorLog[0].subject, 'تشريح 2');
+assert.equal(v64Data.comparisons[0].subject, 'تشريح 2');
+
+// Backup ZIP STORE round-trip (Arabic UTF-8 filename + binary PDF bytes + CRC32 tamper detection)
+const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x00, 0xff]);
+const backupJson = JSON.stringify(ctx.buildBackupObject([{ id: 'pdf1', entry: 'pdfs/pdf1.pdf', name: 'محاضرة.pdf', size: pdfBytes.length }]));
+const zipBytes = ctx.BackupZip.createZip([
+  { name: 'jami3ati-backup.json', data: ctx.BackupZip.encUtf8(backupJson) },
+  { name: 'pdfs/محاضرة-1.pdf', data: pdfBytes }
+]);
+const unzipped = ctx.BackupZip.parseZip(zipBytes);
+assert.equal(unzipped.length, 2);
+assert.equal(unzipped[1].name, 'pdfs/محاضرة-1.pdf', 'ZIP UTF-8 Arabic filename round-trip failed');
+assert.deepEqual([...unzipped[1].data], [...pdfBytes], 'ZIP binary payload mismatch');
+const parsedMeta = JSON.parse(ctx.BackupZip.decUtf8(unzipped[0].data));
+assert.equal(parsedMeta.format, 'jami3ati-backup-v2');
+
+// Tamper 1 byte inside payload and confirm CRC32 detects corruption
+const tampered = zipBytes.slice();
+tampered[60] ^= 0xff;
+assert.throws(() => ctx.BackupZip.parseZip(tampered), 'Corrupted ZIP must fail CRC32/structure check');
+
+// Merge vs Replace backup semantics
+const merged = ctx.mergeBackupData(
+  { lectures: [{ id: 'L1', title: 'قديم' }], attendance: { 'فيزياء': { records: [{ id: 'r1', status: 'absent' }] } }, xp: 50 },
+  { lectures: [{ id: 'L1', title: 'مكرر' }, { id: 'L2', title: 'جديد' }], attendance: { 'فيزياء': { records: [{ id: 'r1', status: 'absent' }, { id: 'r2', status: 'late' }] } }, xp: 120 },
+  'merge'
+);
+assert.equal(merged.lectures.length, 2);
+assert.equal(merged.attendance['فيزياء'].records.length, 2);
+assert.equal(merged.xp, 120);
+const replaced = ctx.mergeBackupData({ lectures: [{ id: 'L1' }] }, { lectures: [{ id: 'L9' }] }, 'replace');
+assert.equal(replaced.lectures.length, 1);
+assert.equal(replaced.lectures[0].id, 'L9');
+
+// SyncEngine includes errorLog & comparisons in student_state.stats
+assert(syncSrc.includes('errorLog: Array.isArray(d.errorLog)') && syncSrc.includes('comparisons: Array.isArray(d.comparisons)'), 'sync pushAll missing errorLog/comparisons');
+assert(syncSrc.includes('stats.errorLog') && syncSrc.includes('stats.comparisons'), 'sync pullAll missing errorLog/comparisons');
+
+console.log('PASS 4: All runtime regression, v57–v64 tests OK!');
