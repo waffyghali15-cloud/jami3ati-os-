@@ -500,35 +500,85 @@ async function lecPage(id, n, fromSlider) {
   var hasPro = typeof PDF_PRO !== 'undefined' && typeof pdfNotesForPage === 'function';
   var tNotes = hasPro ? pdfNotesForPage(l, n) : [];
   var tMarks = hasPro ? pdfMarksForPage(l, n) : [];
+  var hasUndo = hasPro && (PDF_PRO.undoStack || []).some(function (x) { return x.lecId === id; });
+  var totalAnn = (l.hl && ((l.hl._notes || []).length + (l.hl._marks || []).length)) || 0;
   var modeCls = (hasPro && PDF_PRO.mode === 'sepia') ? ' sepia-text' : '';
   var txtBar = hasPro
     ? '<div class="pdf-toolbar pdf-pro-tb" style="margin-bottom:8px">' +
         '<button type="button" class="tb-btn" id="pdf-mode-btn" onclick="pdfCycleReadMode();lecPage(\'' + id + '\',' + n + ')">' + pdfModeLabel(PDF_PRO.mode) + '</button>' +
-        '<button type="button" class="tb-btn" onclick="pdfOpenNotesSheet(\'' + id + '\',' + n + ')">ملاحظة' + (tNotes.length ? ' ' + tNotes.length : '') + '</button>' +
-        '<button type="button" class="tb-btn" onclick="pdfOpenAnnotations(\'' + id + '\')">السجل' + ((tNotes.length + tMarks.length) ? ' (' + ((l.hl && ((l.hl._notes || []).length + (l.hl._marks || []).length)) || 0) + ')' : '') + '</button>' +
         Object.keys(PDF_HL_COLORS).map(function (ck) {
           var c = PDF_HL_COLORS[ck];
-          return '<button type="button" class="tb-btn" onclick="pdfAddTextPageMark(\'' + id + '\',' + n + ',\'' + ck + '\')"><i class="pdf-sw-dot" style="background:' + c.border + '"></i>' + c.label.split(' ')[0] + '</button>';
+          var isOn = PDF_PRO.tool === 'hl' && PDF_PRO.hlColor === ck;
+          return '<button type="button" class="tb-btn' + (isOn ? ' on' : '') + '" onclick="pdfPickTextTool(\'' + id + '\',' + n + ',\'hl\',\'' + ck + '\')"><i class="pdf-sw-dot" style="background:' + c.border + '"></i>' + c.label.split(' ')[0] + '</button>';
         }).join('') +
+        '<button type="button" class="tb-btn' + (PDF_PRO.tool === 'erase' ? ' on' : '') + '" onclick="pdfPickTextTool(\'' + id + '\',' + n + ',\'erase\')">ممحاة</button>' +
+        (hasUndo ? '<button type="button" class="tb-btn" onclick="pdfUndoMarkUi(\'' + id + '\',' + n + ')">تراجع</button>' : '') +
+        '<button type="button" class="tb-btn" onclick="pdfOpenNotesSheet(\'' + id + '\',' + n + ')">ملاحظة' + (tNotes.length ? ' ' + tNotes.length : '') + '</button>' +
+        '<button type="button" class="tb-btn" onclick="pdfOpenAnnotations(\'' + id + '\')">السجل' + (totalAnn ? ' (' + totalAnn + ')' : '') + '</button>' +
       '</div>'
     : '';
-  var annCards = (tMarks.length || tNotes.length)
+  var hint = (hasPro && PDF_PRO.tool === 'hl')
+    ? '<div class="pdf-mode-hint">اضغط على أي فقرة لتعليمها بلون «' + PDF_HL_COLORS[PDF_PRO.hlColor].label + '» (يهتم بها الذكاء الاصطناعي تلقائياً)</div>'
+    : ((hasPro && PDF_PRO.tool === 'erase') ? '<div class="pdf-mode-hint erase">وضع الممحاة: اضغط على أي فقرة مظلّلة لمسح التعليم عنها</div>' : '');
+
+  var paras = String(p.text || '').split('\n').filter(function (x) { return x.trim(); });
+  var parasHtml = paras.length
+    ? paras.map(function (pt, idx) {
+      var pm = tMarks.find(function (m) { return m.paraIdx === idx; });
+      var legacyHl = !pm && l.hl && l.hl[n + ':' + idx];
+      var col = pm ? (PDF_HL_COLORS[pm.color] || PDF_HL_COLORS.yellow) : (legacyHl ? PDF_HL_COLORS.yellow : null);
+      var sty = col ? (' style="background:' + col.bg + ';border-inline-start-color:' + col.border + '"') : '';
+      var tag = pm
+        ? '<span class="pdf-para-tag" style="color:' + col.border + '">' + col.label.split(' ')[0] +
+            '<button type="button" class="pdf-para-x" aria-label="مسح التظليل" onclick="event.stopPropagation();pdfEraseMarkUi(\'' + id + '\',\'' + esc(pm.id) + '\',' + n + ')">×</button></span>'
+        : (legacyHl ? '<span class="pdf-para-tag" style="color:' + col.border + '">مهم<button type="button" class="pdf-para-x" aria-label="مسح" onclick="event.stopPropagation();toggleHl(\'' + id + '\',' + n + ',' + idx + ')">×</button></span>' : '');
+      return '<div class="pdf-para' + (col ? ' marked' : '') + '"' + sty + ' onclick="pdfTapTextPara(\'' + id + '\',' + n + ',' + idx + ')">' +
+        tag + esc(pt) + '</div>';
+    }).join('')
+    : '<div class="m">صفحة فارغة</div>';
+
+  var annNotes = tNotes.length
     ? '<div style="margin-top:12px">' +
-        tMarks.map(function (m) {
-          var c = PDF_HL_COLORS[m.color] || PDF_HL_COLORS.yellow;
-          return '<div class="card pdf-note-card" style="border-inline-start-color:' + c.border + ';padding:10px"><small style="color:' + c.border + ';font-weight:700">' + c.label + '</small><div style="font-size:13px;margin-top:2px">' + esc(m.text || 'صفحة مميّزة') + '</div></div>';
-        }).join('') +
         tNotes.map(function (nt) {
           var c = PDF_HL_COLORS[nt.color] || PDF_HL_COLORS.yellow;
-          return '<div class="card pdf-note-card" style="border-inline-start-color:' + c.border + ';padding:10px"><small style="font-weight:700">ملاحظة</small><div style="font-size:13px;white-space:pre-wrap;margin-top:2px">' + esc(nt.text) + '</div></div>';
+          return '<div class="card pdf-note-card" style="border-inline-start-color:' + c.border + ';padding:10px"><div class="hd" style="margin:0"><small style="font-weight:700">ملاحظة</small><button type="button" class="pill bad-pill" onclick="pdfDeleteNote(\'' + id + '\',\'' + esc(nt.id) + '\');lecPage(\'' + id + '\',' + n + ')">حذف</button></div><div style="font-size:13px;white-space:pre-wrap;margin-top:4px">' + esc(nt.text) + '</div></div>';
         }).join('') +
       '</div>'
     : '';
-  $('pg-box').innerHTML = studyBar + txtBar +
+  var clearPgBtn = (hasPro && (tMarks.length > 0 || Object.keys(l.hl || {}).some(function (k) { return k.indexOf(n + ':') === 0; })))
+    ? '<div style="margin-top:10px;display:flex;justify-content:flex-end"><button type="button" class="pill bad-pill" onclick="pdfClearPageUi(\'' + id + '\',' + n + ')">مسح تظليلات الصفحة</button></div>'
+    : '';
+  $('pg-box').innerHTML = studyBar + txtBar + hint +
     (l.img && n === 1 ? '<img class="lec-img" src="' + esc(l.img) + '" style="width:100%;border-radius:10px">' : '') +
-    '<div class="pdf-text-body' + modeCls + '">' + esc(p.text || 'صفحة فارغة') + '</div>' +
-    annCards;
+    '<div class="pdf-text-body' + modeCls + '">' + parasHtml + '</div>' +
+    clearPgBtn +
+    annNotes;
   $('pg-box').scrollTop = 0;
+}
+
+function pdfPickTextTool(id, n, tool, color) {
+  if (typeof PDF_PRO === 'undefined') return;
+  if (tool === 'erase') {
+    PDF_PRO.tool = (PDF_PRO.tool === 'erase') ? 'none' : 'erase';
+  } else {
+    if (PDF_PRO.tool === 'hl' && PDF_PRO.hlColor === color) PDF_PRO.tool = 'none';
+    else { PDF_PRO.tool = 'hl'; PDF_PRO.hlColor = color; }
+  }
+  lecPage(id, n);
+}
+
+function pdfTapTextPara(id, n, idx) {
+  var l = getData().lectures.find(function (x) { return x.id === id; });
+  if (!l || typeof pdfToggleParaMark !== 'function') return;
+  var paras = String((lecPages(l)[n - 1] && lecPages(l)[n - 1].text) || '').split('\n').filter(function (x) { return x.trim(); });
+  var pTxt = paras[idx] || '';
+  // عند عدم تفعيل الممحاة أو اختيار لون، اسمح بالتمييز السريع أو إزالة التظليل الموجود
+  var existing = l.hl && Array.isArray(l.hl._marks) && l.hl._marks.find(function (m) { return +m.page === +n && m.paraIdx === +idx; });
+  if (PDF_PRO.tool === 'none' && !existing && !(l.hl && l.hl[n + ':' + idx])) return;
+  var res = pdfToggleParaMark(id, n, idx, pTxt, PDF_PRO.hlColor || 'yellow');
+  if (res.action === 'erased') toast('تم مسح التظليل — اضغط «تراجع» للاستعادة', 2000);
+  else if (res.action === 'added' || res.action === 'recolored') toast('تم التعليم للذكاء (' + PDF_HL_COLORS[PDF_PRO.hlColor || 'yellow'].label + ') ✓', 1700);
+  lecPage(id, n);
 }
 
 function pdfAddTextPageMark(id, n, color) {
@@ -557,7 +607,7 @@ function openLectureExportMenu(id) {
   openOv(
     '<div class="ov-head"><button type="button" class="x-btn" onclick="viewLecture(\'' + id + '\',' + CUR.n + ',\'' + CUR.mode + '\')">← رجوع</button><b>تصدير واستوديو المحاضرة</b></div>' +
     '<div class="ov-body">' +
-      '<div class="card"><b>' + esc(l.title) + '</b><small>' + esc(l.subject) + ' · ' + lecPages(l).length + ' صفحة</small></div>' +
+      '<div class="card"><b style="display:block">' + esc(l.title) + '</b><small style="display:block;margin-top:2px">' + esc(l.subject) + ' · ' + lecPages(l).length + ' صفحة</small></div>' +
       '<button type="button" class="sj-pod-hero" style="margin-bottom:12px" onclick="openSubjectPodcast(\'' + esc(l.subject) + '\',\'' + esc(id) + '\')">' +
         '<span class="sj-pod-icon" aria-hidden="true">🎧</span>' +
         '<span class="sj-pod-body"><b>استمع وحمّل المحاضرة كاملة صوتياً</b><small>قراءة حرفية كاملة · متابعة من حيث توقفت · حفظ WAV</small></span>' +
@@ -653,7 +703,14 @@ function lecCtx(l, q) {
 
 function drawLc(l) {
   var b = $('lc-box'); if (!b) return;
-  b.innerHTML = (l.chat.length ? l.chat.map(function (m, i) {
+  var hlCtx = (typeof getLectureHighlightedContext === 'function') ? getLectureHighlightedContext(l, 2200) : { count: 0, examCount: 0, text: '' };
+  var hlBanner = hlCtx.count
+    ? '<div class="pdf-mode-hint" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:right">' +
+        '<span>أولوية الذكاء: <b>' + hlCtx.count + '</b> مقطع معلّم' + (hlCtx.examCount ? ' (' + hlCtx.examCount + ' امتحاني)' : '') + '</span>' +
+        '<button type="button" class="pill" style="padding:2px 8px;font-size:11px;flex:none" onclick="lecSend(\'' + l.id + '\',\'اشرح لي وركّز على كل ما علّمته وظلّلته في هذه المحاضرة\')">ركّز عليها</button>' +
+      '</div>'
+    : '';
+  b.innerHTML = hlBanner + (l.chat.length ? l.chat.map(function (m, i) {
     return m.role === 'user'
       ? '<div class="msg me">' + esc(m.content) + '</div>'
       : '<div class="am">' + md(m.content) +
@@ -664,6 +721,7 @@ function drawLc(l) {
   }).join('') :
     '<div class="empty"><span class="mk" style="font-size:32px">✻</span><br>اسألني عن «' + esc(l.title) + '» — أجيب من نصها فقط.</div>' +
     '<div class="sug">' +
+      (hlCtx.count ? '<button type="button" class="btn sm" onclick="lecSend(\'' + l.id + '\',\'اشرح لي وركّز على كل النقاط والملاحظات التي علّمتها في هذه المحاضرة\')">اشرح ما علّمته فقط</button>' : '') +
       '<button type="button" class="btn g" onclick="lecSend(\'' + l.id + '\',\'اشرح لي الصفحة ' + CUR.n + ' بالتفصيل\')">اشرح الصفحة الحالية</button>' +
       '<button type="button" class="btn g" onclick="lecSend(\'' + l.id + '\',\'لخّص المحاضرة كاملة في نقاط مرتبة\')">لخّص المحاضرة</button>' +
       '<button type="button" class="btn g" onclick="lecSend(\'' + l.id + '\',\'ما أهم النقاط المتوقعة للامتحان؟\')">أهم نقاط الامتحان</button>' +
@@ -717,7 +775,10 @@ async function lecSend(id, txt) {
       var vm = /(لخّص|لخص|تلخيص|كاملة|امتحان)/.test(q) ? 'all' : 'page';
       await VisionOcr.ensureText(l, vm, function (p, m) { toast(m, 1600); });
     }
-    var sys = 'أنت مساعد خاص بمحاضرة جامعية واحدة: «' + l.title + '» (' + l.subject + '). أجب حصراً من نص المحاضرة المرفق أدناه. اذكر رقم الصفحة بين قوسين عند الاستشهاد.\n\nنص المحاضرة:\n' + lecCtx(l, q);
+    var hlCtx = (typeof getLectureHighlightedContext === 'function') ? getLectureHighlightedContext(l, 2600) : { count: 0, text: '' };
+    var sys = 'أنت مساعد خاص بمحاضرة جامعية واحدة: «' + l.title + '» (' + l.subject + '). أجب حصراً من نص المحاضرة المرفق أدناه. اذكر رقم الصفحة بين قوسين عند الاستشهاد.' +
+      (hlCtx.text ? ('\n\n' + hlCtx.text + '\n(توجيه: هذه النقاط علّمها الطالب بنفسه؛ اهتم بها أولاً وأعطِها الأولوية في الشرح والتنبيهات والأمثلة.)') : '') +
+      '\n\nنص المحاضرة:\n' + lecCtx(l, q);
     var a = await callGroqMessages([{ role: 'system', content: sys }].concat(l.chat.slice(-6).map(function (m) { return { role: m.role, content: m.content }; })), 0.2, 2048);
     l.chat.push({ role: 'assistant', content: a });
   } catch (e) { l.chat.push({ role: 'assistant', content: '❌ ' + e.message }); }
