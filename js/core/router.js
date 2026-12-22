@@ -13,7 +13,15 @@ var IC = {
   set: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'
 };
 
-function navSvg(k) {
+function navSvg(k, active) {
+  var map = {
+    home: active ? 'homeActive' : 'home',
+    lec: 'subjects',
+    ai: 'assistant',
+    tools: 'tools',
+    set: 'profile'
+  };
+  if (typeof uiIcon === 'function') return uiIcon(map[k] || 'home', 20);
   return '<svg viewBox="0 0 24 24">' + (IC[k] || '') + '</svg>';
 }
 
@@ -29,8 +37,9 @@ function renderNav() {
   var nav = $('nav');
   if (!nav) return;
   nav.innerHTML = TABS.map(function (t) {
-    return '<button type="button" class="' + (TAB === t[0] ? 'on' : '') + '" onclick="go(\'' + t[0] + '\')">' +
-      '<i>' + navSvg(t[0]) + '</i><span>' + t[1] + '</span></button>';
+    var on = TAB === t[0];
+    return '<button type="button" class="' + (on ? 'on' : '') + '" onclick="go(\'' + t[0] + '\')">' +
+      '<i>' + navSvg(t[0], on) + '</i><span>' + t[1] + '</span></button>';
   }).join('');
 }
 

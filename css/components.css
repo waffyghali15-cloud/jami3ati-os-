@@ -123,7 +123,7 @@ small, .m { color: var(--mut); font-size: 12px; line-height: 1.65; }
 }
 
 .btn {
-  background: linear-gradient(180deg, var(--a) 0%, var(--b) 100%);
+  background: linear-gradient(180deg, var(--btn-a, var(--a)) 0%, var(--btn-b, var(--b)) 100%);
   color: #fff;
   border: 0;
   border-radius: var(--radius-btn);
@@ -137,10 +137,10 @@ small, .m { color: var(--mut); font-size: 12px; line-height: 1.65; }
   justify-content: center;
   gap: 7px;
   text-decoration: none;
-  box-shadow: 0 4px 12px rgba(184, 83, 50, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  box-shadow: 0 5px 14px var(--brand-glow), inset 0 1px 0 rgba(255, 255, 255, 0.22);
   transition: transform 0.14s var(--ease), box-shadow 0.18s, opacity 0.15s;
 }
-.btn:active { transform: scale(0.98); box-shadow: 0 2px 6px rgba(184, 83, 50, 0.18); }
+.btn:active { transform: scale(0.98); box-shadow: 0 2px 6px var(--brand-glow); }
 .btn:disabled { opacity: 0.48; cursor: not-allowed; box-shadow: none; }
 .btn.g {
   background: var(--card);
@@ -164,6 +164,38 @@ small, .m { color: var(--mut); font-size: 12px; line-height: 1.65; }
 .btn.sm { width: auto; min-height: 36px; padding: 7px 12px; font-size: 12px; border-radius: 11px; white-space: nowrap; }
 .btn svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 
+/* الرموز ثنائية الطبقة عالية الجودة (Sculptural Duotone Icons) */
+.ui-ico {
+  display: inline-block;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ui-ico .ico-fill {
+  fill: currentColor;
+  stroke: none;
+  opacity: 0.2;
+}
+.ui-ico .ico-solid {
+  fill: currentColor;
+  stroke: none;
+}
+.ui-ico .ico-accent {
+  fill: var(--gold);
+  stroke: none;
+  opacity: 0.95;
+}
+.ui-ico .ico-accent-stroke {
+  fill: var(--gold-soft);
+  stroke: var(--gold);
+  stroke-width: 1.65;
+}
+.btn:not(.g):not(.soft):not(.d) .ui-ico .ico-fill { opacity: 0.28; }
+.btn:not(.g):not(.soft):not(.d) .ui-ico .ico-accent { fill: #f7d98c; }
+
 .row { display: flex; gap: 9px; align-items: stretch; }
 .row > * { flex: 1; min-width: 0; }
 .row-wrap { display: flex; flex-wrap: wrap; gap: 7px; }
@@ -180,7 +212,7 @@ small, .m { color: var(--mut); font-size: 12px; line-height: 1.65; }
   transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.12s;
 }
 .pill:active { transform: scale(0.96); }
-.pill.on { background: var(--b); color: #fff; border-color: var(--b); box-shadow: 0 2px 8px rgba(184, 83, 50, 0.24); }
+.pill.on { background: var(--b); color: #fff; border-color: var(--b); box-shadow: 0 3px 10px var(--brand-glow); }
 
 .tag { font-size: 10.5px; font-weight: 700; background: var(--b); color: #fff; border-radius: var(--radius-pill); padding: 2px 8px; white-space: nowrap; }
 .tag.g { background: var(--ok-soft); color: var(--ok); }

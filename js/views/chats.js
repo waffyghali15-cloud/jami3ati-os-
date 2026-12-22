@@ -7,12 +7,21 @@ function vChats() {
   setTopbar(
     'المساعد الذكي',
     '<button type="button" class="tb-btn" onclick="go(\'home\')">← اليوم</button>',
-    '<button type="button" class="tb-btn" onclick="newChat()">＋ جديدة</button>'
+    '<button type="button" class="tb-btn" onclick="newChat()">' + uiIcon('plus', 15) + ' جديدة</button>'
   );
   $('view').innerHTML =
-    '<div class="hd" style="margin-bottom:10px">' +
-      '<div><h1>المساعد الذكي</h1><small>اسأل عن محاضراتك أو خطّط أسبوعك الدراسي</small></div>' +
-      '<button type="button" class="btn sm" onclick="newChat()">محادثة جديدة</button>' +
+    '<div class="ui-portal-banner night">' +
+      '<img src="./assets/art/portal-assistant.jpg" alt="" decoding="async" onerror="this.style.display=\'none\'">' +
+      '<div class="ui-portal-scrim">' +
+        '<div>' +
+          '<span class="ui-portal-eyebrow">' + uiIcon('assistant', 12) + ' المرصد الذكي</span>' +
+          '<h1>المساعد الذكي</h1>' +
+          '<p class="ui-portal-sub">محادثة متصلة بمحاضراتك، خطط مذاكرة أسبوعية، وشرح عميق فوري.</p>' +
+        '</div>' +
+        '<div class="ui-portal-acts">' +
+          '<button type="button" class="ui-hero-btn" onclick="newChat()">' + uiIcon('plus', 14) + 'محادثة جديدة</button>' +
+        '</div>' +
+      '</div>' +
     '</div>' +
     '<input class="in" style="margin-bottom:10px" placeholder="ابحث في المحادثات…" value="' + esc(CQ) + '" oninput="CQ=this.value;chatList()">' +
     '<div class="ui-quick-chips">' +
@@ -44,16 +53,16 @@ function chatList() {
     return '<div class="sec-lbl"><span>' + k + '</span><span>' + g[k].length + '</span></div>' +
       '<div class="ui-row-group">' + g[k].map(function (c) {
         return '<div class="ui-row" onclick="openChat(\'' + c.id + '\')">' +
-          '<span class="chat-ic" aria-hidden="true">' + uiIconSvg('<path d="M12 3l1.7 4.8L18.5 9.5l-4.8 1.7L12 16l-1.7-4.8L5.5 9.5l4.8-1.7L12 3z"/>', 17) + '</span>' +
+          '<span class="chat-ic" aria-hidden="true">' + uiIcon('assistant', 18) + '</span>' +
           '<span class="grow"><b>' + esc(c.title) + '</b><small>' + esc((c.messages[c.messages.length - 1].content || '').replace(/\n/g, ' ').slice(0, 62)) + '</small></span>' +
-          '<button type="button" class="x-btn danger" style="min-width:30px;height:30px;padding:0;border:0;background:transparent;box-shadow:none" onclick="event.stopPropagation();delChat(\'' + c.id + '\')" aria-label="حذف">✕</button>' +
+          '<button type="button" class="x-btn danger" style="min-width:30px;height:30px;padding:0;border:0;background:transparent;box-shadow:none" onclick="event.stopPropagation();delChat(\'' + c.id + '\')" aria-label="حذف">' + uiIcon('trash', 16) + '</button>' +
           uiChevronSvg() +
         '</div>';
       }).join('') + '</div>';
   }).join('') : uiEmptyArt(
     'ابدأ محادثتك الأولى',
     'اسأل المساعد عن أي محاضرة أو اطلب خطة مذاكرة مخصّصة لك.',
-    '<button type="button" class="btn sm" onclick="newChat()">ابدأ محادثة</button>'
+    '<button type="button" class="btn sm" onclick="newChat()">' + uiIcon('assistant', 15) + 'ابدأ محادثة</button>'
   );
 }
 
@@ -83,17 +92,17 @@ function openChat(c) {
   if (!CH) return;
   openOv(
     '<div class="ov-head">' +
-      '<button type="button" class="x-btn danger" onclick="closeChat()">✕ خروج</button>' +
+      '<button type="button" class="x-btn danger" onclick="closeChat()">' + uiIcon('close', 14) + ' خروج</button>' +
       '<b id="ch-t">' + esc(CH.title) + '</b>' +
-      '<button type="button" class="x-btn" onclick="exportCurrentChatPdf()" title="تصدير PDF">⬇️</button>' +
-      '<button type="button" class="x-btn" onclick="toggleVLoop()" title="وضع الصوت الحي">🎙️</button>' +
-      '<button type="button" class="x-btn" onclick="renChat()" title="تعديل الاسم">✎</button>' +
+      '<button type="button" class="x-btn" onclick="exportCurrentChatPdf()" title="تصدير PDF" aria-label="تصدير PDF">' + uiIcon('download', 16) + '</button>' +
+      '<button type="button" class="x-btn" onclick="toggleVLoop()" title="وضع الصوت الحي" aria-label="وضع الصوت الحي">' + uiIcon('headphones', 16) + '</button>' +
+      '<button type="button" class="x-btn" onclick="renChat()" title="تعديل الاسم" aria-label="تعديل الاسم">' + uiIcon('pen', 15) + '</button>' +
     '</div>' +
     '<div class="ov-body" id="ch-box"></div>' +
     '<div class="cmp">' +
-      '<button type="button" class="mic" onclick="toggleVoiceInput(\'ch-in\')">🎤</button>' +
+      '<button type="button" class="mic" onclick="toggleVoiceInput(\'ch-in\')" aria-label="إدخال صوتي">' + uiIcon('mic', 17) + '</button>' +
       '<textarea id="ch-in" rows="1" placeholder="اكتب رسالتك…" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();chSend()}"></textarea>' +
-      '<button type="button" class="snd" onclick="chSend()">↑</button>' +
+      '<button type="button" class="snd" onclick="chSend()" aria-label="إرسال">' + uiIcon('send', 17) + '</button>' +
     '</div>'
   );
   drawCh();
@@ -154,14 +163,14 @@ function drawCh() {
   b.innerHTML = (n ? CH.messages.map(function (m, i) {
     return m.role === 'user'
       ? '<div class="msg me">' + esc(m.content) + '</div>'
-      : '<div class="am"><span class="mk">✻</span>' + md(m.content) +
+      : '<div class="am"><span class="mk">' + uiIcon('assistant', 16) + '</span>' + md(m.content) +
         '<div class="acts">' +
-          '<button type="button" onclick="copyMsg(' + i + ')">نسخ</button>' +
-          '<button type="button" onclick="speakText(CH.messages[' + i + '].content)">🔊 استماع</button>' +
-          (i === n - 1 ? '<button type="button" onclick="chRegen()">↻ إعادة</button>' : '') +
+          '<button type="button" onclick="copyMsg(' + i + ')">' + uiIcon('copy', 12) + ' نسخ</button>' +
+          '<button type="button" onclick="speakText(CH.messages[' + i + '].content)">' + uiIcon('speaker', 12) + ' استماع</button>' +
+          (i === n - 1 ? '<button type="button" onclick="chRegen()">' + uiIcon('refresh', 12) + ' إعادة</button>' : '') +
         '</div></div>';
   }).join('') :
-    '<div class="empty" style="padding-top:44px"><span class="mk" style="font-size:40px">✻</span><h2 style="margin-top:8px">كيف أساعدك اليوم يا ' + esc(STATE.user.name.split(' ')[0]) + '؟</h2></div>' +
+    '<div class="empty" style="padding-top:36px;border-style:solid;background:var(--card)">' + uiIcon('assistant', 34) + '<h2 style="margin-top:10px">كيف أساعدك اليوم يا ' + esc(STATE.user.name.split(' ')[0]) + '؟</h2></div>' +
     '<div class="sug">' +
       '<button type="button" class="btn g" onclick="chSend(\'ساعدني أضع خطة دراسة لهذا الأسبوع\')">خطة دراسة للأسبوع</button>' +
       '<button type="button" class="btn g" onclick="chSend(\'كيف أتغلب على التشتت وأركّز أثناء المذاكرة؟\')">كيف أركّز أثناء المذاكرة؟</button>' +

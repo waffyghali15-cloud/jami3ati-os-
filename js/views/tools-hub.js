@@ -1,36 +1,20 @@
 /* ============================================================================
-   بوابة الأدوات الأكاديمية — جامعتي OS v66
-   بانر أتيليه تحريري + 4 بطاقات مميّزة + تبويبات أقسام + صفوف مجمّعة أنيقة
+   بوابة الأدوات الأكاديمية — جامعتي OS v67
+   بانر أتيليه ياقوتي + 4 بطاقات بوابات فئات مصوّرة + رموز ثنائية الطبقة عالية الجودة
 ============================================================================ */
 var TOOLS_GROUPS = [
-  { id: 'study', title: 'المراجعة والاختبارات', short: 'المراجعة' },
-  { id: 'plan', title: 'التنظيم والأداء', short: 'التنظيم' },
-  { id: 'studio', title: 'المصادر والاستوديو', short: 'المصادر' },
-  { id: 'focus', title: 'التركيز والذكاء', short: 'التركيز' }
+  { id: 'study', title: 'المراجعة والاختبارات', short: 'المراجعة', sub: 'اختبارات، أخطاء، بطاقات', art: './assets/art/cat-study.jpg' },
+  { id: 'plan', title: 'التنظيم والأداء', short: 'التنظيم', sub: 'الدوام، البوصلة، المعدّل', art: './assets/art/cat-plan.jpg' },
+  { id: 'studio', title: 'المصادر والاستوديو', short: 'المصادر', sub: 'بحث شامل، PDF، مراجع', art: './assets/art/cat-studio.jpg' },
+  { id: 'focus', title: 'التركيز والذكاء', short: 'التركيز', sub: 'مؤقّت، منبّه، حاسبة، AI', art: './assets/art/cat-focus.jpg' }
 ];
 
 var TOOL_SVGS = {
-  tests: '<circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/>',
-  errors: '<path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
-  compare: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M12 4v16"/>',
-  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
-  oral: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
-  feynman: '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M10.8 7.2L6.2 16.8M13.2 7.2l4.6 9.6M7.5 19h9"/>',
-  cards: '<rect x="3" y="6" width="14" height="14" rx="2.5"/><path d="M7 3h11a2 2 0 0 1 2 2v11"/>',
-  compass: '<circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/>',
-  life: '<rect x="3" y="4" width="18" height="17" rx="2.5"/><path d="M16 2v4M8 2v4M3 10h18"/>',
-  schedule: '<rect x="3" y="4" width="18" height="17" rx="2.5"/><path d="M3 9h18M9 9v12M15 9v12M3 15h18"/>',
-  hw: '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>',
-  prog: '<circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 22l5-3 5 3-1.5-8"/>',
-  gpa: '<path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/>',
-  campus: '<path d="M3 10l9-6 9 6"/><path d="M5 10v9M9.5 10v9M14.5 10v9M19 10v9M3 19h18"/>',
-  pdf: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
-  refs: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
-  wiki: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/>',
-  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/>',
-  alarm: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3L2 6M22 6l-3-3"/>',
-  calc: '<rect x="4" y="2" width="16" height="20" rx="2.5"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h8"/>',
-  ai: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>'
+  tests: 'tests', errors: 'errors', compare: 'compare', search: 'search',
+  oral: 'oral', feynman: 'feynman', cards: 'cards', compass: 'compass',
+  life: 'life', schedule: 'schedule', hw: 'hw', prog: 'prog', gpa: 'gpa',
+  campus: 'campus', pdf: 'pdf', refs: 'refs', wiki: 'wiki',
+  timer: 'timer', alarm: 'alarm', calc: 'calc', ai: 'ai'
 };
 
 var TOOLS_SPOTLIGHT = ['schedule', 'errors', 'compass', 'pdf'];
@@ -66,7 +50,10 @@ var _toolsQuery = '';
 var _toolsCat = 'all';
 
 function _toolIcon(id, tone) {
-  return '<span class="tile-ic ' + (tone || '') + '" aria-hidden="true"><svg viewBox="0 0 24 24">' + (TOOL_SVGS[id] || TOOL_SVGS.tests) + '</svg></span>';
+  var ic = (typeof uiIcon === 'function')
+    ? uiIcon(TOOL_SVGS[id] || 'tests', 20)
+    : '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>';
+  return '<span class="tile-ic ' + (tone || '') + '" aria-hidden="true">' + ic + '</span>';
 }
 
 function _toolBadgeHtml(id, due, hwOpen, errOpen) {
@@ -134,6 +121,22 @@ function renderToolsList() {
     }).join('');
   }
 
+  /* بطاقات بوابات الفئات المصوّرة الأربعة */
+  var catCardsHtml = '';
+  if (!nq) {
+    catCardsHtml = '<div class="sec-lbl"><span>البوابات حسب القسم</span></div>' +
+      '<div class="ui-cat-grid">' +
+        TOOLS_GROUPS.map(function (g) {
+          var cnt = TOOLS_CATALOG.filter(function (t) { return t.group === g.id; }).length;
+          return '<button type="button" class="ui-cat-card ' + (_toolsCat === g.id ? 'on' : '') + '" onclick="setToolsCat(\'' + (_toolsCat === g.id ? 'all' : g.id) + '\')">' +
+            '<img src="' + g.art + '" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\'">' +
+            '<span class="ui-cat-count">' + cnt + '</span>' +
+            '<span class="ui-cat-meta"><b>' + g.short + '</b><small>' + g.sub + '</small></span>' +
+          '</button>';
+        }).join('') +
+      '</div>';
+  }
+
   var spotlightHtml = '';
   if (!nq && _toolsCat === 'all') {
     var spots = TOOLS_SPOTLIGHT.map(function (id) {
@@ -173,7 +176,7 @@ function renderToolsList() {
       '</div>';
   }).join('');
 
-  host.innerHTML = spotlightHtml + (html || uiEmptyArt('لا توجد أداة مطابقة', 'جرّب كلمة بحث أخرى أو اختر «الكل».'));
+  host.innerHTML = catCardsHtml + spotlightHtml + (html || uiEmptyArt('لا توجد أداة مطابقة', 'جرّب كلمة بحث أخرى أو اختر «الكل».'));
 }
 
 function runDirectTool(id) {

@@ -452,7 +452,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v66'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js'), 'SW v66 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v67'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js'), 'SW v67 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -641,7 +641,7 @@ const pipeSrc = fs.readFileSync(path.join(root, 'js/services/study-pipeline.js')
 assert(lecSrc.includes('getLectureHighlightedContext') && testsSrc.includes('getLectureHighlightedContext') && pipeSrc.includes('getLectureHighlightedContext'), 'Missing AI highlight priority hook');
 
 // 4q. v66 Architectural UI Renaissance (art assets + ui-art.js + floating dock + matte palette)
-const artFiles = ['hero-sanctuary.jpg', 'auth-library.jpg', 'tools-atelier.jpg', 'empty-desk.jpg'];
+const artFiles = ['hero-sanctuary.jpg', 'auth-library.jpg', 'tools-atelier.jpg', 'empty-desk.jpg', 'portal-subjects.jpg', 'portal-assistant.jpg', 'portal-profile.jpg', 'portal-podcast.jpg', 'cat-study.jpg', 'cat-plan.jpg', 'cat-studio.jpg', 'cat-focus.jpg'];
 for (const af of artFiles) {
   const full = path.join(root, 'assets/art', af);
   assert(fs.existsSync(full), `Missing editorial artwork: ${af}`);
@@ -660,4 +660,13 @@ assert(!subjSrc.includes('#7c3aed') && !viewsCss.includes('#4c1d95') && !viewsCs
 const layoutCss = fs.readFileSync(path.join(root, 'css/layout.css'), 'utf8');
 assert(layoutCss.includes('border-radius: 26px') && layoutCss.includes('backdrop-filter: blur(22px)'), 'Floating frosted pill dock styles missing');
 
-console.log('PASS 4: All runtime regression, v57–v66 tests OK!');
+// 4r. v67 Sculptural duotone icons + Sapphire/Brass palette checks
+vm.runInContext(fs.readFileSync(path.join(root, 'js/core/ui-icons.js'), 'utf8'), ctx);
+const icoOut = ctx.window.uiIcon('assistant', 20);
+assert(icoOut.includes('ui-ico') && icoOut.includes('ico-fill') && icoOut.includes('ico-accent'), 'Duotone icon markup invalid');
+assert(ctx.window.UI_ICON_NAMES.length >= 35, 'Expected comprehensive duotone icon library');
+const tokCss = fs.readFileSync(path.join(root, 'css/tokens.css'), 'utf8');
+assert(tokCss.includes('#163f6b') && tokCss.includes('#0b111b') && tokCss.includes('#e7be6b'), 'Sapphire Observatory palette tokens missing');
+assert(!tokCss.includes('#4c1d95') && !tokCss.includes('#7c3aed'), 'Legacy purple tokens detected in tokens.css');
+assert(toolsSrc.includes('cat-study.jpg') && toolsSrc.includes('cat-focus.jpg') && subjSrc.includes('portal-subjects.jpg') && subjSrc.includes('portal-podcast.jpg'), 'Portal artwork references missing');
+console.log('PASS 4: All runtime regression, v57–v67 tests OK!');
