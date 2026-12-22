@@ -303,6 +303,8 @@ function jmtSubjSave() {
     d.weekly.forEach(function (w) { if (w.subject === old) w.subject = name; });
     ['myQuestions', 'results', 'cards', 'hw', 'concepts', 'quizAttempts', 'chats'].forEach(function (k) { (d[k] || []).forEach(function (x) { if (x && x.subject === old) x.subject = name; }); });
     if (typeof attRenameSubject === 'function') attRenameSubject(old, name);
+    if (typeof errRenameSubject === 'function') errRenameSubject(old, name);
+    if (typeof cmpRenameSubject === 'function') cmpRenameSubject(old, name);
     delete d.subjectMeta[old];
     if (typeof SyncEngine !== 'undefined' && SyncEngine.trackDelete) SyncEngine.trackDelete('subject', old);
     jmtSubjOpen = name;

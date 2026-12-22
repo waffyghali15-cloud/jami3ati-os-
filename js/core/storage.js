@@ -102,6 +102,8 @@ function emptyUserData() {
     revN: 0,
     attendance: {},
     studyLog: [],
+    errorLog: [],
+    comparisons: [],
     updatedAt: Date.now()
   };
 }
@@ -115,6 +117,8 @@ function getData() {
   if (!d.activity) d.activity = {};
   if (!d.attendance || typeof d.attendance !== 'object') d.attendance = {};
   if (!Array.isArray(d.studyLog)) d.studyLog = [];
+  if (!Array.isArray(d.errorLog)) d.errorLog = [];
+  if (!Array.isArray(d.comparisons)) d.comparisons = [];
   return d;
 }
 
