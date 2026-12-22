@@ -1,11 +1,12 @@
 /* ============================================================================
-   بوابة الأدوات الأكاديمية (v61) — مقسّمة بوضوح إلى 4 أقسام + بحث فوري + أيقونات SVG موحّدة
+   بوابة الأدوات الأكاديمية — جامعتي OS v66
+   بانر أتيليه تحريري + 4 بطاقات مميّزة + تبويبات أقسام + صفوف مجمّعة أنيقة
 ============================================================================ */
 var TOOLS_GROUPS = [
-  { id: 'study', title: 'المراجعة والاختبارات' },
-  { id: 'plan', title: 'التنظيم والأداء الأكاديمي' },
-  { id: 'studio', title: 'المصادر والاستوديو' },
-  { id: 'focus', title: 'التركيز والأدوات الذكية' }
+  { id: 'study', title: 'المراجعة والاختبارات', short: 'المراجعة' },
+  { id: 'plan', title: 'التنظيم والأداء', short: 'التنظيم' },
+  { id: 'studio', title: 'المصادر والاستوديو', short: 'المصادر' },
+  { id: 'focus', title: 'التركيز والذكاء', short: 'التركيز' }
 ];
 
 var TOOL_SVGS = {
@@ -32,6 +33,8 @@ var TOOL_SVGS = {
   ai: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>'
 };
 
+var TOOLS_SPOTLIGHT = ['schedule', 'errors', 'compass', 'pdf'];
+
 var TOOLS_CATALOG = [
   { id: 'tests', group: 'study', tone: '', title: 'الاختبارات', sub: 'حسب المادة أو المحاضرة أو عشوائي', render: function () { vTests(); } },
   { id: 'errors', group: 'study', tone: 'bronze', title: 'دفتر أخطائي', sub: 'أخطاؤك التلقائية وإعادة اختبارها', render: function () { cErrorLog(); } },
@@ -53,16 +56,24 @@ var TOOLS_CATALOG = [
   { id: 'refs', group: 'studio', tone: 'sage', title: 'المراجع والكتب', sub: 'مكتبتك ومصادرك الدراسية', render: function () { cRefs(); } },
   { id: 'wiki', group: 'studio', tone: 'slate', title: 'ويكيبيديا', sub: 'بحث علمي وحفظ كمراجع', render: function () { cWiki(); } },
 
-  { id: 'timer', group: 'focus', tone: '', title: 'مؤقت التركيز', sub: 'بومودورو 25/5 و50/10', render: function () { cTimer(); } },
+  { id: 'timer', group: 'focus', tone: '', title: 'مؤقت التركيز', sub: 'بومودورو 25/5 و50/10 مرتبط بالمواد', render: function () { cTimer(); } },
   { id: 'alarm', group: 'focus', tone: 'bronze', title: 'المنبّه الذكي', sub: 'إشعارات الجوال · نغمات · تحديات · قيلولة', render: function () { cAlarm(); } },
   { id: 'calc', group: 'focus', tone: 'slate', title: 'حاسبة علمية', sub: 'دوال مثلثية ولوغاريتمات وسجل', render: function () { cCalc(); } },
   { id: 'ai', group: 'focus', tone: 'sage', title: 'مزوّدو الذكاء', sub: 'Groq وGemini وCerebras وOpenRouter', render: function () { cAi(); } }
 ];
 
 var _toolsQuery = '';
+var _toolsCat = 'all';
 
 function _toolIcon(id, tone) {
   return '<span class="tile-ic ' + (tone || '') + '" aria-hidden="true"><svg viewBox="0 0 24 24">' + (TOOL_SVGS[id] || TOOL_SVGS.tests) + '</svg></span>';
+}
+
+function _toolBadgeHtml(id, due, hwOpen, errOpen) {
+  if (id === 'cards' && due) return '<span class="tag">' + due + '</span>';
+  if (id === 'hw' && hwOpen) return '<span class="tag w">' + hwOpen + '</span>';
+  if (id === 'errors' && errOpen) return '<span class="tag w">' + errOpen + '</span>';
+  return '';
 }
 
 function vToolsHub() {
@@ -82,48 +93,87 @@ function vToolsHub() {
   }
 
   setTopbar(
-    'الأدوات الأكاديمية',
-    '<button type="button" class="tb-btn" onclick="go(\'home\')">← الرئيسية</button>',
+    'الأدوات',
+    '<button type="button" class="tb-btn" onclick="go(\'home\')">← اليوم</button>',
     ''
   );
 
   $('view').innerHTML =
-    '<input class="in" id="tools-q" placeholder="ابحث عن أداة…" value="' + esc(_toolsQuery) + '" oninput="_toolsQuery=this.value;renderToolsList()" style="margin-bottom:4px">' +
+    '<div class="ui-atelier">' +
+      '<img src="./assets/art/tools-atelier.jpg" alt="" decoding="async" onerror="this.style.display=\'none\'">' +
+      '<div class="ui-atelier-scrim">' +
+        '<div><h1>الأدوات الأكاديمية</h1><small>' + TOOLS_CATALOG.length + ' أداة منظّمة للمراجعة والتخطيط والتركيز</small></div>' +
+        '<input class="in" id="tools-q" placeholder="ابحث عن أداة…" value="' + esc(_toolsQuery) + '" oninput="_toolsQuery=this.value;renderToolsList()">' +
+      '</div>' +
+    '</div>' +
+    '<div id="tools-cats" class="ui-cat-tabs"></div>' +
     '<div id="tools-list"></div>';
+  renderToolsList();
+}
+
+function setToolsCat(cat) {
+  _toolsCat = cat || 'all';
   renderToolsList();
 }
 
 function renderToolsList() {
   var host = $('tools-list');
+  var catsHost = $('tools-cats');
   if (!host) return;
   var nq = norm(_toolsQuery).trim();
   var due = dueCards().length;
   var hwOpen = getData().hw.filter(function (h) { return !h.done; }).length;
   var errOpen = (typeof errStats === 'function') ? errStats().open : 0;
 
-  var html = TOOLS_GROUPS.map(function (g) {
+  if (catsHost) {
+    var tabs = [{ id: 'all', label: 'الكل' }].concat(TOOLS_GROUPS.map(function (g) {
+      return { id: g.id, label: g.short };
+    }));
+    catsHost.innerHTML = tabs.map(function (tb) {
+      return '<button type="button" class="pill ' + (_toolsCat === tb.id ? 'on' : '') + '" onclick="setToolsCat(\'' + tb.id + '\')">' + tb.label + '</button>';
+    }).join('');
+  }
+
+  var spotlightHtml = '';
+  if (!nq && _toolsCat === 'all') {
+    var spots = TOOLS_SPOTLIGHT.map(function (id) {
+      return TOOLS_CATALOG.find(function (t) { return t.id === id; });
+    }).filter(Boolean);
+    spotlightHtml = '<div class="sec-lbl"><span>الأكثر استخداماً</span></div>' +
+      '<div class="ui-spotlight-grid">' +
+        spots.map(function (t) {
+          var badge = _toolBadgeHtml(t.id, due, hwOpen, errOpen);
+          var clk = t.action ? 'runDirectTool(\'' + t.id + '\')' : 'openTool(\'' + t.id + '\')';
+          return '<button type="button" class="ui-spot-card" onclick="' + clk + '">' +
+            '<div class="ui-spot-top">' + _toolIcon(t.id, t.tone) + badge + '</div>' +
+            '<div><b>' + t.title + '</b><small style="display:block;margin-top:2px">' + t.sub + '</small></div>' +
+          '</button>';
+        }).join('') +
+      '</div>';
+  }
+
+  var visibleGroups = _toolsCat === 'all' ? TOOLS_GROUPS : TOOLS_GROUPS.filter(function (g) { return g.id === _toolsCat; });
+  var html = visibleGroups.map(function (g) {
     var items = TOOLS_CATALOG.filter(function (t) {
       return t.group === g.id && (!nq || norm(t.title + ' ' + t.sub).indexOf(nq) > -1);
     });
     if (!items.length) return '';
     return '<div class="sec-lbl"><span>' + g.title + '</span><span>' + items.length + '</span></div>' +
-      '<div class="tools-grid">' +
+      '<div class="ui-row-group">' +
         items.map(function (t) {
-          var badge = '';
-          if (t.id === 'cards' && due) badge = '<span class="tag">' + due + '</span>';
-          if (t.id === 'hw' && hwOpen) badge = '<span class="tag w">' + hwOpen + '</span>';
-          if (t.id === 'errors' && errOpen) badge = '<span class="tag w">' + errOpen + '</span>';
+          var badge = _toolBadgeHtml(t.id, due, hwOpen, errOpen);
           var clk = t.action ? 'runDirectTool(\'' + t.id + '\')' : 'openTool(\'' + t.id + '\')';
-          return '<button type="button" class="tool-tile" onclick="' + clk + '">' +
-            '<div class="tool-tile-top">' + _toolIcon(t.id, t.tone) + badge + '</div>' +
-            '<b>' + t.title + '</b>' +
-            '<small>' + t.sub + '</small>' +
+          return '<button type="button" class="ui-row" onclick="' + clk + '">' +
+            _toolIcon(t.id, t.tone) +
+            '<span class="grow"><b>' + t.title + '</b><small>' + t.sub + '</small></span>' +
+            badge +
+            uiChevronSvg() +
           '</button>';
         }).join('') +
       '</div>';
   }).join('');
 
-  host.innerHTML = html || '<div class="empty" style="margin-top:14px">لا توجد أداة مطابقة لبحثك</div>';
+  host.innerHTML = spotlightHtml + (html || uiEmptyArt('لا توجد أداة مطابقة', 'جرّب كلمة بحث أخرى أو اختر «الكل».'));
 }
 
 function runDirectTool(id) {

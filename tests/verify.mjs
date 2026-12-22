@@ -452,7 +452,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v65-1'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js'), 'SW v65.1 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v66'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js'), 'SW v66 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -640,4 +640,24 @@ const testsSrc = fs.readFileSync(path.join(root, 'js/tools/tests.js'), 'utf8');
 const pipeSrc = fs.readFileSync(path.join(root, 'js/services/study-pipeline.js'), 'utf8');
 assert(lecSrc.includes('getLectureHighlightedContext') && testsSrc.includes('getLectureHighlightedContext') && pipeSrc.includes('getLectureHighlightedContext'), 'Missing AI highlight priority hook');
 
-console.log('PASS 4: All runtime regression, v57–v65.1 tests OK!');
+// 4q. v66 Architectural UI Renaissance (art assets + ui-art.js + floating dock + matte palette)
+const artFiles = ['hero-sanctuary.jpg', 'auth-library.jpg', 'tools-atelier.jpg', 'empty-desk.jpg'];
+for (const af of artFiles) {
+  const full = path.join(root, 'assets/art', af);
+  assert(fs.existsSync(full), `Missing editorial artwork: ${af}`);
+  assert(fs.statSync(full).size > 2000 && fs.statSync(full).size < 260000, `Artwork size out of range for ${af}`);
+  assert(sw.includes(`./assets/art/${af}`), `Artwork not precached in sw.js: ${af}`);
+}
+vm.runInContext(fs.readFileSync(path.join(root, 'js/core/ui-art.js'), 'utf8'), ctx);
+const sparkHtml = ctx.window.uiAreaSparkline([0, 2, 5, 3, 7, 4, 8], ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'], 6);
+assert(sparkHtml.includes('<svg') && sparkHtml.includes('ui-sp-fill') && sparkHtml.includes('<path'), 'uiAreaSparkline output invalid');
+const emptyHtml = ctx.window.uiEmptyArt('فارغ', 'وصف قصير');
+assert(emptyHtml.includes('empty-desk.jpg') && emptyHtml.includes('ui-empty-art'), 'uiEmptyArt output invalid');
+const ringHtml = ctx.window.uiProgressRing(65, 64, 6);
+assert(ringHtml.includes('65%') && ringHtml.includes('stroke-dashoffset'), 'uiProgressRing output invalid');
+assert(ctx.window.uiAvatar('أحمد').includes('أ'), 'uiAvatar initial mismatch');
+assert(!subjSrc.includes('#7c3aed') && !viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple tones must remain absent');
+const layoutCss = fs.readFileSync(path.join(root, 'css/layout.css'), 'utf8');
+assert(layoutCss.includes('border-radius: 26px') && layoutCss.includes('backdrop-filter: blur(22px)'), 'Floating frosted pill dock styles missing');
+
+console.log('PASS 4: All runtime regression, v57–v66 tests OK!');

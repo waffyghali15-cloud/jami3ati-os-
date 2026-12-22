@@ -6,11 +6,11 @@ var ACTIVE_TOOL = null; // null = شبكة الأدوات، أو اسم الأد
 var OV_EXIT_GUARD = null; // دالة اختيارية للتحقق قبل إغلاق Overlay (مثلاً أثناء اختبار)
 
 var IC = {
-  home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-  lec: '<path d="M4 4h10a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 20a4 4 0 0 1-4-4"/>',
-  ai: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
-  tools: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-  set: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
+  home: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/>',
+  lec: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M8.5 8h7.5M8.5 12h5.5"/>',
+  ai: '<path d="M12 3l1.7 4.8L18.5 9.5l-4.8 1.7L12 16l-1.7-4.8L5.5 9.5l4.8-1.7L12 3z"/><path d="M18.5 16.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z"/>',
+  tools: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
+  set: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'
 };
 
 function navSvg(k) {
@@ -18,11 +18,11 @@ function navSvg(k) {
 }
 
 var TABS = [
-  ['home', 'الرئيسية'],
-  ['lec', 'المواد'],
-  ['ai', 'المحادثة'],
-  ['tools', 'أدواتي'],
-  ['set', 'الإعدادات']
+  ['home', 'اليوم'],
+  ['lec', 'موادي'],
+  ['ai', 'المساعد'],
+  ['tools', 'الأدوات'],
+  ['set', 'حسابي']
 ];
 
 function renderNav() {
@@ -142,13 +142,16 @@ function exitCurrentScreen() {
 }
 
 function render() {
+  var vw = $('view');
   if (!STATE.user) {
     $('topbar').style.display = 'none';
     $('nav').style.display = 'none';
     $('ai-fab').style.display = 'none';
+    if (vw) vw.classList.add('auth-mode');
     showAuth();
     return;
   }
+  if (vw) vw.classList.remove('auth-mode');
   $('topbar').style.display = 'flex';
   $('nav').style.display = 'grid';
 
@@ -163,7 +166,7 @@ function render() {
   renderNav();
 
   var fb = $('ai-fab');
-  if (fb) fb.style.display = (TAB === 'home' || TAB === 'ai') ? 'flex' : 'none';
+  if (fb) fb.style.display = (TAB === 'ai') ? 'flex' : 'none';
 
   $('view').scrollTop = 0;
   if (typeof updateCountdowns === 'function') updateCountdowns();
