@@ -136,10 +136,12 @@ function jmtDocThumb(color) {
 
 function jmtLecRow(l, color) {
   var n = lecPages(l).length, m = l.maxPage || 0, pct = n ? Math.round(Math.min(n, m) / n * 100) : 0, id = esc(l.id), im = l.thumb || l.img;
+  var podP = (typeof GeminiTTS !== 'undefined' && GeminiTTS.getBestProgressForLecture) ? GeminiTTS.getBestProgressForLecture(l.id) : null;
   return '<div class="lc" onclick="viewLecture(\'' + id + '\')">' +
     (im ? '<img class="lc-th" alt="" src="' + esc(im) + '">' : jmtDocThumb(color)) +
-    '<span class="lc-b"><b>' + esc(l.title) + '</b><small>' + n + ' صفحة' + (l.pdfId ? ' · PDF' : '') + (l.proof ? ' · منقّحة' : '') + (pct ? ' · ' + pct + '%' : '') + '</small>' +
+    '<span class="lc-b"><b>' + esc(l.title) + '</b><small>' + n + ' صفحة' + (l.pdfId ? ' · PDF' : '') + (l.proof ? ' · منقّحة' : '') + (pct ? ' · ' + pct + '%' : '') + (podP && podP.pct > 0 ? ' · 🎧 ' + podP.pct + '%' : '') + '</small>' +
     '<span class="sj-bar dk"><i style="width:' + pct + '%"></i></span></span>' +
+    '<button type="button" class="lc-x" style="color:var(--b)" aria-label="استماع للبودكاست الكامل" onclick="event.stopPropagation();openSubjectPodcast(jmtSubjOpen,\'' + id + '\')" title="استوديو البودكاست الكامل">🎧</button>' +
     '<button type="button" class="lc-x" aria-label="حذف" onclick="event.stopPropagation();delLecture(\'' + id + '\')">' + jmtIc('trash', 17) + '</button></div>';
 }
 
@@ -157,6 +159,31 @@ function jmtVSubject() {
   var m = jmtSjMeta(name), st = jmtSjStats(s), ex = jmtNextExam(s);
   var lecs = s.lecs.slice().sort(function (a, b) { return a.title.localeCompare(b.title, 'ar', { numeric: true }) || a.created - b.created; });
 
+  /* البحث عن آخر موضع استماع محفوظ في هذه المادة لعرض زر المتابعة */
+  var resumeLec = null, resumeProg = null;
+  if (typeof GeminiTTS !== 'undefined' && GeminiTTS.getBestProgressForLecture) {
+    lecs.forEach(function (x) {
+      var p = GeminiTTS.getBestProgressForLecture(x.id);
+      if (p && p.pct > 0 && p.pct < 100 && (!resumeProg || (p.updatedAt || 0) > (resumeProg.updatedAt || 0))) {
+        resumeProg = p;
+        resumeLec = x;
+      }
+    });
+  }
+  var podCta =
+    '<button type="button" class="sj-pod-hero" onclick="openSubjectPodcast(jmtSubjOpen' + (resumeLec ? ',\'' + esc(resumeLec.id) + '\'' : '') + ')">' +
+      '<span class="sj-pod-glow" aria-hidden="true"></span>' +
+      '<span class="sj-pod-icon" aria-hidden="true">🎧</span>' +
+      '<span class="sj-pod-body">' +
+        '<span class="sj-pod-badge">✨ استوديو Gemini 3.8 · قراءة حرفية كاملة</span>' +
+        '<b>بودكاست وصوت المادة الكامل</b>' +
+        '<small>' + (resumeLec
+          ? ('▶ متابعة «' + esc(resumeLec.title) + '» من حيث توقفت (' + resumeProg.pct + '%)')
+          : 'استمع لكل محاضرة كاملة حرفياً · متابعة من نفس الثانية · تحميل الكل أوفلاين') + '</small>' +
+      '</span>' +
+      '<span class="sj-pod-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' +
+    '</button>';
+
   $('view').innerHTML =
     '<div class="sj-banner" style="background:linear-gradient(150deg,' + m.color + ',' + jmtShade(m.color, 0.6) + ')">' +
       '<span class="sj-wm" style="top:-24px">' + jmtIc(m.icon, 160) + '</span>' +
@@ -165,7 +192,8 @@ function jmtVSubject() {
       '<div class="sj-bm">' + st.n + ' محاضرة · ' + st.pages + ' صفحة' + (st.pct ? ' · ' + st.pct + '% مقروء' : '') + '</div>' +
       (ex ? '<span class="sj-ex static">' + ex + '</span>' : '') + '</div>' +
     '</div>' +
-    '<button type="button" class="btn" style="margin-bottom:12px" onclick="jmtAddLec()">＋ إضافة محاضرة (PDF / نص / صورة)</button>' +
+    podCta +
+    '<button type="button" class="btn" style="margin-bottom:10px" onclick="jmtAddLec()">＋ إضافة محاضرة (PDF / نص / صورة)</button>' +
     '<button type="button" class="btn" style="margin-bottom:12px;background:#1e293b" onclick="openMasteryMap(jmtSubjOpen)">📋 مواضيع المادة والمراجعة</button>' +
     (lecs.length ? lecs.map(function (l) { return jmtLecRow(l, m.color); }).join('') : '<div class="empty">' + jmtIc(m.icon, 44) + '<br>لا محاضرات في هذه المادة بعد</div>');
 }

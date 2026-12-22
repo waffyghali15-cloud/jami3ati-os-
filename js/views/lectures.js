@@ -513,12 +513,16 @@ function openLectureExportMenu(id) {
   var l = getData().lectures.find(function (x) { return x.id === id; });
   if (!l) return;
   openOv(
-    '<div class="ov-head"><button type="button" class="x-btn" onclick="viewLecture(\'' + id + '\',' + CUR.n + ',\'' + CUR.mode + '\')">← رجوع</button><b>تصدير المحاضرة</b></div>' +
+    '<div class="ov-head"><button type="button" class="x-btn" onclick="viewLecture(\'' + id + '\',' + CUR.n + ',\'' + CUR.mode + '\')">← رجوع</button><b>تصدير واستوديو المحاضرة</b></div>' +
     '<div class="ov-body">' +
       '<div class="card"><b>' + esc(l.title) + '</b><small>' + esc(l.subject) + ' · ' + lecPages(l).length + ' صفحة</small></div>' +
+      '<button type="button" class="sj-pod-hero" style="margin-bottom:12px" onclick="openSubjectPodcast(\'' + esc(l.subject) + '\',\'' + esc(id) + '\')">' +
+        '<span class="sj-pod-icon" aria-hidden="true">🎧</span>' +
+        '<span class="sj-pod-body"><b>استمع وحمّل المحاضرة كاملة صوتياً</b><small>قراءة حرفية كاملة · متابعة من حيث توقفت · حفظ WAV</small></span>' +
+      '</button>' +
       (l.pdfId ? '<button type="button" class="btn" style="margin-bottom:10px" onclick="exportLectureOriginal(\'' + id + '\')">📕 تصدير ملف PDF الأصلي</button>' : '') +
-      '<button type="button" class="btn g" style="margin-bottom:10px" onclick="exportLectureFormattedPdf(\'' + id + '\')">🖨️ تصدير النص المنقّح + التظليلات كـ PDF</button>' +
-      '<button type="button" class="btn g" onclick="exportLectureTxt(\'' + id + '\')">📄 تصدير كملف نصي (.txt)</button>' +
+      '<button type="button" class="btn g" style="margin-bottom:10px" onclick="exportLectureFormattedPdf(\'' + id + '\')">🖨️ استخراج وتصدير النص الكامل + التظليلات كـ PDF</button>' +
+      '<button type="button" class="btn g" onclick="exportLectureTxt(\'' + id + '\')">📄 استخراج وتصدير كملف نصي (.txt)</button>' +
     '</div>'
   );
 }
@@ -528,9 +532,10 @@ function exportLectureOriginal(id) {
   if (l) exportOriginalLecturePdf(l);
 }
 
-function exportLectureFormattedPdf(id) {
+async function exportLectureFormattedPdf(id) {
   var l = getData().lectures.find(function (x) { return x.id === id; });
   if (!l) return;
+  if (l.pdfId && typeof ensurePodcastText === 'function') await ensurePodcastText(l, false);
   var sections = lecPages(l).map(function (p) {
     var paras = (p.text || '').split('\n').filter(function (x) { return x.trim(); }).map(function (x, i) {
       return { text: x, hl: !!(l.hl && l.hl[p.n + ':' + i]) };
@@ -545,14 +550,15 @@ function exportLectureFormattedPdf(id) {
   });
 }
 
-function exportLectureTxt(id) {
+async function exportLectureTxt(id) {
   var l = getData().lectures.find(function (x) { return x.id === id; });
   if (!l) return;
+  if (l.pdfId && typeof ensurePodcastText === 'function') await ensurePodcastText(l, false);
   var txt = l.title + ' (' + l.subject + ')\n\n' + lecPages(l).map(function (p) {
     return '--- صفحة ' + p.n + ' ---\n' + (p.text || '');
   }).join('\n\n');
   downloadBlobFile(new Blob([txt], { type: 'text/plain;charset=utf-8' }), (l.title || 'lecture') + '.txt');
-  toast('تم تصدير الملف النصي ✓');
+  toast('تم استخراج وتصدير الملف النصي ✓');
 }
 
 function toggleHl(id, n, i) {

@@ -56,7 +56,8 @@ var GEMINI_TTS_STYLES = {
 
 var GeminiTTS = (function () {
   var CACHE_INDEX_KEY = 'JMT_TTS_CACHE_KEYS';
-  var MAX_CACHE_ITEMS = 25;
+  var PROGRESS_KEY = 'JMT_POD_PROGRESS';
+  var MAX_CACHE_ITEMS = 60;
   var MAX_CACHE_BYTES = 6 * 1024 * 1024;
   var DEFAULT_MODEL = 'gemini-3.8-flash-lite-tts';
   var STUDIO_MODEL = 'gemini-3.8-flash-tts';
@@ -67,6 +68,7 @@ var GeminiTTS = (function () {
   var _audio = null;
   var _objUrl = null;
   var _playToken = 0;
+  var _paused = false;
 
   function _lsGet(k) {
     try { return (typeof localStorage !== 'undefined' && localStorage.getItem(k)) || ''; }
@@ -454,8 +456,205 @@ var GeminiTTS = (function () {
     return { blob: blob, cached: false, model: out.model, multiSpeaker: !!turns };
   }
 
+  /* --- تقسيم النص الحرفي الكامل إلى أجزاء متوازنة بدون حذف أي كلمة --- */
+  function splitTextIntoChunks(text, maxChars) {
+    var lim = Math.max(300, maxChars || 1600);
+    var cleaned = String(text || '')
+      .replace(/```[\s\S]*?```/g, function (m) { return ' ' + m.replace(/```[a-zA-Z]*\n?/g, '') + ' '; })
+      .replace(/`([^`]*)`/g, '$1')
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/[#*_~>]+/g, ' ')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/\r/g, '')
+      .trim();
+    if (!cleaned) return [];
+
+    var paras = cleaned.split(/\n{2,}/).map(function (p) { return p.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+    var chunks = [];
+    var cur = '';
+
+    function pushCur() {
+      if (cur && cur.trim()) chunks.push(cur.trim());
+      cur = '';
+    }
+
+    function splitLongUnit(unit) {
+      var sents = unit.match(/[^.!?؟۔]+[.!?؟۔]?\s*/g) || [unit];
+      for (var s = 0; s < sents.length; s++) {
+        var st = sents[s].trim();
+        if (!st) continue;
+        if (st.length <= lim) {
+          if (cur && cur.length + 1 + st.length > lim) pushCur();
+          cur = cur ? (cur + ' ' + st) : st;
+        } else {
+          /* تقسيم الجملة الطويلة جداً على حدود الكلمات فقط */
+          var words = st.split(/\s+/);
+          for (var w = 0; w < words.length; w++) {
+            var wd = words[w];
+            if (cur && cur.length + 1 + wd.length > lim) pushCur();
+            cur = cur ? (cur + ' ' + wd) : wd;
+          }
+        }
+      }
+    }
+
+    for (var i = 0; i < paras.length; i++) {
+      var pr = paras[i];
+      if (pr.length <= lim) {
+        if (cur && cur.length + 1 + pr.length > lim) pushCur();
+        cur = cur ? (cur + ' ' + pr) : pr;
+      } else {
+        splitLongUnit(pr);
+      }
+    }
+    pushCur();
+    return chunks;
+  }
+
+  /* --- استخراج بيانات PCM الخام من WAV (مع تخطي أي ترويسات إضافية) ودمج الأجزاء --- */
+  function extractPcmFromWavOrRaw(bytes, mimeType) {
+    if (!bytes || !bytes.length) {
+      return { pcm: new Uint8Array(0), sampleRate: 24000, channels: 1, bitsPerSample: 16 };
+    }
+    if (!hasWavHeader(bytes)) {
+      return { pcm: bytes, sampleRate: parseSampleRate(mimeType), channels: 1, bitsPerSample: 16 };
+    }
+    var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    var sr = 24000, ch = 1, bps = 16;
+    var off = 12;
+    var dataOff = -1, dataLen = 0;
+    while (off + 8 <= bytes.length) {
+      var cid = String.fromCharCode(bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]);
+      var csize = dv.getUint32(off + 4, true);
+      if (cid === 'fmt ' && off + 8 + 16 <= bytes.length) {
+        ch = dv.getUint16(off + 10, true) || 1;
+        sr = dv.getUint32(off + 12, true) || 24000;
+        bps = dv.getUint16(off + 22, true) || 16;
+      } else if (cid === 'data') {
+        dataOff = off + 8;
+        dataLen = Math.min(csize, bytes.length - dataOff);
+        break;
+      }
+      off += 8 + csize + (csize % 2);
+    }
+    if (dataOff < 0) {
+      dataOff = 44;
+      dataLen = Math.max(0, bytes.length - 44);
+    }
+    return {
+      pcm: bytes.subarray(dataOff, dataOff + dataLen),
+      sampleRate: sr,
+      channels: ch,
+      bitsPerSample: bps
+    };
+  }
+
+  function concatAudioBuffersToWav(byteArrays, mimeType) {
+    var parts = [];
+    var totalLen = 0;
+    var sr = 24000, ch = 1;
+    for (var i = 0; i < (byteArrays || []).length; i++) {
+      var ext = extractPcmFromWavOrRaw(byteArrays[i], mimeType || 'audio/wav');
+      if (i === 0) { sr = ext.sampleRate || 24000; ch = ext.channels || 1; }
+      parts.push(ext.pcm);
+      totalLen += ext.pcm.length;
+    }
+    var merged = new Uint8Array(totalLen);
+    var pos = 0;
+    for (var j = 0; j < parts.length; j++) {
+      merged.set(parts[j], pos);
+      pos += parts[j].length;
+    }
+    return buildWavBytes(merged, sr, ch);
+  }
+
+  async function concatAudioChunksToWavBlob(blobs) {
+    var arrays = [];
+    for (var i = 0; i < (blobs || []).length; i++) {
+      var buf = await blobs[i].arrayBuffer();
+      arrays.push(new Uint8Array(buf));
+    }
+    var wav = concatAudioBuffersToWav(arrays, 'audio/wav');
+    return new Blob([wav], { type: 'audio/wav' });
+  }
+
+  /* --- حفظ واستعادة موضع الاستماع بدقة (الجزء + الثانية) لكل محاضرة --- */
+  function _readProgressMap() {
+    try {
+      var m = JSON.parse(_lsGet(PROGRESS_KEY) || '{}');
+      return (m && typeof m === 'object') ? m : {};
+    } catch (e) { return {}; }
+  }
+  function _writeProgressMap(m) {
+    _lsSet(PROGRESS_KEY, JSON.stringify(m || {}));
+  }
+  function saveProgress(lecId, mode, st) {
+    if (!lecId) return;
+    var m = _readProgressMap();
+    var k = String(lecId) + '|' + String(mode || 'verbatim');
+    m[k] = {
+      lecId: String(lecId),
+      mode: String(mode || 'verbatim'),
+      chunkIndex: Math.max(0, parseInt(st.chunkIndex, 10) || 0),
+      chunkCount: Math.max(1, parseInt(st.chunkCount, 10) || 1),
+      timeSec: Math.max(0, Number(st.timeSec) || 0),
+      durationSec: Math.max(0, Number(st.durationSec) || 0),
+      pct: Math.max(0, Math.min(100, Math.round(Number(st.pct) || 0))),
+      updatedAt: Date.now()
+    };
+    _writeProgressMap(m);
+  }
+  function getProgress(lecId, mode) {
+    if (!lecId) return null;
+    var m = _readProgressMap();
+    return m[String(lecId) + '|' + String(mode || 'verbatim')] || null;
+  }
+  function clearProgress(lecId, mode) {
+    if (!lecId) return;
+    var m = _readProgressMap();
+    if (mode) {
+      delete m[String(lecId) + '|' + String(mode)];
+    } else {
+      Object.keys(m).forEach(function (k) {
+        if (k.indexOf(String(lecId) + '|') === 0) delete m[k];
+      });
+    }
+    _writeProgressMap(m);
+  }
+  function getBestProgressForLecture(lecId) {
+    var m = _readProgressMap();
+    var best = null;
+    Object.keys(m).forEach(function (k) {
+      if (k.indexOf(String(lecId) + '|') === 0) {
+        var it = m[k];
+        if (it && (!best || (it.updatedAt || 0) > (best.updatedAt || 0))) best = it;
+      }
+    });
+    return best;
+  }
+
+  /* --- توليد ودمج جميع أجزاء المحاضرة في ملف WAV واحد كامل أوفلاين --- */
+  async function synthesizeAllToWavBlob(chunks, opt, onProg) {
+    opt = opt || {};
+    var list = Array.isArray(chunks) ? chunks.filter(Boolean) : [];
+    if (!list.length) throw new Error('لا يوجد نص لتوليد الصوت');
+    var blobs = [];
+    for (var i = 0; i < list.length; i++) {
+      if (opt.shouldCancel && opt.shouldCancel()) throw new Error('تم الإلغاء');
+      if (onProg) onProg(Math.round((i / list.length) * 90), 'تجهيز الصوت — الجزء ' + (i + 1) + ' من ' + list.length + '…', i + 1, list.length);
+      var chunkOpt = Object.assign({}, opt, { maxLen: Math.max(2200, list[i].length + 20) });
+      var res = await synthesizeToBlob(list[i], chunkOpt);
+      blobs.push(res.blob);
+    }
+    if (onProg) onProg(95, 'دمج جميع الأجزاء في ملف WAV واحد…', list.length, list.length);
+    var merged = await concatAudioChunksToWavBlob(blobs);
+    if (onProg) onProg(100, 'اكتمل تجهيز الملف الصوتي الكامل!', list.length, list.length);
+    return merged;
+  }
+
   function stop() {
     _playToken++;
+    _paused = false;
     if (_audio) {
       try { _audio.pause(); _audio.src = ''; } catch (e) {}
       _audio = null;
@@ -466,6 +665,47 @@ var GeminiTTS = (function () {
     }
   }
 
+  /* إيقاف مؤقت يحفظ الملف والموضع الدقيق للمتابعة من نفس اللحظة */
+  function pause() {
+    if (_audio && !_audio.paused) {
+      try { _audio.pause(); } catch (e) {}
+      _paused = true;
+      return { paused: true, currentTime: Number(_audio.currentTime) || 0, duration: Number(_audio.duration) || 0 };
+    }
+    return { paused: _paused, currentTime: _audio ? (Number(_audio.currentTime) || 0) : 0, duration: _audio ? (Number(_audio.duration) || 0) : 0 };
+  }
+
+  function resume() {
+    if (_audio && _paused) {
+      _paused = false;
+      try {
+        var p = _audio.play();
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+        return true;
+      } catch (e) { return false; }
+    }
+    return false;
+  }
+
+  function skipBy(deltaSec) {
+    if (!_audio) return null;
+    var dur = Number(_audio.duration) || 0;
+    var next = Math.max(0, (Number(_audio.currentTime) || 0) + (Number(deltaSec) || 0));
+    if (dur > 0) next = Math.min(dur - 0.1, next);
+    try { _audio.currentTime = Math.max(0, next); } catch (e) {}
+    return Number(_audio.currentTime) || 0;
+  }
+
+  function getPlaybackState() {
+    return {
+      hasAudio: !!_audio,
+      paused: !!_paused,
+      playing: !!(_audio && !_audio.paused && !_paused),
+      currentTime: _audio ? (Number(_audio.currentTime) || 0) : 0,
+      duration: _audio ? (Number(_audio.duration) || 0) : 0
+    };
+  }
+
   function setPlaybackRate(rate) {
     var r = Math.max(0.5, Math.min(2.0, Number(rate) || 1.0));
     if (_audio) {
@@ -473,24 +713,45 @@ var GeminiTTS = (function () {
     }
   }
 
-  function _playBlob(blob, rate, tk, onDone) {
+  function _playBlob(blob, rate, tk, onDone, opts) {
+    opts = opts || {};
     if (tk !== _playToken) return;
     if (typeof Audio === 'undefined' || typeof URL === 'undefined') {
       if (onDone) onDone(false);
       return;
     }
     try {
+      if (_audio) {
+        try { _audio.pause(); _audio.src = ''; } catch (e) {}
+        _audio = null;
+      }
       if (_objUrl && URL.revokeObjectURL) URL.revokeObjectURL(_objUrl);
       _objUrl = URL.createObjectURL(blob);
       var a = new Audio(_objUrl);
       _audio = a;
+      _paused = false;
       a.playbackRate = Math.max(0.5, Math.min(2.0, Number(rate) || 1.0));
+      var startAt = Number(opts.startAt) || 0;
+      if (startAt > 0.2) {
+        a.addEventListener('loadedmetadata', function () {
+          if (tk !== _playToken) return;
+          try {
+            if (!isNaN(a.duration) && startAt < a.duration - 0.3) a.currentTime = startAt;
+          } catch (e) {}
+        }, { once: true });
+      }
+      if (typeof opts.onTimeUpdate === 'function') {
+        a.addEventListener('timeupdate', function () {
+          if (tk === _playToken) opts.onTimeUpdate(Number(a.currentTime) || 0, Number(a.duration) || 0);
+        });
+      }
       var done = false;
       function finish(ok) {
         if (done) return;
         done = true;
         if (tk === _playToken) {
           _audio = null;
+          _paused = false;
           if (_objUrl && URL.revokeObjectURL) {
             try { URL.revokeObjectURL(_objUrl); } catch (e) {}
             _objUrl = null;
@@ -509,6 +770,14 @@ var GeminiTTS = (function () {
     }
   }
 
+  function playBlobAtTime(blob, opt, onDone) {
+    opt = opt || {};
+    stop();
+    var tk = _playToken;
+    _playBlob(blob, opt.rate || 1.0, tk, onDone, opt);
+    return tk;
+  }
+
   function speak(text, opt, onDone, onFallback) {
     opt = opt || {};
     stop();
@@ -523,7 +792,7 @@ var GeminiTTS = (function () {
         if (ok) { if (onDone) onDone(); }
         else if (onFallback) onFallback('play-error');
         else if (onDone) onDone();
-      });
+      }, opt);
     }).catch(function (err) {
       if (tk !== _playToken) return;
       if (onFallback) onFallback((err && err.message) || 'network-error');
@@ -543,6 +812,7 @@ var GeminiTTS = (function () {
     validVoice: validVoice,
     validModel: validModel,
     cleanForSpeech: cleanForSpeech,
+    splitTextIntoChunks: splitTextIntoChunks,
     parseDialogueTurns: parseDialogueTurns,
     buildSingleRequest: buildSingleRequest,
     buildMultiRequest: buildMultiRequest,
@@ -550,11 +820,24 @@ var GeminiTTS = (function () {
     base64ToUint8: base64ToUint8,
     hasWavHeader: hasWavHeader,
     buildWavBytes: buildWavBytes,
+    extractPcmFromWavOrRaw: extractPcmFromWavOrRaw,
+    concatAudioBuffersToWav: concatAudioBuffersToWav,
+    concatAudioChunksToWavBlob: concatAudioChunksToWavBlob,
     audioDataToBlob: audioDataToBlob,
+    saveProgress: saveProgress,
+    getProgress: getProgress,
+    clearProgress: clearProgress,
+    getBestProgressForLecture: getBestProgressForLecture,
     cacheCount: cacheCount,
     clearCache: clearCache,
     synthesizeToBlob: synthesizeToBlob,
+    synthesizeAllToWavBlob: synthesizeAllToWavBlob,
+    playBlobAtTime: playBlobAtTime,
     setPlaybackRate: setPlaybackRate,
+    pause: pause,
+    resume: resume,
+    skipBy: skipBy,
+    getPlaybackState: getPlaybackState,
     speak: speak,
     stop: stop
   };
