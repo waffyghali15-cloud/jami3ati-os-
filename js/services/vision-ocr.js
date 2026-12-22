@@ -180,6 +180,132 @@ var VisionOcr = (function () {
       if (opened && opened.own && opened.doc) { try { opened.doc.destroy(); } catch (e) {} }
     }
   }
+  /* استخراج فوري وشامل لكل صفحات PDF إلى نص (PDF.js محلي -> Vision OCR -> Tesseract أوفلاين) */
+  async function ensureFullText(l, onProg, opts) {
+    opts = opts || {};
+    if (!l || !l.pdfId) {
+      return lecPages(l).reduce(function (a, x) { return a + String((x && x.text) || '').trim().length; }, 0);
+    }
+    if (_busy) throw new Error('استخراج نص آخر قيد التنفيذ حالياً — انتظر ثواني');
+    var P = lecPages(l);
+    var cleanLen = function (p) {
+      return String((p && p.text) || '')
+        .replace(/الممسوحة ضوئي[ااً]\s*بـ?\s*CamScanner/gi, '')
+        .trim().length;
+    };
+    var hasMissing = function (arr, totalPages) {
+      for (var k = 0; k < totalPages; k++) if (cleanLen(arr[k]) < 25) return true;
+      return false;
+    };
+    if (!opts.force && P.length && !hasMissing(P, P.length)) {
+      return P.reduce(function (a, x) { return a + cleanLen(x); }, 0);
+    }
+
+    _busy = true;
+    var opened = null;
+    var totalLen = 0;
+    try {
+      if (onProg) onProg(5, 'فتح ملف PDF لاستخراج النص الفوري…');
+      opened = await openIsolatedDoc(l.pdfId);
+      var N = opened.doc.numPages || P.length || 1;
+      while (P.length < N) P.push({ n: P.length + 1, text: '', src: 'pdf' });
+
+      /* المرحلة 1: استخراج طبقة النص الأصلية بسرعة فائقة وأوفلاين (PDF.js) */
+      var needOcr = [];
+      for (var i = 1; i <= N; i++) {
+        if (opts.shouldCancel && opts.shouldCancel()) break;
+        if (opts.force || cleanLen(P[i - 1]) < 25) {
+          var extracted = '';
+          try {
+            var pg = await opened.doc.getPage(i);
+            var tc = await pg.getTextContent();
+            var raw = (typeof extractVisualPageText === 'function')
+              ? cleanExtractedText(extractVisualPageText(tc.items))
+              : tc.items.map(function (it) { return it.str || ''; }).join(' ').trim();
+            if (raw && (typeof isGarbledText !== 'function' || !isGarbledText(raw))) extracted = raw;
+          } catch (e) {}
+          if (extracted && cleanLen({ text: extracted }) >= 25) {
+            P[i - 1] = Object.assign(P[i - 1] || { n: i }, { n: i, text: extracted, src: 'pdf' });
+          } else {
+            needOcr.push(i);
+          }
+        }
+        if (onProg && (i === 1 || i % 5 === 0 || i === N)) {
+          onProg(Math.round(8 + (i / N) * 32), 'فحص واستخراج النص الأصلي (' + i + ' / ' + N + ')…');
+        }
+      }
+      l.pages = P;
+      if (typeof persistData === 'function') await persistData();
+
+      /* المرحلة 2: إذا بقيت صفحات مصوّرة أو مشوّهة، استعمل Vision OCR إن توفّر مفتاح */
+      var stillNeedLocal = [];
+      if (needOcr.length && pickProviders().length && !(opts.shouldCancel && opts.shouldCancel())) {
+        var doneV = 0, BATCH = 3;
+        for (var b = 0; b < needOcr.length; b += BATCH) {
+          if (opts.shouldCancel && opts.shouldCancel()) break;
+          var chunk = needOcr.slice(b, b + BATCH), imgs = [];
+          for (var j = 0; j < chunk.length; j++) {
+            try { imgs.push({ pg: chunk[j], jpg: await pageToJpeg(l.pdfId, chunk[j], opened.doc) }); }
+            catch (e) { stillNeedLocal.push(chunk[j]); }
+          }
+          if (onProg) onProg(Math.round(40 + (doneV / needOcr.length) * 48), 'قراءة الصفحات المصوّرة بالذكاء (' + chunk[0] + '–' + chunk[chunk.length - 1] + ' / ' + N + ')…');
+          await Promise.all(imgs.map(async function (it) {
+            try {
+              var txt = await callVision(it.jpg);
+              if (txt && txt.trim().length >= 5) {
+                P[it.pg - 1] = Object.assign(P[it.pg - 1] || { n: it.pg }, { n: it.pg, text: txt, src: 'vision', ok: true });
+              } else {
+                stillNeedLocal.push(it.pg);
+              }
+            } catch (e) {
+              stillNeedLocal.push(it.pg);
+            }
+            doneV++;
+            if (onProg) onProg(Math.round(40 + (doneV / needOcr.length) * 48), 'تمت قراءة ' + doneV + ' من ' + needOcr.length + ' صفحة مصوّرة…');
+          }));
+          l.pages = P;
+          if (typeof persistData === 'function') await persistData();
+        }
+      } else if (needOcr.length) {
+        stillNeedLocal = needOcr.slice();
+      }
+
+      /* المرحلة 3: بديل Tesseract المحلي (أوفلاين وبدون مفاتيح API) للصفحات المتبقية */
+      if (stillNeedLocal.length && typeof loadTesseract === 'function' && typeof renderPageForOcr === 'function' && !(opts.shouldCancel && opts.shouldCancel())) {
+        var worker = null;
+        try {
+          if (onProg) onProg(88, 'تشغيل OCR المحلي العربي (' + stillNeedLocal.length + ' صفحة)…');
+          var T = await loadTesseract();
+          worker = await T.createWorker('ara+eng');
+          for (var t = 0; t < stillNeedLocal.length; t++) {
+            if (opts.shouldCancel && opts.shouldCancel()) break;
+            var pn = stillNeedLocal[t];
+            if (onProg) onProg(Math.round(88 + ((t + 1) / stillNeedLocal.length) * 10), 'استخراج OCR محلي للصفحة ' + pn + ' (' + (t + 1) + '/' + stillNeedLocal.length + ')…');
+            try {
+              var pObj = await opened.doc.getPage(pn);
+              var cnv = await renderPageForOcr(pObj);
+              var res = await worker.recognize(cnv);
+              cnv.width = 0; cnv.height = 0;
+              var ot = (typeof cleanExtractedText === 'function') ? cleanExtractedText((res && res.data && res.data.text) || '') : String((res && res.data && res.data.text) || '').trim();
+              if (ot) P[pn - 1] = Object.assign(P[pn - 1] || { n: pn }, { n: pn, text: ot, src: 'ocr' });
+            } catch (e) {}
+          }
+          l.pages = P;
+          if (typeof persistData === 'function') await persistData();
+        } catch (e) {}
+        finally {
+          if (worker) { try { await worker.terminate(); } catch (e) {} }
+        }
+      }
+
+      totalLen = P.reduce(function (a, x) { return a + cleanLen(x); }, 0);
+      if (onProg) onProg(100, 'اكتمل استخراج النص (' + N + ' صفحة)');
+      return totalLen;
+    } finally {
+      _busy = false;
+      if (opened && opened.own && opened.doc) { try { opened.doc.destroy(); } catch (e) {} }
+    }
+  }
   async function extractDataUrl(dataUrl) { return callVision(dataUrl); }
-  return { extractPage: extractPage, reattachPdf: reattachPdf, ensureText: ensureText, extractDataUrl: extractDataUrl };
+  return { extractPage: extractPage, reattachPdf: reattachPdf, ensureText: ensureText, ensureFullText: ensureFullText, extractDataUrl: extractDataUrl };
 })();

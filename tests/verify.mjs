@@ -142,13 +142,22 @@ syncData.lectures = [];
 const push3 = await ctx.SyncEngine.pushAll({ id: 'u1' }, syncData);
 assert(push3.ok && ops.delete.some((d) => d.t === 'lectures' && d.ids.length === 1), 'trackDelete should flush real delete to Supabase');
 
-// 4g. life.js post-midnight rollover
-const lifeData = { lectures: [], exams: [], weekly: [], life: { setup: true, p: { wake: '10:00', sleep: '03:00', best: 'night', ses: 60, brk: 10, daily: 6, rest: [], coms: [], hol: [], wants: [{ id: 'w1', subject: 'رياضيات', prio: 3 }] }, plan: [], fired: {} } };
-ctx.getData = () => lifeData;
-const plan = ctx.genPlan();
-const afterMid = plan.filter((s) => s.start < '04:00');
-const todayIso = ctx.iso();
-assert(afterMid.length > 0 && afterMid.every((s) => s.date !== todayIso || s.start >= '10:00'), 'post-midnight session placed on wrong date');
+// 4g. life.js post-midnight rollover (pinned to 21:00 UTC for deterministic CI)
+const RealDate = Date;
+const fixedMs = RealDate.parse('2026-12-21T21:00:00Z');
+ctx.Date = class extends RealDate {
+  constructor(...args) { super(...(args.length ? args : [fixedMs])); }
+  static now() { return fixedMs; }
+};
+try {
+  const lifeData = { lectures: [], exams: [], weekly: [], life: { setup: true, p: { wake: '10:00', sleep: '03:00', best: 'night', ses: 60, brk: 10, daily: 6, rest: [], coms: [], hol: [], wants: [{ id: 'w1', subject: 'رياضيات', prio: 3 }] }, plan: [], fired: {} } };
+  ctx.getData = () => lifeData;
+  const plan = ctx.genPlan();
+  const afterMid = plan.filter((s) => s.start < '04:00');
+  assert(afterMid.length > 0 && afterMid.every((s) => s.date !== '2026-12-21' || s.start >= '10:00'), 'post-midnight session placed on wrong date');
+} finally {
+  ctx.Date = RealDate;
+}
 
 // 4h. VisionOcr qwen3.8 detection
 assert(/qwen3\.8|vision|maverick|scout|llama-4|pixtral|llava/i.test('qwen/qwen3.8-27b'), 'qwen3.8 vision detection failed');
@@ -266,4 +275,45 @@ assert(gwSrc.includes('task === "tts"') && gwSrc.includes('GEMINI_API_KEY') && g
 const cleaned = ctx.GeminiTTS.cleanForSpeech('**عنوان** ```js\nconst x=1;\n``` [رابط](https://x.com)');
 assert(!cleaned.includes('**') && !cleaned.includes('```') && !cleaned.includes('https://'), 'cleanForSpeech failed');
 
-console.log('PASS 4: All runtime regression, v57, v58, & v59 Gemini TTS tests OK!');
+// 4l. v60 Subject Podcast Studio (verbatim chunking, WAV merge, resume progress, auto PDF->text)
+const longLecture = Array.from({ length: 12 }, (_, i) =>
+  `الفقرة رقم ${i + 1}: تشرح هذه الفقرة مبدأ مهماً جداً في الفيزياء الجامعية مع معادلاته وتطبيقاته العملية.`.repeat(4)
+).join('\n\n');
+const chunks = ctx.GeminiTTS.splitTextIntoChunks(longLecture, 600);
+assert(chunks.length >= 4, `Expected multi-chunk split, got ${chunks.length}`);
+assert(chunks.every((ch) => ch.length <= 600), 'Every chunk must respect maxChars');
+const joinedWords = chunks.join(' ').replace(/\s+/g, ' ').trim();
+const origWords = longLecture.replace(/\s+/g, ' ').trim();
+assert.equal(joinedWords, origWords, 'Verbatim chunking must preserve 100% of lecture text without dropping a word');
+
+// Multi-chunk WAV concatenation (no nested RIFF headers, combined payload size matches)
+const c1Pcm = new Uint8Array([1, 0, 2, 0, 3, 0, 4, 0]);
+const c2Pcm = new Uint8Array([5, 0, 6, 0, 7, 0, 8, 0, 9, 0, 10, 0]);
+const c1Wav = ctx.GeminiTTS.buildWavBytes(c1Pcm, 24000, 1);
+const c2Wav = ctx.GeminiTTS.buildWavBytes(c2Pcm, 24000, 1);
+const mergedWav = ctx.GeminiTTS.concatAudioBuffersToWav([c1Wav, c2Wav], 'audio/wav');
+assert.equal(mergedWav.length, 44 + c1Pcm.length + c2Pcm.length, 'Merged WAV size mismatch');
+const mdv = new DataView(mergedWav.buffer, mergedWav.byteOffset, mergedWav.byteLength);
+assert.equal(mdv.getUint32(40, true), c1Pcm.length + c2Pcm.length, 'Merged WAV data size mismatch');
+assert.equal(mdv.getUint32(24, true), 24000, 'Merged WAV sample rate mismatch');
+assert.deepEqual([...mergedWav.slice(44, 44 + c1Pcm.length)], [...c1Pcm]);
+assert.deepEqual([...mergedWav.slice(44 + c1Pcm.length)], [...c2Pcm]);
+
+// Persistent pause/resume position store
+ctx.GeminiTTS.saveProgress('lec_42', 'verbatim', { chunkIndex: 3, chunkCount: 8, timeSec: 47.5, durationSec: 120, pct: 42 });
+const savedPos = ctx.GeminiTTS.getProgress('lec_42', 'verbatim');
+assert(savedPos && savedPos.chunkIndex === 3 && savedPos.timeSec === 47.5 && savedPos.pct === 42, 'Progress save/restore failed');
+assert(ctx.GeminiTTS.getBestProgressForLecture('lec_42').pct === 42, 'getBestProgressForLecture failed');
+ctx.GeminiTTS.clearProgress('lec_42', 'verbatim');
+assert.equal(ctx.GeminiTTS.getProgress('lec_42', 'verbatim'), null, 'clearProgress failed');
+
+// Subject Podcast UI & auto PDF extraction hooks
+const spSrc = fs.readFileSync(path.join(root, 'js/tools/subject-podcast.js'), 'utf8');
+const subjSrc = fs.readFileSync(path.join(root, 'js/views/subjects.js'), 'utf8');
+const visSrc = fs.readFileSync(path.join(root, 'js/services/vision-ocr.js'), 'utf8');
+assert(spSrc.includes('function openSubjectPodcast') && spSrc.includes('openOv(html, _spExitGuard)'), 'Subject Podcast exit guard wiring missing');
+assert(spSrc.includes('ensurePodcastText') && spSrc.includes('spDownloadFullAudio'), 'Auto extract or full WAV download missing');
+assert(subjSrc.includes('sj-pod-hero') && subjSrc.includes('openSubjectPodcast'), 'Luxury Podcast button missing in subjects.js');
+assert(visSrc.includes('async function ensureFullText'), 'VisionOcr.ensureFullText missing');
+
+console.log('PASS 4: All runtime regression, v57, v58, v59, & v60 Subject Podcast Studio tests OK!');

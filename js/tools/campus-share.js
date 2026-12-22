@@ -158,7 +158,8 @@ function renderPodcastHtml() {
       '<button type="button" class="pill ' + (podMode === 'duo' ? 'on' : '') + '" onclick="CS_STATE.podMode=\'duo\';cCampus()">👥 حوار مذيعين (NotebookLM)</button>' +
       '<button type="button" class="pill ' + (podMode === 'solo' ? 'on' : '') + '" onclick="CS_STATE.podMode=\'solo\';cCampus()">🎙️ مقدّم واحد</button>' +
     '</div>' +
-    '<button type="button" class="btn" onclick="generateLecturePodcast(\'' + esc(cur.id) + '\')">✨ ' + (cur.audioScript ? 'إعادة توليد حلقة البودكاست' : 'ولّد حلقة البودكاست الآن') + '</button>' +
+    '<button type="button" class="btn" style="margin-bottom:8px;background:linear-gradient(135deg,#312e81,#7c3aed,#b9532f)" onclick="openSubjectPodcast(\'' + esc(cur.subject) + '\',\'' + esc(cur.id) + '\')">🎧 فتح الاستوديو الكامل داخل المادة (حرفي + متابعة + تحميل الكل)</button>' +
+    '<button type="button" class="btn g" onclick="generateLecturePodcast(\'' + esc(cur.id) + '\')">✨ ' + (cur.audioScript ? 'إعادة توليد حلقة البودكاست' : 'ولّد حلقة البودكاست الآن') + '</button>' +
   '</div>' +
   (cur && cur.audioScript
     ? '<div class="card">' +
@@ -185,21 +186,22 @@ async function generateLecturePodcast(lecId) {
   var l = getData().lectures.find(function (x) { return x.id === lecId; });
   if (!l) return;
   var duo = (CS_STATE.podMode || 'duo') === 'duo';
-  ldShow('كتابة حلقة البودكاست الأكاديمي');
+  ldShow('استخراج PDF وكتابة حلقة البودكاست');
   try {
-    if (l.pdfId && typeof VisionOcr !== 'undefined' && VisionOcr.ensureText) {
-      await VisionOcr.ensureText(l, 'all', function (p, m) { ldSet(p * 0.45, m); });
+    if (l.pdfId && typeof VisionOcr !== 'undefined') {
+      if (VisionOcr.ensureFullText) await VisionOcr.ensureFullText(l, function (p, m) { ldSet(p * 0.45, m); });
+      else if (VisionOcr.ensureText) await VisionOcr.ensureText(l, 'all', function (p, m) { ldSet(p * 0.45, m); });
     }
-    var txt = lecText(l).slice(0, 8000);
-    if (txt.trim().length < 40) throw new Error('النص قصير جداً — استخرج النص أولاً');
-    ldSet(60, duo ? 'إعداد حوار إذاعي بين مذيعين…' : 'إعداد نص الحلقة الإذاعية…');
+    var txt = lecText(l).slice(0, 14000);
+    if (txt.trim().length < 40) throw new Error('النص قصير جداً — تأكد من وضوح ملف PDF');
+    ldSet(60, duo ? 'إعداد حوار إذاعي دقيق بين مذيعين…' : 'إعداد شرح إذاعي مفصّل…');
     var sysPrompt = duo
-      ? 'أنت معدّ بودكاست جامعي عربي رائع (بأسلوب NotebookLM). اكتب حواراً إذاعياً طبيعياً مشوّقاً بين شخصين فقط: «المذيع:» (يطرح أسئلة ذكية بلغة عربية فصحى دافئة ويبسّط للطالب) و«الدكتور:» (يشرح بأمثلة واقعية واضحة). التزم بوضع اسم المتحدث متبوعاً بنقطتين رأسيتين في بداية كل سطر (المذيع: ... ثم الدكتور: ...)، بين 260 و420 كلمة، وبدون أي رموز Markdown أو نجوم أو أقواس معقدة.'
-      : 'أنت معدّ بودكاست جامعي عربي رائع (بأسلوب NotebookLM). حوّل المحاضرة إلى نص إذاعي شيّق واضح ومنطوق بين 250 و420 كلمة، يشرح أهم الأفكار بأمثلة واقعية وبلا رموز Markdown أو نجوم أو أقواس معقدة كي يُنطق صوتياً بسلاسة.';
+      ? 'أنت معدّ بودكاست جامعي عربي رائع (بأسلوب NotebookLM). اكتب حواراً إذاعياً طبيعياً شاملاً لا يُسقط أي فكرة رئيسية بين شخصين فقط: «المذيع:» (يطرح أسئلة ذكية بلغة عربية فصحى دافئة ويبسّط للطالب) و«الدكتور:» (يشرح كل مفهوم ومثال بدقة). التزم بوضع اسم المتحدث متبوعاً بنقطتين رأسيتين في بداية كل سطر (المذيع: ... ثم الدكتور: ...)، وبدون أي رموز Markdown أو نجوم.'
+      : 'أنت أستاذ جامعي عربي تشرح المحاضرة صوتياً بدقة ووضوح، دون إسقاط التعريفات أو القوانين أو الأمثلة، وبلا رموز Markdown أو نجوم كي يُنطق صوتياً بسلاسة.';
     var script = await callGroqMessages([
       { role: 'system', content: sysPrompt },
       { role: 'user', content: 'المحاضرة: ' + l.title + ' (' + l.subject + ')\n\n' + txt }
-    ], 0.55, 1200);
+    ], 0.45, 2200);
     l.audioScript = String(script || '').replace(/[#*_`]/g, '').trim();
     await persistData();
     ldHide();
