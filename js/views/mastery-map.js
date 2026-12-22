@@ -14,19 +14,19 @@ function openMasteryMap(subj) {
   var statusTxt = rad.status === 'safe' ? 'جاهز ✓' : (rad.status === 'warn' ? 'يحتاج مراجعة' : 'خطر مرتفع');
 
   var radarHtml = cs.length
-    ? '<div class="card" style="border-inline-start:4px solid ' + statusCol + ';margin-bottom:12px">' +
+    ? '<div class="mm-card" style="margin-bottom:12px">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">' +
-          '<b>📡 رادار الامتحان</b>' +
-          '<span class="chip ' + (rad.status === 'safe' ? 'ok' : (rad.status === 'warn' ? 'warn' : 'bad')) + '">' + statusTxt + '</span>' +
+          '<b>رادار الامتحان</b>' +
+          '<span class="chip ' + (rad.status === 'safe' ? 'ok' : (rad.status === 'warn' ? 'warn' : 'bad')) + '"><i class="sdot"></i>' + statusTxt + '</span>' +
         '</div>' +
-        '<div class="stat3" style="margin:6px 0 8px">' +
+        '<div class="kpi-strip" style="margin:8px 0 10px">' +
           '<div><b>' + rad.readiness + '%</b>الجاهزية الحالية</div>' +
           '<div><b>' + (rad.daysToExam == null ? '—' : rad.daysToExam) + '</b>يوم للامتحان</div>' +
           '<div><b>' + rad.risk + '%</b>مؤشر الخطر</div>' +
         '</div>' +
         '<div class="row">' +
-          '<button type="button" class="btn sm" onclick="openEmergencyPlan(_mmSubj)">🚨 خطة الإنقاذ</button>' +
-          '<button type="button" class="btn g sm" onclick="TS.mode=\'subject\';TS.sub=_mmSubj;openTool(\'tests\')">🎯 اختبر المادة</button>' +
+          '<button type="button" class="btn sm" onclick="openEmergencyPlan(_mmSubj)">خطة الإنقاذ</button>' +
+          '<button type="button" class="btn g sm" onclick="TS.mode=\'subject\';TS.sub=_mmSubj;openTool(\'tests\')">اختبر المادة</button>' +
         '</div>' +
       '</div>'
     : '';
@@ -37,13 +37,13 @@ function openMasteryMap(subj) {
     var eff = MasteryEngine.effectiveMastery(c);
     var ok = eff >= 75;
     var decayed = (c.mastery || 0) > eff + 8;
-    var impTxt = c.importance >= 3 ? '🔥 أساسي' : (c.importance === 2 ? '⭐ مهم' : '📌 تكميلي');
-    return '<div class="card" style="padding:12px;margin-bottom:10px;border-inline-start:4px solid ' + (ok ? 'var(--ok)' : (eff >= 40 ? 'var(--warn)' : 'var(--mut)')) + '">' +
-      '<div style="display:flex;justify-content:space-between;gap:6px;align-items:center;margin-bottom:4px">' +
-        '<b>' + (ok ? '✅ ' : '') + esc(c.title) + '</b>' +
+    var impTxt = c.importance >= 3 ? 'أساسي' : (c.importance === 2 ? 'مهم' : 'تكميلي');
+    return '<div class="mm-card">' +
+      '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:4px">' +
+        '<b>' + esc(c.title) + '</b>' +
         '<span class="tag i' + (c.importance || 2) + '">' + impTxt + '</span>' +
       '</div>' +
-      '<div style="font-size:13px;opacity:.85;margin-bottom:6px;line-height:1.6">' + esc(c.explanation) + '</div>' +
+      '<div style="font-size:13px;color:var(--mut);margin-bottom:6px;line-height:1.65">' + esc(c.explanation) + '</div>' +
       '<div class="bar"><i style="width:' + eff + '%"></i></div>' +
       '<small style="display:block;margin:4px 0 8px">الذاكرة الحالية: ' + eff + '%' + (decayed ? ' (تراجعت من ' + c.mastery + '% بسبب النسيان)' : '') + '</small>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' +

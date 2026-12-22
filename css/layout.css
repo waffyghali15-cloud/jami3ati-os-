@@ -1,5 +1,7 @@
 /* ============================================================================
-   التناسب التام مع الشاشة (لا تمدد أفقي ولا عمودي) + ألوان الأعلى والأسفل
+   التخطيط العام والتناسب المثالي مع الهاتف والتابلت (v61)
+   - أشرطة علوية وسفلية زجاجية خفيفة متناسقة الألوان
+   - مسافة سفلية كافية حتى لا يغطي زر المساعد العائم أي محتوى أبداً
 ============================================================================ */
 *, *::before, *::after {
   box-sizing: border-box;
@@ -14,10 +16,11 @@ html, body {
   padding: 0;
   overflow: hidden;
   overscroll-behavior: none;
-  background: var(--bar-bg);
+  background: var(--bar-solid);
   color: var(--ink);
   font-family: 'IBM Plex Sans Arabic', Tahoma, "Segoe UI", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 body {
@@ -33,7 +36,6 @@ button, input, select, textarea {
 button { cursor: pointer; }
 img, svg, canvas, video { max-width: 100%; }
 
-/* غلاف التطبيق: ملء الشاشة تماماً على الهاتف والتابلت */
 .app-shell {
   width: 100%;
   height: 100%;
@@ -47,33 +49,34 @@ img, svg, canvas, video { max-width: 100%; }
   overflow: hidden;
 }
 
-/* على الشاشات الكبيرة: إطار متناسب تماماً لا يتجاوز ارتفاع الشاشة أبداً */
 @media (min-width: 768px) {
   body {
-    padding: 12px;
-    background: color-mix(in srgb, var(--bar-bg) 88%, var(--ink) 12%);
+    padding: 18px;
+    background: color-mix(in srgb, var(--bar-solid) 86%, var(--ink) 14%);
   }
   .app-shell {
     width: 100%;
-    max-width: 480px;
-    height: calc(100dvh - 24px);
+    max-width: 500px;
+    height: calc(100dvh - 36px);
     max-height: 920px;
-    border-radius: 28px;
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow);
+    border-radius: 30px;
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--shadow-lg);
   }
 }
 
-/* الشريط العلوي الموحّد */
+/* الشريط العلوي */
 .topbar {
   flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: calc(54px + env(safe-area-inset-top, 0px));
+  min-height: calc(56px + env(safe-area-inset-top, 0px));
   padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 8px;
   background: var(--bar-bg);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
   color: var(--bar-ink);
   border-bottom: 1px solid var(--line);
   z-index: 15;
@@ -83,7 +86,7 @@ img, svg, canvas, video { max-width: 100%; }
   align-items: center;
   gap: 6px;
   flex: none;
-  min-width: 48px;
+  min-width: 56px;
 }
 .topbar-end { justify-content: flex-end; }
 .topbar-title {
@@ -91,37 +94,42 @@ img, svg, canvas, video { max-width: 100%; }
   min-width: 0;
   text-align: center;
   font-family: 'Noto Naskh Arabic', Georgia, serif;
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 700;
+  letter-spacing: -0.01em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* منطقة المحتوى القابلة للتمرير العمودي فقط */
+/* منطقة المحتوى (مساحة سفلية تمنع أي تداخل مع #ai-fab) */
 .view {
   flex: 1;
   min-height: 0;
   width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 14px 14px 24px;
+  padding: 16px 15px 92px;
   scrollbar-width: thin;
   word-break: break-word;
+  scroll-behavior: smooth;
 }
 .view::-webkit-scrollbar { width: 4px; }
-.view::-webkit-scrollbar-thumb { background: var(--line); border-radius: 9px; }
-.view > * { animation: fadeSlide 0.22s ease; }
+.view::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 9px; }
+.view > * { animation: fadeSlide 0.24s var(--ease); }
 
-/* الشريط السفلي الموحّد (5 تبويبات بالضبط بدون قص أو تمرير أفقي) */
+/* الشريط السفلي (5 تبويبات متوازنة ومريحة) */
 .bottom-nav {
   flex: none;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
   width: 100%;
   background: var(--bar-bg);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
   border-top: 1px solid var(--line);
-  padding: 4px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 6px calc(8px + env(safe-area-inset-bottom, 0px));
   z-index: 15;
 }
 .bottom-nav button {
@@ -129,27 +137,31 @@ img, svg, canvas, video { max-width: 100%; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   border: 0;
   background: none;
   color: var(--mut);
   padding: 6px 2px;
   font-size: 10.5px;
-  font-weight: 500;
+  font-weight: 600;
   min-width: 0;
-  border-radius: 12px;
+  border-radius: 13px;
   position: relative;
-  transition: color 0.15s, background 0.15s;
+  transition: color 0.18s var(--ease), background 0.18s var(--ease), transform 0.12s;
 }
+.bottom-nav button:active { transform: scale(0.94); }
 .bottom-nav button i {
   display: grid;
   place-items: center;
   font-style: normal;
-  height: 22px;
+  height: 24px;
+  width: 40px;
+  border-radius: 99px;
+  transition: background 0.2s var(--ease);
 }
 .bottom-nav button i svg {
-  width: 21px;
-  height: 21px;
+  width: 20px;
+  height: 20px;
   stroke: currentColor;
   fill: none;
   stroke-width: 1.8;
@@ -165,29 +177,41 @@ img, svg, canvas, video { max-width: 100%; }
 .bottom-nav button.on {
   color: var(--b);
   font-weight: 700;
-  background: color-mix(in srgb, var(--a) 12%, transparent);
+}
+.bottom-nav button.on i {
+  background: var(--a-soft);
+}
+.bottom-nav button.on::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 24px;
+  height: 2.5px;
+  border-radius: 0 0 4px 4px;
+  background: var(--b);
 }
 
-/* فقاعة الذكاء العائمة */
+/* زر المساعد الذكي العائم */
 #ai-fab {
   position: absolute;
-  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   inset-inline-end: 14px;
   z-index: 14;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  border: 0;
-  background: linear-gradient(135deg, var(--a), var(--b));
+  width: 50px;
+  height: 50px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(145deg, var(--a), var(--b));
   color: #fff;
-  font-size: 22px;
-  box-shadow: 0 8px 22px rgba(198, 97, 63, 0.38);
+  font-size: 21px;
+  box-shadow: 0 8px 20px rgba(184, 83, 50, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.25);
   display: none;
   align-items: center;
   justify-content: center;
-  transition: transform 0.18s;
+  transition: transform 0.18s var(--ease), box-shadow 0.2s var(--ease);
 }
 #ai-fab:active { transform: scale(0.92); }
+#ai-fab svg { width: 22px; height: 22px; stroke: #fff; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 #ai-fab.listening { animation: pulse 1.2s infinite; background: var(--bad); }
 
 /* طبقات النوافذ الفرعية والتأكيد */
@@ -203,21 +227,24 @@ img, svg, canvas, video { max-width: 100%; }
   width: 100%;
   height: 100%;
   overflow: hidden;
-  animation: fadeSlide 0.2s ease;
+  animation: fadeSlide 0.22s var(--ease);
 }
 .ov-head {
   flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: calc(54px + env(safe-area-inset-top, 0px));
+  min-height: calc(56px + env(safe-area-inset-top, 0px));
   padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
   border-bottom: 1px solid var(--line);
   background: var(--bar-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   color: var(--bar-ink);
 }
 .ov-head b {
   font-size: 14.5px;
+  font-weight: 700;
   flex: 1;
   min-width: 0;
   white-space: nowrap;
@@ -229,8 +256,7 @@ img, svg, canvas, video { max-width: 100%; }
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 14px;
-  padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  padding: 15px 14px calc(24px + env(safe-area-inset-bottom, 0px));
 }
 
 /* طباعة / تصدير PDF احتياطي */
@@ -263,11 +289,11 @@ img, svg, canvas, video { max-width: 100%; }
 }
 
 @keyframes fadeSlide {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(7px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes pulse {
-  0% { box-shadow: 0 0 0 0 rgba(196, 71, 58, 0.55); }
-  70% { box-shadow: 0 0 0 14px rgba(196, 71, 58, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(196, 71, 58, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(185, 60, 49, 0.55); }
+  70% { box-shadow: 0 0 0 14px rgba(185, 60, 49, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(185, 60, 49, 0); }
 }

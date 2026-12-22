@@ -316,4 +316,15 @@ assert(spSrc.includes('ensurePodcastText') && spSrc.includes('spDownloadFullAudi
 assert(subjSrc.includes('sj-pod-hero') && subjSrc.includes('openSubjectPodcast'), 'Luxury Podcast button missing in subjects.js');
 assert(visSrc.includes('async function ensureFullText'), 'VisionOcr.ensureFullText missing');
 
-console.log('PASS 4: All runtime regression, v57, v58, v59, & v60 Subject Podcast Studio tests OK!');
+// 4m. v61 cohesive UI architecture checks
+const toolsSrc = fs.readFileSync(path.join(root, 'js/views/tools-hub.js'), 'utf8');
+const setSrc = fs.readFileSync(path.join(root, 'js/views/settings.js'), 'utf8');
+const homeSrc = fs.readFileSync(path.join(root, 'js/views/home.js'), 'utf8');
+const viewsCss = fs.readFileSync(path.join(root, 'css/views.css'), 'utf8');
+const campusSrc = fs.readFileSync(path.join(root, 'js/tools/campus-share.js'), 'utf8');
+assert(toolsSrc.includes('TOOLS_GROUPS') && toolsSrc.includes('TOOL_SVGS') && toolsSrc.includes('renderToolsList'), 'Categorized Tools Hub missing');
+assert(setSrc.includes('JMT_SET_TAB') && setSrc.includes('عام والحساب') && setSrc.includes('الذكاء والصوت'), 'Tabbed Settings missing');
+assert(homeSrc.includes('kpi-strip') && homeSrc.includes('qa-grid'), 'Refined Home hierarchy missing');
+assert(!viewsCss.includes('#4c1d95') && !campusSrc.includes('#7c3aed'), 'Legacy purple-on-dark gradient should be replaced with warm obsidian-terracotta palette');
+
+console.log('PASS 4: All runtime regression, v57–v61 tests OK!');

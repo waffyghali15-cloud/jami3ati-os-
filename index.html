@@ -8,7 +8,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="mobile-web-app-capable" content="yes">
   <title>جامعتي OS · رفيقك الأكاديمي الذكي</title>
+  <meta name="description" content="جامعتي OS — مساعد جامعي ذكي ومنظّم للمحاضرات، الاختبارات، المراجعة المتباعدة FSRS، واستوديو البودكاست الكامل بأصوات Gemini الحديثة.">
   <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -35,7 +38,9 @@
     <main id="view" class="view"></main>
 
     <!-- فقاعة الذكاء السريعة -->
-    <button id="ai-fab" type="button" onclick="openAiBubble()" title="المساعد الذكي" aria-label="المساعد الذكي">✨</button>
+    <button id="ai-fab" type="button" onclick="openAiBubble()" title="المساعد الذكي" aria-label="المساعد الذكي">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>
+    </button>
 
     <!-- الشريط السفلي الموحّد الألوان (5 تبويبات متناسبة مع كل الشاشات) -->
     <nav id="nav" class="bottom-nav" style="display:none" aria-label="التنقل الرئيسي"></nav>

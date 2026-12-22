@@ -22,7 +22,8 @@ var JMT_UI_ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
-  pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'
+  pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  headphones: '<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>'
 };
 var JMT_SJ_KEYS = [
   ['flask', /كيمي|chem/], ['atom', /فيزي|physic|ميكانيك|كمي/],
@@ -141,7 +142,7 @@ function jmtLecRow(l, color) {
     (im ? '<img class="lc-th" alt="" src="' + esc(im) + '">' : jmtDocThumb(color)) +
     '<span class="lc-b"><b>' + esc(l.title) + '</b><small>' + n + ' صفحة' + (l.pdfId ? ' · PDF' : '') + (l.proof ? ' · منقّحة' : '') + (pct ? ' · ' + pct + '%' : '') + (podP && podP.pct > 0 ? ' · 🎧 ' + podP.pct + '%' : '') + '</small>' +
     '<span class="sj-bar dk"><i style="width:' + pct + '%"></i></span></span>' +
-    '<button type="button" class="lc-x" style="color:var(--b)" aria-label="استماع للبودكاست الكامل" onclick="event.stopPropagation();openSubjectPodcast(jmtSubjOpen,\'' + id + '\')" title="استوديو البودكاست الكامل">🎧</button>' +
+    '<button type="button" class="lc-x" style="color:var(--b)" aria-label="استماع للبودكاست الكامل" onclick="event.stopPropagation();openSubjectPodcast(jmtSubjOpen,\'' + id + '\')" title="استوديو البودكاست الكامل">' + jmtIc('headphones', 18) + '</button>' +
     '<button type="button" class="lc-x" aria-label="حذف" onclick="event.stopPropagation();delLecture(\'' + id + '\')">' + jmtIc('trash', 17) + '</button></div>';
 }
 
@@ -173,19 +174,19 @@ function jmtVSubject() {
   var podCta =
     '<button type="button" class="sj-pod-hero" onclick="openSubjectPodcast(jmtSubjOpen' + (resumeLec ? ',\'' + esc(resumeLec.id) + '\'' : '') + ')">' +
       '<span class="sj-pod-glow" aria-hidden="true"></span>' +
-      '<span class="sj-pod-icon" aria-hidden="true">🎧</span>' +
+      '<span class="sj-pod-icon" aria-hidden="true">' + jmtIc('headphones', 24) + '</span>' +
       '<span class="sj-pod-body">' +
-        '<span class="sj-pod-badge">✨ استوديو Gemini 3.8 · قراءة حرفية كاملة</span>' +
+        '<span class="sj-pod-badge">استوديو Gemini 3.8 · قراءة حرفية كاملة</span>' +
         '<b>بودكاست وصوت المادة الكامل</b>' +
         '<small>' + (resumeLec
-          ? ('▶ متابعة «' + esc(resumeLec.title) + '» من حيث توقفت (' + resumeProg.pct + '%)')
-          : 'استمع لكل محاضرة كاملة حرفياً · متابعة من نفس الثانية · تحميل الكل أوفلاين') + '</small>' +
+          ? ('متابعة «' + esc(resumeLec.title) + '» من حيث توقفت (' + resumeProg.pct + '%)')
+          : 'استمع لكل محاضرة كاملة حرفياً · متابعة فورية · تحميل أوفلاين') + '</small>' +
       '</span>' +
       '<span class="sj-pod-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' +
     '</button>';
 
   $('view').innerHTML =
-    '<div class="sj-banner" style="background:linear-gradient(150deg,' + m.color + ',' + jmtShade(m.color, 0.6) + ')">' +
+    '<div class="sj-banner" style="background:linear-gradient(150deg,' + m.color + ',' + jmtShade(m.color, 0.58) + ')">' +
       '<span class="sj-wm" style="top:-24px">' + jmtIc(m.icon, 160) + '</span>' +
       '<span class="sj-tile big">' + jmtIc(m.icon, 26) + '</span>' +
       '<div style="position:relative"><div class="sj-bn">' + esc(name) + '</div>' +
@@ -193,9 +194,11 @@ function jmtVSubject() {
       (ex ? '<span class="sj-ex static">' + ex + '</span>' : '') + '</div>' +
     '</div>' +
     podCta +
-    '<button type="button" class="btn" style="margin-bottom:10px" onclick="jmtAddLec()">＋ إضافة محاضرة (PDF / نص / صورة)</button>' +
-    '<button type="button" class="btn" style="margin-bottom:12px;background:#1e293b" onclick="openMasteryMap(jmtSubjOpen)">📋 مواضيع المادة والمراجعة</button>' +
-    (lecs.length ? lecs.map(function (l) { return jmtLecRow(l, m.color); }).join('') : '<div class="empty">' + jmtIc(m.icon, 44) + '<br>لا محاضرات في هذه المادة بعد</div>');
+    '<div class="row" style="margin-bottom:14px">' +
+      '<button type="button" class="btn" onclick="jmtAddLec()">' + jmtIc('plus', 17) + 'إضافة محاضرة</button>' +
+      '<button type="button" class="btn g" onclick="openMasteryMap(jmtSubjOpen)">مواضيع المادة</button>' +
+    '</div>' +
+    (lecs.length ? '<div class="sec-lbl"><span>محاضرات المادة</span><span>' + lecs.length + '</span></div>' + lecs.map(function (l) { return jmtLecRow(l, m.color); }).join('') : '<div class="empty">' + jmtIc(m.icon, 44) + '<br>لا محاضرات في هذه المادة بعد</div>');
 }
 
 function jmtAddLec() {
