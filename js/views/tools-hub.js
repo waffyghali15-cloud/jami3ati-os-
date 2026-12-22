@@ -15,6 +15,7 @@ var TOOL_SVGS = {
   cards: '<rect x="3" y="6" width="14" height="14" rx="2.5"/><path d="M7 3h11a2 2 0 0 1 2 2v11"/>',
   compass: '<circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/>',
   life: '<rect x="3" y="4" width="18" height="17" rx="2.5"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  schedule: '<rect x="3" y="4" width="18" height="17" rx="2.5"/><path d="M3 9h18M9 9v12M15 9v12M3 15h18"/>',
   hw: '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>',
   prog: '<circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 22l5-3 5 3-1.5-8"/>',
   gpa: '<path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/>',
@@ -34,6 +35,7 @@ var TOOLS_CATALOG = [
   { id: 'cards', group: 'study', tone: 'sage', title: 'بطاقات FSRS', sub: 'مراجعة متباعدة ذكية', render: function () { cCards(); } },
   { id: 'feynman', group: 'study', tone: 'slate', title: 'فاينمان والخرائط', sub: 'اشرح لتفهم مع خريطة مفاهيم', render: function () { cFeynman(); } },
 
+  { id: 'schedule', group: 'plan', tone: '', title: 'الدوام والحرمان', sub: 'جدول أسبوعي، غياب، وساعات مذاكرة', render: function () { cSchedule(); } },
   { id: 'compass', group: 'plan', tone: 'slate', title: 'البوصلة الأكاديمية', sub: 'رادار الامتحانات وتوقّع المعدل', render: function () { cCompass(); } },
   { id: 'life', group: 'plan', tone: 'bronze', title: 'حياتي والجدول', sub: 'تنظيم الوقت والامتحانات والتذكيرات', render: function () { vLife(); } },
   { id: 'hw', group: 'plan', tone: '', title: 'الواجبات', sub: 'متابعة التسليمات والمواعيد', render: function () { cHw(); } },

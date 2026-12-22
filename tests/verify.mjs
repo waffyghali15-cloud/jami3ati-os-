@@ -366,4 +366,95 @@ assert(ics.includes('BEGIN:VCALENDAR') && ics.includes('BEGIN:VALARM') && ics.in
 assert(sw.includes("addEventListener('notificationclick'") && sw.includes("action === 'snooze'") && sw.includes("action === 'dismiss'"), 'SW interactive notification handlers missing');
 assert(sw.includes('JMT_SCHEDULE_NOTIFICATION') && sw.includes('JMT_ALARM_ACTION'), 'SW alarm messaging missing');
 
-console.log('PASS 4: All runtime regression, v57–v62 tests OK!');
+// 4m. v63 Timetable, Attendance/Deprivation, Study Log & Sync tests
+const v63Data = ctx.emptyUserData();
+v63Data.attendance = {};
+v63Data.studyLog = [];
+ctx.STATE.data = v63Data;
+ctx.getData = () => v63Data;
+ctx.persistData = () => Promise.resolve(true);
+vm.runInContext(fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8'), ctx);
+
+// Policy default: 14 sessions * 20% = 2 allowed absences
+let st0 = ctx.attCalc('تشريح');
+assert.equal(st0.maxAllowed, 2);
+assert.equal(st0.remaining, 2);
+assert.equal(st0.level, 'safe');
+
+// Custom policy: 20 sessions * 20% = 4 allowed absences
+ctx.attSetPolicy('تشريح', 20, 20, '');
+assert.equal(ctx.attCalc('تشريح').maxAllowed, 4);
+
+// Excused / late / present do NOT count as unexcused absences
+ctx.attLog('تشريح', 'present', 'theory', '2026-12-10');
+ctx.attLog('تشريح', 'excused', 'lab', '2026-12-11');
+ctx.attLog('تشريح', 'late', 'theory', '2026-12-12');
+let st1 = ctx.attCalc('تشريح');
+assert.equal(st1.absentCount, 0);
+assert.equal(st1.excusedCount, 1);
+assert.equal(st1.lateCount, 1);
+assert.equal(st1.presentCount, 1);
+assert.equal(st1.level, 'safe');
+
+// Progression: 2 abs = warn (50%), 3 abs = danger (1 left), 4 abs = danger (0 left), 5 abs = deprived
+ctx.attLog('تشريح', 'absent', 'theory', '2026-12-13');
+ctx.attLog('تشريح', 'absent', 'theory', '2026-12-14');
+assert.equal(ctx.attCalc('تشريح').level, 'warn');
+ctx.attLog('تشريح', 'absent', 'theory', '2026-12-15');
+assert.equal(ctx.attCalc('تشريح').level, 'danger');
+assert.equal(ctx.attCalc('تشريح').remaining, 1);
+ctx.attLog('تشريح', 'absent', 'theory', '2026-12-16');
+assert.equal(ctx.attCalc('تشريح').level, 'danger');
+assert.equal(ctx.attCalc('تشريح').remaining, 0);
+ctx.attLog('تشريح', 'absent', 'lab', '2026-12-17');
+assert.equal(ctx.attCalc('تشريح').level, 'deprived');
+
+// Manual fixed maxAllowed override
+ctx.attSetPolicy('تشريح', 20, 20, 6);
+assert.equal(ctx.attCalc('تشريح').maxAllowed, 6);
+assert.equal(ctx.attCalc('تشريح').remaining, 1);
+
+// Weekly timetable save, sort, kind preservation, and delete tracking
+const slotB = ctx.weeklySaveSlot({ subject: 'فيزياء', day: 2, time: '10:30', end: '12:00', hall: 'مدرج 3', kind: 'theory', prof: 'د. سامي' });
+const slotA = ctx.weeklySaveSlot({ subject: 'كيمياء', day: 2, time: '08:00', end: '09:30', hall: 'مخبر 2', kind: 'lab', prof: 'أ. ريم' });
+const tueSlots = ctx.weeklyDaySlots(2);
+assert.equal(tueSlots.length, 2);
+assert.equal(tueSlots[0].id, slotA.id);
+assert.equal(tueSlots[0].kind, 'lab');
+assert.equal(tueSlots[1].id, slotB.id);
+assert.equal(tueSlots[1].prof, 'د. سامي');
+ctx.weeklyDelSlot(slotA.id);
+assert.equal(ctx.weeklyDaySlots(2).length, 1);
+assert(Array.isArray(v63Data.pendingDeletes.schedules) && v63Data.pendingDeletes.schedules.length === 1);
+
+// Study session recording & aggregation
+ctx.recordStudySession('تشريح', 50);
+ctx.recordStudySession('تشريح', 25);
+ctx.recordStudySession('فيزياء', 25);
+const sStats = ctx.studyStatsBySubject(7);
+assert.equal(sStats.totalMin, 100);
+assert.equal(sStats.sessions, 3);
+assert.equal(sStats.bySubject[0].subject, 'تشريح');
+assert.equal(sStats.bySubject[0].pct, 75);
+assert.equal(ctx.subjectWeeklyMinutes('فيزياء', 7), 25);
+
+// Subject rename migrates attendance & studyLog
+ctx.attRenameSubject('تشريح', 'تشريح 1');
+assert.equal(ctx.attCalc('تشريح 1').absentCount, 5);
+assert.equal(ctx.subjectWeeklyMinutes('تشريح 1', 7), 75);
+
+// SyncEngine includes attendance & studyLog in student_state.stats
+const syncSrc = fs.readFileSync(path.join(root, 'js/services/sync-engine.js'), 'utf8');
+assert(syncSrc.includes('attendance: d.attendance') && syncSrc.includes('studyLog: Array.isArray(d.studyLog)'), 'sync pushAll missing attendance/studyLog');
+assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'), 'sync pullAll missing attendance/studyLog');
+
+// No purple-on-dark gradients regression
+assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
+
+// Check sw.js version bump and precache
+assert(sw.includes("CACHE_NAME = 'jami3ati-v63'") && sw.includes('./js/tools/attendance.js'), 'SW v63 bump or attendance.js precache missing');
+const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
+assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
+assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
+
+console.log('PASS 4: All runtime regression, v57–v63 tests OK!');
