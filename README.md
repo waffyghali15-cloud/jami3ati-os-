@@ -1,4 +1,4 @@
-# جامعتي OS — الإصدار المفكّك v68 (مفتاح Gemini المباشر + زر لصق سريع + فحص فوري)
+# جامعتي OS — الإصدار المفكّك v69 (الامتحانات المدقّقة نصياً + استوديو الكتب العميقة)
 
 تم تفكيك التطبيق بالكامل إلى وحدات مستقلة بحيث يمكن إصلاح أو تطوير أي قسم أو تبويب أو أداة دون لمس باقي الملفات.
 
@@ -8,7 +8,7 @@
 - `index.html`: الهيكل النظيف فقط (Topbar + View + Floating Pill Dock + Overlays + Modal Root).
 - `manifest.json`: تعريف تطبيق PWA مع الأيقونات الحقيقية (`icon-192.png`, `icon-512.png`).
 - `assets/art/`: 12 لوحة تحريرية حصرية محسّنة للأوفلاين لكل بوابة وقسم (`hero-sanctuary`, `auth-library`, `portal-subjects`, `portal-assistant`, `portal-profile`, `portal-podcast`, `tools-atelier`, `empty-desk`, `cat-study`, `cat-plan`, `cat-studio`, `cat-focus`).
-- `sw.js`: Service Worker (`jami3ati-v68`) يخزّن جميع الملفات المفككة والأيقونات والرسوم + إشعارات الجوال التفاعلية للمنبّه (`notificationclick`, `snooze`, `dismiss`).
+- `sw.js`: Service Worker (`jami3ati-v69`) يخزّن جميع الملفات المفككة والأيقونات والرسوم + إشعارات الجوال التفاعلية للمنبّه (`notificationclick`, `snooze`, `dismiss`).
 
 ### الأنماط (CSS)
 - `css/tokens.css`: الهوية الملكية (Silk Ivory & Royal Aegean Sapphire + Champagne Brass / Midnight Observatory) + 4 أجواء اختيارية متناسقة.
@@ -46,7 +46,7 @@
 - `js/tools/compare-table.js` — مولّد جداول المقارنة التلقائي (ذكاء اصطناعي + محرر يدوي أوفلاين + Markdown/PDF/بطاقات)
 - `js/tools/backup.js` — النسخ الاحتياطي والاستعادة الكاملة (محرك ZIP STORE نقي لبياناتك وملفات PDF + JSON + معاينة ودمج آمن)
 - `js/tools/attendance.js` — جدول الدوام الأسبوعي الملوّن (نظري/عملي) + عدّاد الغياب والحرمان + تقرير ساعات المذاكرة الأسبوعي
-- `js/tools/tests.js` — الاختبارات
+- `js/tools/tests.js` — محرك الاختبارات الجامعية الصارم (مستويات صعوبة، تدقيق اقتباس حرفي صفر-توكن، تصحيح أرقام الصفحات، وقفزة للصفحة)
 - `js/tools/life.js` — حياتي والجدول والتذكيرات
 - `js/tools/cards.js` — بطاقات FSRS
 - `js/tools/progress.js` — إنجازاتي والشارات
@@ -56,5 +56,6 @@
 - `js/tools/wikipedia.js` — ويكيبيديا
 - `js/tools/timer.js` — مؤقت البومودورو المرتبط بالمواد وساعات المذاكرة
 - `js/tools/alarm.js` — المنبّه الحديث بإشعارات الجوال
-- `js/tools/refs.js` — الكتب والمراجع
+- `js/tools/refs.js` — مكتبة الكتب والمراجع (استيراد كتاب PDF كامل + ترقية الكتب القديمة + كتب مجانية)
+- `js/tools/book-studio.js` — استوديو دراسة الكتب العميقة (تقسيم 3 طبقات حسب الفهرس، ضغط محلي موفّر للتوكنز، طلب AI واحد مُجمَّع لكل قسم، ملخص مهم/الأهم، واجبات، أسئلة موثّقة، مراجعة ذكية، وتصدير PDF/FSRS)
 - `js/tools/ai-providers.js` — مزوّدو الذكاء

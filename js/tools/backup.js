@@ -214,6 +214,8 @@ async function exportFullBackupZip() {
     var d = getData();
     var knownIds = {};
     (d.lectures || []).forEach(function (l) { if (l.pdfId) knownIds[l.pdfId] = l.fname || (l.title + '.pdf'); });
+    var rfItems = (typeof userLsGet === 'function') ? (userLsGet('JMT_RF', []) || []) : [];
+    rfItems.forEach(function (r) { if (r && r.pdfId) knownIds[r.pdfId] = r.fname || (r.title + '.pdf'); });
     var targetKeys = keys.filter(function (k) { return !!knownIds[k]; });
     if (!targetKeys.length && keys.length) targetKeys = keys.slice();
 
@@ -228,8 +230,20 @@ async function exportFullBackupZip() {
       entries.push({ name: entryName, data: new Uint8Array(buf) });
     }
 
+    var bookDataMap = {};
+    if (typeof IDB !== 'undefined') {
+      for (var bi = 0; bi < rfItems.length; bi++) {
+        var br = rfItems[bi];
+        if (br && br.bookDataKey) {
+          var bd = await IDB.get(br.bookDataKey, 'kv');
+          if (bd) bookDataMap[br.bookDataKey] = bd;
+        }
+      }
+    }
+
     if (typeof ldSet === 'function') ldSet(85, 'بناء الأرشيف…');
     var metaObj = buildBackupObject(pdfManifest);
+    if (Object.keys(bookDataMap).length) metaObj.bookData = bookDataMap;
     entries.unshift({ name: 'jami3ati-backup.json', data: BackupZip.encUtf8(JSON.stringify(metaObj)) });
     var zipBytes = BackupZip.createZip(entries);
     var blob = new Blob([zipBytes], { type: 'application/zip' });
@@ -354,8 +368,25 @@ async function applyPendingBackup(mode) {
     var ls = p.meta.localState || {};
     if (typeof userLsGet === 'function' && typeof userLsSet === 'function') {
       if (Array.isArray(ls.alarms) && (mode === 'replace' || !(userLsGet('JMT_AL', []) || []).length)) userLsSet('JMT_AL', ls.alarms);
-      if (Array.isArray(ls.refs) && (mode === 'replace' || !(userLsGet('JMT_RF', []) || []).length)) userLsSet('JMT_RF', ls.refs);
+      if (Array.isArray(ls.refs)) {
+        if (mode === 'replace') {
+          userLsSet('JMT_RF', ls.refs);
+        } else {
+          var curRf = userLsGet('JMT_RF', []) || [];
+          var seenRf = {};
+          curRf.forEach(function (x) { if (x && x.id) seenRf[x.id] = 1; });
+          ls.refs.forEach(function (x) { if (x && x.id && !seenRf[x.id]) { seenRf[x.id] = 1; curRf.push(x); } });
+          userLsSet('JMT_RF', curRf);
+        }
+      }
       if (ls.timer && (mode === 'replace' || !userLsGet('JMT_TM', null))) userLsSet('JMT_TM', ls.timer);
+    }
+    var bMap = p.meta.bookData || {};
+    var bKeys = Object.keys(bMap);
+    if (bKeys.length && typeof IDB !== 'undefined') {
+      for (var bk = 0; bk < bKeys.length; bk++) {
+        await IDB.set(bKeys[bk], bMap[bKeys[bk]], 'kv');
+      }
     }
     var restoredPdfs = 0;
     var manifest = Array.isArray(p.meta.pdfs) ? p.meta.pdfs : [];

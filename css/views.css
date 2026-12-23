@@ -2101,7 +2101,7 @@
 }
 [data-theme="dark"] .ui-empty-frame img {
   mix-blend-mode: normal;
-  filter: brightness(0.86) contrast(1.05);
+  filter: brightness(0.76) contrast(1.06) saturate(0.92);
 }
 .ui-empty-art b {
   display: block;
@@ -2426,3 +2426,200 @@
   place-items: center;
   font-variant-numeric: tabular-nums;
 }
+
+/* ============================================================================
+   v69 — استوديو دراسة الكتب العميقة ومكتبة المراجع المطوّرة
+============================================================================ */
+.bk-top-card {
+  background: linear-gradient(135deg, var(--a-soft) 0%, var(--card) 75%);
+  border: 1px solid color-mix(in srgb, var(--b) 24%, var(--line));
+  border-radius: 18px;
+  padding: 14px;
+  box-shadow: var(--shadow-sm);
+}
+.bk-top-info b { display: block; font-size: 15px; color: var(--ink); font-family: 'Noto Naskh Arabic', Georgia, serif; }
+.bk-top-info small { display: block; margin-top: 3px; font-size: 12px; color: var(--mut); line-height: 1.5; }
+
+.bk-lib-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 13px;
+  margin-bottom: 10px;
+  box-shadow: var(--shadow-sm);
+}
+.bk-lib-card.is-book {
+  border-inline-start: 4px solid var(--b);
+}
+.bk-lib-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.bk-lib-top b { display: block; font-size: 14px; color: var(--ink); line-height: 1.4; }
+.bk-lib-top small { display: block; font-size: 11.5px; color: var(--mut); margin-top: 2px; }
+.bk-lib-top .del {
+  border: 0;
+  background: transparent;
+  color: var(--bad);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex: none;
+}
+.bk-lib-prog { margin-top: 10px; }
+.bk-lib-prog small { display: block; margin-top: 4px; font-size: 11px; color: var(--mut); }
+.bk-lib-acts { display: flex; gap: 8px; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); }
+.bk-lib-acts .btn { flex: 1; }
+.bk-lib-acts .btn.g { flex: 0 0 auto; min-width: 72px; }
+
+.bk-hero {
+  background: linear-gradient(145deg, #0d1d31 0%, #163f6b 62%, #245a90 100%);
+  color: #fffdf9;
+  border-radius: 22px;
+  padding: 16px;
+  margin-bottom: 12px;
+  border: 1px solid rgba(231, 190, 107, 0.28);
+  box-shadow: var(--shadow-md);
+}
+.bk-hero h2 { margin: 0; font-family: 'Noto Naskh Arabic', Georgia, serif; font-size: 18px; line-height: 1.35; color: #fffdf9; }
+.bk-hero small { display: block; margin-top: 4px; color: rgba(247, 249, 252, 0.84); font-size: 11.5px; }
+.bk-hero-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.bk-hero-chip {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: rgba(255, 253, 249, 0.14);
+  border: 1px solid rgba(231, 190, 107, 0.34);
+  color: #f6d58e;
+}
+.bk-prog {
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.28);
+  overflow: hidden;
+  margin-top: 10px;
+}
+.bk-prog i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #e7be6b, #b68a38);
+  transition: width 0.28s var(--ease);
+}
+
+.bk-sec-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px;
+  margin-bottom: 9px;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: border-color 0.16s var(--ease), transform 0.12s;
+}
+.bk-sec-card:active { transform: scale(0.985); border-color: var(--b); }
+.bk-sec-num {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--a-soft);
+  color: var(--b);
+  font-weight: 800;
+  font-size: 13px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.bk-sec-card b { display: block; font-size: 13.5px; color: var(--ink); line-height: 1.4; }
+.bk-sec-card small { display: block; font-size: 11px; color: var(--mut); margin-top: 2px; }
+.bk-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.bk-sec-chev { color: var(--mut); flex: none; display: inline-flex; }
+
+.bk-tier-must, .bk-tier-imp {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 11px 12px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  line-height: 1.65;
+  box-shadow: var(--shadow-sm);
+}
+.bk-tier-must {
+  border-inline-start: 4px solid #c99738;
+  background: color-mix(in srgb, #e7be6b 9%, var(--card));
+}
+.bk-tier-must small { color: #9c6e1b; font-weight: 700; }
+[data-theme="dark"] .bk-tier-must small { color: #f0cb78; }
+.bk-tier-imp {
+  border-inline-start: 4px solid var(--b);
+}
+.bk-tier-imp small { color: var(--b); font-weight: 700; }
+
+.bk-task-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+.bk-task-row.done { opacity: 0.65; }
+.bk-task-row.done b { text-decoration: line-through; }
+.bk-task-row b { display: block; font-size: 13px; color: var(--ink); line-height: 1.45; }
+.bk-task-row small { display: block; font-size: 11px; color: var(--mut); }
+.bk-task-row .del { border: 0; background: transparent; color: var(--bad); font-size: 14px; padding: 4px 6px; }
+
+.bk-tok-bar {
+  height: 10px;
+  border-radius: 99px;
+  background: var(--c3);
+  overflow: hidden;
+}
+.bk-tok-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--ok), #38bdf8);
+}
+
+.bk-quote {
+  margin-top: 7px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: var(--c2);
+  border-inline-start: 3px solid var(--gold, #c99738);
+  font-size: 11.5px;
+  color: var(--ink-2);
+  line-height: 1.55;
+}
+
+.bk-toc-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.bk-toc-edit-row .in { min-width: 0; }
+.bk-toc-edit-row .del {
+  border: 1px solid var(--line);
+  background: var(--bad-soft);
+  color: var(--bad);
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex: none;
+}
+

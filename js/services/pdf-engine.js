@@ -404,7 +404,7 @@ function openStandalonePdfPicker() {
   inp.click();
 }
 
-async function openStandalonePdfReader(file) {
+async function openStandalonePdfReader(file, initialPage) {
   ldShow('فتح ملف PDF');
   try {
     ldSet(35, 'تحميل القارئ…');
@@ -418,6 +418,7 @@ async function openStandalonePdfReader(file) {
     ldHide();
 
     var N = PDF_VIEWER.numPages;
+    var startPg = Math.max(1, Math.min(N, parseInt(initialPage, 10) || 1));
     var tbHtml = (typeof pdfBuildProToolbar === 'function')
       ? pdfBuildProToolbar('')
       : ('<div class="pdf-toolbar">' +
@@ -430,7 +431,7 @@ async function openStandalonePdfReader(file) {
       '<div class="ov-head">' +
         '<button type="button" class="x-btn danger" onclick="closeOv()">✕ خروج</button>' +
         '<b style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(file.name) + '</b>' +
-        '<button type="button" class="x-btn" onclick="downloadBlobFile(window._standalonePdfFile, window._standalonePdfFile.name)" title="تصدير">⬇️</button>' +
+        '<button type="button" class="x-btn" onclick="downloadBlobFile(window._standalonePdfFile, window._standalonePdfFile.name)" title="تصدير">PDF</button>' +
       '</div>' +
       '<div class="ov-body" style="padding:8px">' +
         tbHtml +
@@ -438,16 +439,16 @@ async function openStandalonePdfReader(file) {
       '</div>' +
       '<div class="pgbar">' +
         '<button type="button" class="x-btn" onclick="standalonePdfGo(PDF_VIEWER.page+1)">›</button>' +
-        '<input type="range" id="sp-r" min="1" max="' + N + '" value="1" oninput="standalonePdfGo(+this.value)">' +
-        '<span class="tm" id="sp-n" dir="ltr">1 / ' + N + '</span>' +
+        '<input type="range" id="sp-r" min="1" max="' + N + '" value="' + startPg + '" oninput="standalonePdfGo(+this.value)">' +
+        '<span class="tm" id="sp-n" dir="ltr">' + startPg + ' / ' + N + '</span>' +
         '<button type="button" class="x-btn" onclick="standalonePdfGo(PDF_VIEWER.page-1)">‹</button>' +
       '</div>'
     );
     window._standalonePdfFile = file;
-    standalonePdfGo(1);
+    standalonePdfGo(startPg);
   } catch (e) {
     ldHide();
-    toast('❌ تعذّر فتح PDF: ' + e.message);
+    toast('تعذّر فتح PDF: ' + e.message);
   }
 }
 
