@@ -452,7 +452,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v69'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v69 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v70'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v70 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -785,4 +785,70 @@ assert(refsSrc.includes('dir="ltr"') && testsSrc.includes('flex-wrap:wrap;overfl
 assert(pdfEngSrc.includes('openStandalonePdfReader(file, initialPage)'), 'pdf-engine.js missing initialPage support');
 assert(backupSrc.includes('metaObj.bookData = bookDataMap') && backupSrc.includes('p.meta.bookData'), 'backup.js missing Book Studio bookData sync');
 
-console.log('PASS 4: All runtime regression, v57–v69 tests OK!');
+// 4u. v70 Book Professor Engine tests (Domain DNA, Sequential Stops, Anti-Hallucination, Poetry & Math)
+assert.equal(ctx.detectBookDomain([{ n: 1, text: 'الشاعر الجاهلي وقصيدة من بحر الطويل مع التشكيل: قِفَا نَبْكِ مِن ذِكْرَى حَبِيبٍ. الاستعارة والتشبيه في البلاغة العربية.' }], 'ديوان الشعر العربي', 'أدب'), 'arabic_lit', 'Must detect Arabic literature & poetry domain');
+assert.equal(ctx.detectBookDomain([{ n: 1, text: 'حساب التفاضل والتكامل: معادلة مشتقة الدالة ∫ x^2 dx = x^3/3 + C برهان نظرية القيمة المتوسطة' }], 'الرياضيات المتقدمة', 'هندسة'), 'stem_math', 'Must detect STEM/Math domain');
+assert.equal(ctx.detectBookDomain([{ n: 1, text: 'الخلية والميتوكندريا هي عضية إنتاج ATP وتنقسم الأنسجة في علم الحياة والطب التشريحي' }], 'علم الأحياء', 'طب'), 'life_sci', 'Must detect Life Sciences domain');
+assert.equal(ctx.detectBookDomain([{ n: 1, text: 'تنص المادة 14 من القانون الدستوري على شروط العقد وأركان الالتزام وحكم القضاء' }], 'مبادئ القانون', 'حقوق'), 'law_social', 'Must detect Law/Social domain');
+
+// buildLessonStops: strictly sequential from first page to last page, preserves diacritics & equations
+const seqPages = [
+  { n: 1, text: 'قِفَا نَبْكِ مِن ذِكْرَى حَبِيبٍ وَمَنْزِلِ *** بِسِقْطِ اللِّوَى بَيْنَ الدَّخُولِ فَحَوْمَلِ' },
+  { n: 2, text: 'المعادلة الأساسية: $$E = mc^2$$ وهي تعبّر عن تكافؤ الكتلة والطاقة في النسبية الخاصة.' },
+  { n: 3, text: 'الفقرة الثالثة تشرح التطبيق العملي وتتابع الفكرة الأولى بوضوح وتسلسل كامل.' }
+];
+const seqStops = ctx.buildLessonStops(seqPages, 1500);
+assert(seqStops.length >= 1 && seqStops[0].startPage === 1, 'Stops must start strictly at page 1');
+const joinedStops = seqStops.map((s) => s.text).join('\n');
+assert(joinedStops.includes('قِفَا نَبْكِ') && joinedStops.includes('$$E = mc^2$$'), 'Stops must preserve full diacritics and LaTeX equations');
+assert(joinedStops.indexOf('[صفحة 1]') < joinedStops.indexOf('[صفحة 2]') && joinedStops.indexOf('[صفحة 2]') < joinedStops.indexOf('[صفحة 3]'), 'Stops must preserve ascending reading order');
+
+// checkStopReadability: rejects empty/scanned/garbled pages honestly
+assert.equal(ctx.checkStopReadability('صفحة قصيرة').ok, false, 'Short/empty page must fail readability gate');
+assert.equal(ctx.checkStopReadability('\uFFFD\uFFFD\uFFFD\uFFFD نص تالف \uFFFD\uFFFD\uFFFD\uFFFD'.repeat(12)).ok, false, 'Garbled encoding must fail readability gate');
+assert.equal(ctx.checkStopReadability(examPages).ok, true, 'Clean academic Arabic pages must pass readability gate');
+
+// strictVerifyQuestions: drops no-quote, loose hallucinated quote, wrong fabricated number, trivial answers; keeps exact quote + auto-fixes page
+const strictBatch = [
+  {
+    q: 'ما قيمة ضغط الدم الانقباضي الطبيعي المذكورة في النص؟',
+    o: ['120 مم زئبقي', '180 مم زئبقي', '75 مم زئبقي', '210 مم زئبقي'],
+    a: 0, e: 'ورد صراحة في الصفحة 2', quote: 'ضغط الدم الانقباضي الطبيعي يبلغ 120 مم زئبقي عند البالغين الأصحاء', pg: 7
+  },
+  {
+    q: 'ما قيمة ضغط الدم الانقباضي في حالة الجري السريع؟', // fabricated number 195 not in text
+    o: ['195 مم زئبقي', '120 مم زئبقي', '90 مم زئبقي', '60 مم زئبقي'],
+    a: 0, quote: 'ضغط الدم الانقباضي الطبيعي يبلغ 120 مم زئبقي عند البالغين الأصحاء', pg: 2
+  },
+  {
+    q: 'أي مما يلي يصف دور الصمام التاجي دون اقتباس؟', // missing quote
+    o: ['يفصل الأذين عن البطين', 'ينتج الطاقة', 'يضخ الأكسجين', 'يخزن الدم'],
+    a: 0, quote: '', pg: 2
+  },
+  {
+    q: 'أي عبارة تصف القلب في هذا النص؟', // loose ungrounded quote (no exact match / low overlap)
+    o: ['يضخ الدم', 'يفرز هرمون النمو', 'يخزن الحديد', 'ينظم التنفس'],
+    a: 1, quote: 'القلب يفرز هرمون النمو أثناء النوم العميق في الغدة الدرقية', pg: 2
+  }
+];
+const sv = ctx.strictVerifyQuestions(strictBatch, examPages, []);
+assert.equal(sv.questions.length, 1, `Expected strictly 1 verified question, got ${sv.questions.length}`);
+assert.equal(sv.dropped, 3, 'Must drop fabricated-number, unquoted, and hallucinated MCQs');
+assert.equal(sv.questions[0].pg, 2, 'strictVerifyQuestions must fix page 7 -> 2');
+assert.equal(sv.questions[0].exactQuote, true);
+
+// formatProfessorRichText: couplet verse layout with diacritics, LaTeX math preserved, [ص X] jump chip, XSS safe
+const richOut = ctx.formatProfessorRichText(
+  'قِفَا نَبْكِ مِن ذِكْرَى حَبِيبٍ وَمَنْزِلِ *** بِسِقْطِ اللِّوَى بَيْنَ الدَّخُولِ فَحَوْمَلِ\nالمعادلة **$E = mc^2$** هامة [ص 2] <script>alert(1)</script>',
+  'arabic_lit',
+  'bk_1'
+);
+assert(richOut.includes('bp-verse') && richOut.includes('bp-shatr') && richOut.includes('قِفَا نَبْكِ'), 'Poetry couplet card with diacritics failed');
+assert(richOut.includes('$E = mc^2$') && richOut.includes('bp-pg-chip') && richOut.includes('openBookPdfAt'), 'LaTeX math or page jump chip failed');
+assert(!richOut.includes('<script>'), 'XSS tag must be escaped in formatProfessorRichText');
+
+// Check refs.js + CSS v70 hooks
+assert(refsSrc.includes('الأستاذ الشخصي للكتب') && refsSrc.includes('أكمل مع الأستاذ'), 'refs.js missing v70 Book Professor labels');
+assert(viewsCss.includes('.bp-verse') && viewsCss.includes('.bp-hero') && viewsCss.includes('.bp-audio-btn'), 'views.css missing v70 Book Professor styles');
+
+console.log('PASS 4: All runtime regression, v57–v70 tests OK!');

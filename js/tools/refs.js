@@ -35,8 +35,8 @@ function cRefs() {
     :
       '<div class="bk-top-card">' +
         '<div class="bk-top-info">' +
-          '<b>مختبر الكتب العميقة</b>' +
-          '<small>' + (indexedCount ? (indexedCount + ' كتاب مفهرس · ' + totalSections + ' قسم دراسي') : 'حمّل الكتاب PDF كاملاً ليُقسّم حسب الفهرس مع ملخص مهم/الأهم وأسئلة موفّرة للتوكنز.') + '</small>' +
+          '<b>الأستاذ الشخصي للكتب</b>' +
+          '<small>' + (indexedCount ? (indexedCount + ' كتاب جاهز مع الأستاذ · ' + totalSections + ' درس بالترتيب') : 'حمّل الكتاب PDF كاملاً ليقدّمه لك الأستاذ من الألف إلى الياء حسب تخصّصه (أدب وتشكيل، رياضيات ومعادلات، أحياء، قانون…) بلا هلوسة.') + '</small>' +
         '</div>' +
         '<div class="row" style="margin-top:10px">' +
           '<button type="button" class="btn sm" onclick="rfForm(\'book\')">' + _rfIcon('refs', 15) + 'استيراد كتاب كامل</button>' +
@@ -44,16 +44,17 @@ function cRefs() {
         '</div>' +
       '</div>' +
       '<input class="in" style="margin:10px 0" placeholder="ابحث في كتبك ومراجعك…" value="' + esc(JR.q) + '" oninput="JR.q=this.value;cRefs()">' +
-      (subs.length ? '<div class="modes"><button type="button" class="pill ' + (JR.sub ? '' : 'on') + '" onclick="JR.sub=\'\';cRefs()">الكل</button>' +
+      (subs.length ? '<div class="modes" style="flex-wrap:wrap;overflow:visible"><button type="button" class="pill ' + (JR.sub ? '' : 'on') + '" onclick="JR.sub=\'\';cRefs()">الكل</button>' +
         subs.map(function (s) { return '<button type="button" class="pill ' + (JR.sub === s ? 'on' : '') + '" onclick="JR.sub=decodeURIComponent(\'' + ea(s) + '\');cRefs()">' + esc(s) + '</button>'; }).join('') + '</div>' : '') +
       (L2.map(function (r) {
         var isBook = !!r.bookDataKey;
         var isLegacyPdf = !isBook && r.fk && ((r.fname || '').toLowerCase().endsWith('.pdf') || r.type === 'كتاب');
         var secN = parseInt(r.sectionCount, 10) || 0;
         var doneN = parseInt(r.doneSections, 10) || 0;
-        var aiN = parseInt(r.aiSections, 10) || 0;
         var pct = secN ? Math.round((doneN / secN) * 100) : 0;
-        var metaLine = [r.author, r.subject, r.numPages ? (r.numPages + ' ص') : '', secN ? (secN + ' قسم') : r.type].filter(Boolean).join(' · ');
+        var domLbl = (isBook && typeof getDomainInfo === 'function' && r.domain) ? getDomainInfo(r.domain).short : '';
+        var curPg = parseInt(r.curPage, 10) || 0;
+        var metaLine = [domLbl, r.author, r.subject, r.numPages ? (r.numPages + ' ص') : '', secN ? (secN + ' درس') : r.type].filter(Boolean).join(' · ');
 
         return '<div class="bk-lib-card' + (isBook ? ' is-book' : '') + '">' +
           '<div class="bk-lib-top">' +
@@ -69,14 +70,14 @@ function cRefs() {
           (isBook ?
             '<div class="bk-lib-prog">' +
               '<div class="bk-prog" style="margin:0"><i style="width:' + pct + '%"></i></div>' +
-              '<small>' + doneN + '/' + secN + ' قسم (' + pct + '%)' + (aiN ? ' · ' + aiN + ' محلَّل ذكياً' : '') + '</small>' +
+              '<small>' + (curPg > 1 ? ('توقّفت عند ص ' + curPg + ' · ') : '') + doneN + '/' + secN + ' درس (' + pct + '%)</small>' +
             '</div>' : '') +
           '<div class="bk-lib-acts">' +
             (isBook ?
-              '<button type="button" class="btn sm" onclick="openBookStudio(\'' + r.id + '\')">دراسة الكتاب</button>' +
-              '<button type="button" class="btn g sm" style="flex:none" onclick="openBookPdfAt(\'' + r.id + '\',1)">PDF</button>'
+              '<button type="button" class="btn sm" onclick="openBookStudio(\'' + r.id + '\')">' + (curPg > 1 || doneN ? 'أكمل مع الأستاذ' : 'ابدأ مع الأستاذ') + '</button>' +
+              '<button type="button" class="btn g sm" style="flex:none" onclick="openBookPdfAt(\'' + r.id + '\',' + (curPg || 1) + ')">PDF</button>'
             : isLegacyPdf ?
-              '<button type="button" class="btn sm" onclick="upgradeLegacyRefToBook(\'' + r.id + '\')">فهرسة ككتاب عميق</button>' +
+              '<button type="button" class="btn sm" onclick="upgradeLegacyRefToBook(\'' + r.id + '\')">افتحه مع الأستاذ</button>' +
               '<button type="button" class="btn g sm" style="flex:none" onclick="rfOpen(\'' + r.id + '\')">فتح</button>'
             :
               '<button type="button" class="btn g sm" style="flex:1" onclick="rfOpen(\'' + r.id + '\')">فتح المرجع</button>') +
