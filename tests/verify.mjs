@@ -452,7 +452,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v67'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js'), 'SW v67 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v68'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js'), 'SW v68 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -669,4 +669,9 @@ const tokCss = fs.readFileSync(path.join(root, 'css/tokens.css'), 'utf8');
 assert(tokCss.includes('#163f6b') && tokCss.includes('#0b111b') && tokCss.includes('#e7be6b'), 'Sapphire Observatory palette tokens missing');
 assert(!tokCss.includes('#4c1d95') && !tokCss.includes('#7c3aed'), 'Legacy purple tokens detected in tokens.css');
 assert(toolsSrc.includes('cat-study.jpg') && toolsSrc.includes('cat-focus.jpg') && subjSrc.includes('portal-subjects.jpg') && subjSrc.includes('portal-podcast.jpg'), 'Portal artwork references missing');
-console.log('PASS 4: All runtime regression, v57–v67 tests OK!');
+// 4s. v68 Direct Gemini Key card + Paste/Reveal/Test helpers
+assert(setSrc.includes('jm-gem-key') && setSrc.includes('jmtPasteToInput') && setSrc.includes('jmtSaveGemini') && setSrc.includes('jmtTestGemini'), 'Direct Gemini key card missing in settings.js');
+assert(setSrc.includes('jmtFocusGeminiKey'), 'Permanent Change Gemini Key button missing in Voice card');
+const aiProvSrc = fs.readFileSync(path.join(root, 'js/tools/ai-providers.js'), 'utf8');
+assert(aiProvSrc.includes('akPaste') && aiProvSrc.includes('akToggleReveal') && aiProvSrc.includes('akTestGemini'), 'Paste/Reveal/Test missing in ai-providers.js');
+console.log('PASS 4: All runtime regression, v57–v68 tests OK!');

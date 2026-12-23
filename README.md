@@ -1,4 +1,4 @@
-# جامعتي OS — الإصدار المفكّك v67 (الياقوت الإيجي والنحاس + صور كل بوابة + رموز ثنائية الطبقة)
+# جامعتي OS — الإصدار المفكّك v68 (مفتاح Gemini المباشر + زر لصق سريع + فحص فوري)
 
 تم تفكيك التطبيق بالكامل إلى وحدات مستقلة بحيث يمكن إصلاح أو تطوير أي قسم أو تبويب أو أداة دون لمس باقي الملفات.
 
@@ -8,7 +8,7 @@
 - `index.html`: الهيكل النظيف فقط (Topbar + View + Floating Pill Dock + Overlays + Modal Root).
 - `manifest.json`: تعريف تطبيق PWA مع الأيقونات الحقيقية (`icon-192.png`, `icon-512.png`).
 - `assets/art/`: 12 لوحة تحريرية حصرية محسّنة للأوفلاين لكل بوابة وقسم (`hero-sanctuary`, `auth-library`, `portal-subjects`, `portal-assistant`, `portal-profile`, `portal-podcast`, `tools-atelier`, `empty-desk`, `cat-study`, `cat-plan`, `cat-studio`, `cat-focus`).
-- `sw.js`: Service Worker (`jami3ati-v67`) يخزّن جميع الملفات المفككة والأيقونات والرسوم + إشعارات الجوال التفاعلية للمنبّه (`notificationclick`, `snooze`, `dismiss`).
+- `sw.js`: Service Worker (`jami3ati-v68`) يخزّن جميع الملفات المفككة والأيقونات والرسوم + إشعارات الجوال التفاعلية للمنبّه (`notificationclick`, `snooze`, `dismiss`).
 
 ### الأنماط (CSS)
 - `css/tokens.css`: الهوية الملكية (Silk Ivory & Royal Aegean Sapphire + Champagne Brass / Midnight Observatory) + 4 أجواء اختيارية متناسقة.

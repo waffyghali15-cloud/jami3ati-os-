@@ -38,12 +38,36 @@ function vSettings() {
 
   var body = '';
   if (JMT_SET_TAB === 'ai') {
+    var gemKey = jmtGet('JMT_K_gemini');
     body =
+      '<div class="card" id="jm-gem-card">' +
+        '<div class="hd" style="margin-bottom:8px"><b style="display:flex;align-items:center;gap:6px">' + uiIcon('key', 18) + 'مفتاح Gemini (المحادثة والأصوات)</b>' +
+          '<span class="chip ' + (gemKey ? 'ok' : 'warn') + '">' + (gemKey ? 'مفعّل' : 'بدون مفتاح') + '</span></div>' +
+        '<small>' + (gemKey ? 'المفتاح محفوظ محلياً على جهازك — ينتهي بـ ••••' + esc(gemKey.slice(-4)) : 'الصق مفتاح Google AI Studio لتفعيل أصوات Gemini الحديثة والنموذج الذكي (يُحفظ محلياً فقط).') + '</small>' +
+        '<div class="row" style="margin:9px 0 8px;gap:6px;align-items:center">' +
+          '<input id="jm-gem-key" class="in" type="password" dir="ltr" autocomplete="off" spellcheck="false" placeholder="' + (gemKey ? 'الصق مفتاحاً جديداً للاستبدال' : 'AIza... أو مفتاح Gemini') + '" style="flex:1;min-width:0">' +
+          '<button type="button" class="btn g sm" style="flex:none" onclick="jmtPasteToInput(\'jm-gem-key\')">' + uiIcon('copy', 14) + 'لصق</button>' +
+          '<button type="button" class="btn g sm" style="flex:none" id="jm-gem-eye" onclick="jmtToggleReveal(\'jm-gem-key\',\'jm-gem-eye\')">إظهار</button>' +
+        '</div>' +
+        '<div id="jm-gem-st" style="font-size:12px;min-height:18px;margin-bottom:8px;color:var(--b)"></div>' +
+        '<div class="row" style="margin-bottom:8px">' +
+          '<button type="button" class="btn g" onclick="jmtTestGemini()">اختبار Gemini</button>' +
+          '<button type="button" class="btn" onclick="jmtSaveGemini()">' + uiIcon('check', 15) + 'حفظ المفتاح</button>' +
+        '</div>' +
+        '<div class="hd" style="margin-bottom:0">' +
+          '<small>المجاني من: aistudio.google.com/apikey</small>' +
+          (gemKey ? '<button type="button" class="btn d sm" onclick="jmtClearGemini()">' + uiIcon('trash', 14) + 'حذف</button>' : '') +
+        '</div>' +
+      '</div>' +
       '<div class="card">' +
         '<div class="hd" style="margin-bottom:8px"><b>الذكاء الاصطناعي (Groq)</b>' +
           '<span class="chip ' + (key ? 'ok' : 'warn') + '">' + (key ? 'مفعّل' : 'بدون مفتاح') + '</span></div>' +
         '<small>' + (key ? 'المفتاح محفوظ محلياً — ينتهي بـ ••••' + esc(key.slice(-4)) : 'لم يُحفظ مفتاح بعد (يُحفظ محلياً فقط)') + '</small>' +
-        '<input id="jm-key" class="in" type="password" dir="' + (key ? 'rtl' : 'ltr') + '" autocomplete="off" placeholder="' + (key ? 'اتركه فارغاً للإبقاء على المفتاح الحالي' : 'gsk_...') + '" style="margin:8px 0">' +
+        '<div class="row" style="margin:8px 0;gap:6px;align-items:center">' +
+          '<input id="jm-key" class="in" type="password" dir="ltr" autocomplete="off" spellcheck="false" placeholder="' + (key ? 'الصق مفتاحاً جديداً للاستبدال' : 'gsk_...') + '" style="flex:1;min-width:0">' +
+          '<button type="button" class="btn g sm" style="flex:none" onclick="jmtPasteToInput(\'jm-key\')">' + uiIcon('copy', 14) + 'لصق</button>' +
+          '<button type="button" class="btn g sm" style="flex:none" id="jm-groq-eye" onclick="jmtToggleReveal(\'jm-key\',\'jm-groq-eye\')">إظهار</button>' +
+        '</div>' +
         '<input id="jm-model" class="in" type="text" dir="ltr" value="' + esc(model) + '" style="margin-bottom:8px">' +
         '<div id="jm-gst" style="font-size:12px;min-height:18px;margin-bottom:8px;color:var(--b)"></div>' +
         '<div class="row" style="margin-bottom:10px">' +
@@ -53,7 +77,7 @@ function vSettings() {
         '<div class="set" style="margin-bottom:10px"><span class="grow">بوابة السيرفر (ai-gateway)<small>تعمل بدون VPN عند نشر الدالة على Supabase</small></span>' +
           '<label class="switch"><input type="checkbox" ' + (jmtGet('JMT_USE_GATEWAY') === '1' ? 'checked' : '') + ' onchange="jmtSet(\'JMT_USE_GATEWAY\',this.checked?\'1\':\'\');toast(this.checked?\'تم تفعيل البوابة السحابية\':\'تم الإيقاف\')"><span class="sw"></span></label></div>' +
         '<div class="row">' +
-          '<button type="button" class="btn g sm" onclick="openTool(\'ai\')">مزوّدون إضافيون (Gemini وغيره)</button>' +
+          '<button type="button" class="btn g sm" onclick="openTool(\'ai\')">كل مزوّدي الذكاء</button>' +
           (key ? '<button type="button" class="btn d sm" onclick="jmtClearGroq()">حذف المفتاح</button>' : '') +
         '</div>' +
       '</div>' +
@@ -123,6 +147,96 @@ function vSettings() {
   }
 
   $('view').innerHTML = seg + body;
+}
+
+function jmtPasteToInput(inputId) {
+  var el = $(inputId);
+  if (!el) return;
+  if (navigator.clipboard && navigator.clipboard.readText) {
+    navigator.clipboard.readText().then(function (txt) {
+      var v = String(txt || '').trim();
+      if (!v) { toast('الحافظة فارغة — انسخ المفتاح أولاً'); return; }
+      el.value = v;
+      el.focus();
+      toast('تم اللصق ✓ — اضغط حفظ');
+    }).catch(function () {
+      el.focus();
+      toast('اضغط مطوّلاً داخل الحقل واختر لصق');
+    });
+  } else {
+    el.focus();
+    toast('اضغط مطوّلاً داخل الحقل واختر لصق');
+  }
+}
+
+function jmtToggleReveal(inputId, btnId) {
+  var el = $(inputId), btn = $(btnId);
+  if (!el) return;
+  var show = el.type === 'password';
+  el.type = show ? 'text' : 'password';
+  if (btn) btn.textContent = show ? 'إخفاء' : 'إظهار';
+}
+
+function jmtFocusGeminiKey() {
+  var card = $('jm-gem-card'), el = $('jm-gem-key');
+  if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (el) setTimeout(function () { el.focus(); }, 250);
+}
+
+function jmtSaveGemini() {
+  var k = ($('jm-gem-key') && $('jm-gem-key').value || '').trim();
+  if (!k) { toast('الصق مفتاح Gemini الجديد أولاً'); return; }
+  if (!jmtSet('JMT_K_gemini', k)) return;
+  resetLlmCooldowns();
+  toast('تم حفظ مفتاح Gemini محلياً ✓');
+  vSettings();
+}
+
+function jmtClearGemini() {
+  openConfirmModal({
+    title: 'حذف مفتاح Gemini',
+    message: 'هل تريد حذف مفتاح Gemini من هذا الجهاز؟',
+    confirmText: 'حذف',
+    cancelText: 'إلغاء',
+    danger: true,
+    onConfirm: function () { jmtSet('JMT_K_gemini', ''); resetLlmCooldowns(); toast('تم حذف مفتاح Gemini'); vSettings(); }
+  });
+}
+
+function _verifyGeminiKey(key, stEl) {
+  var st = stEl || $('jm-gem-st');
+  if (!key) {
+    if (st) st.textContent = 'الصق مفتاح Gemini أولاً';
+    toast('الصق مفتاح Gemini أولاً');
+    return;
+  }
+  if (st) st.textContent = 'جارٍ التحقق من مفتاح Gemini…';
+  fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+    headers: { 'x-goog-api-key': key }
+  }).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      if (!r.ok) {
+        var msg = (j.error && j.error.message) || '';
+        var hint = /^AQ\./i.test(key)
+          ? ' — المفتاح يبدأ بـ AQ. وقد يحتاج مفتاح Google AI Studio (AIza…)'
+          : '';
+        var out = 'فشل التحقق (' + r.status + ')' + (msg ? ': ' + msg.slice(0, 100) : '') + hint;
+        if (st) st.textContent = out;
+        return;
+      }
+      var count = Array.isArray(j.models) ? j.models.length : 0;
+      if (st) st.textContent = 'الاتصال بـ Gemini ناجح ✓ (' + count + ' نموذج متاح)';
+      toast('مفتاح Gemini يعمل بنجاح ✓');
+    });
+  }).catch(function () {
+    if (st) st.textContent = 'تعذّر الوصول إلى Gemini — تحقق من الإنترنت أو VPN أو فعّل ai-gateway';
+  });
+}
+
+function jmtTestGemini() {
+  var typed = ($('jm-gem-key') && $('jm-gem-key').value || '').trim();
+  var key = typed || jmtGet('JMT_K_gemini');
+  _verifyGeminiKey(key, $('jm-gem-st'));
 }
 
 function jmtSaveGroq() {
@@ -214,7 +328,7 @@ function renderVoiceSettingsCard(voice) {
         '<div class="row-wrap">' +
           '<button type="button" class="btn sm" onclick="jmtTtsPreview()">' + uiIcon('speaker', 15) + 'تجربة الصوت</button>' +
           '<button type="button" class="btn g sm" onclick="stopSpeaking()">' + uiIcon('stop', 14) + 'إيقاف</button>' +
-          (!st.ready ? '<button type="button" class="btn g sm" onclick="openTool(\'ai\')">' + uiIcon('key', 14) + 'مفتاح Gemini</button>' : '') +
+          '<button type="button" class="btn g sm" onclick="jmtFocusGeminiKey()">' + uiIcon('key', 14) + (st.ready ? 'تغيير مفتاح Gemini' : 'إضافة مفتاح Gemini') + '</button>' +
           (cacheN ? '<button type="button" class="btn g sm" onclick="jmtClearTtsCache()">' + uiIcon('broom', 14) + 'مسح الكاش (' + cacheN + ')</button>' : '') +
         '</div>'
       : '<button type="button" class="btn g sm" onclick="speakText(\'مرحباً بك في جامعتي، أنا مساعدك الدراسي الذكي.\',null,{forceBrowser:true})">' + uiIcon('speaker', 15) + 'تجربة صوت المتصفح</button>') +
