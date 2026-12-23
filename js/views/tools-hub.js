@@ -20,7 +20,7 @@ var TOOL_SVGS = {
 var TOOLS_SPOTLIGHT = ['schedule', 'errors', 'compass', 'pdf'];
 
 var TOOLS_CATALOG = [
-  { id: 'tests', group: 'study', tone: '', title: 'الاختبارات', sub: 'حسب المادة أو المحاضرة أو عشوائي', render: function () { vTests(); } },
+  { id: 'tests', group: 'study', tone: '', title: 'الاختبارات', sub: 'امتحانات صارمة مدقّقة بالاقتباس الحرفي', render: function () { vTests(); } },
   { id: 'errors', group: 'study', tone: 'bronze', title: 'دفتر أخطائي', sub: 'أخطاؤك التلقائية وإعادة اختبارها', render: function () { cErrorLog(); } },
   { id: 'oral', group: 'study', tone: 'bronze', title: 'الامتحان الشفهي', sub: 'لجنة افتراضية تقيس فهمك صوتياً', render: function () { cOral(); } },
   { id: 'cards', group: 'study', tone: 'sage', title: 'بطاقات FSRS', sub: 'مراجعة متباعدة ذكية', render: function () { cCards(); } },
@@ -37,7 +37,7 @@ var TOOLS_CATALOG = [
   { id: 'search', group: 'studio', tone: '', title: 'البحث الشامل', sub: 'ابحث بكل محاضراتك وبطاقاتك ومحادثاتك', action: function () { openGlobalSearch(); } },
   { id: 'campus', group: 'studio', tone: '', title: 'الحرم الجامعي', sub: 'حزم الدفعة وبودكاست وتوثيق', render: function () { cCampus(); } },
   { id: 'pdf', group: 'studio', tone: 'bronze', title: 'قارئ PDF فوري', sub: 'افتح أي ملف PDF واقرأه مباشرة', action: function () { openStandalonePdfPicker(); } },
-  { id: 'refs', group: 'studio', tone: 'sage', title: 'المراجع والكتب', sub: 'مكتبتك ومصادرك الدراسية', render: function () { cRefs(); } },
+  { id: 'refs', group: 'studio', tone: 'sage', title: 'المراجع والكتب', sub: 'تحميل الكتاب كاملاً، فهرسة، ملخص مهم/أهم، وأسئلة', render: function () { cRefs(); } },
   { id: 'wiki', group: 'studio', tone: 'slate', title: 'ويكيبيديا', sub: 'بحث علمي وحفظ كمراجع', render: function () { cWiki(); } },
 
   { id: 'timer', group: 'focus', tone: '', title: 'مؤقت التركيز', sub: 'بومودورو 25/5 و50/10 مرتبط بالمواد', render: function () { cTimer(); } },

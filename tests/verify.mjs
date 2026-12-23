@@ -452,7 +452,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v68'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js'), 'SW v68 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v69'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v69 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -674,4 +674,115 @@ assert(setSrc.includes('jm-gem-key') && setSrc.includes('jmtPasteToInput') && se
 assert(setSrc.includes('jmtFocusGeminiKey'), 'Permanent Change Gemini Key button missing in Voice card');
 const aiProvSrc = fs.readFileSync(path.join(root, 'js/tools/ai-providers.js'), 'utf8');
 assert(aiProvSrc.includes('akPaste') && aiProvSrc.includes('akToggleReveal') && aiProvSrc.includes('akTestGemini'), 'Paste/Reveal/Test missing in ai-providers.js');
-console.log('PASS 4: All runtime regression, v57–v68 tests OK!');
+// 4t. v69 Rigorous Grounded Exams & Full-Book Studio tests
+vm.runInContext(fs.readFileSync(path.join(root, 'js/tools/tests.js'), 'utf8'), ctx);
+vm.runInContext(fs.readFileSync(path.join(root, 'js/tools/book-studio.js'), 'utf8'), ctx);
+
+const examPages = [
+  { n: 1, text: 'المقدمة العامة للمساق الأكاديمي ولا تحتوي تفاصيل كافية.' },
+  { n: 2, text: 'القلب هو عضو عضلي أجوف يضخ الدم عبر الشرايين نحو جميع أنحاء الجسم باستمرار. الصمام التاجي هو صمام يفصل بين الأذين الأيسر والبطين الأيسر ويمنع ارتجاع الدم. ضغط الدم الانقباضي الطبيعي يبلغ 120 مم زئبقي عند البالغين الأصحاء.' },
+  { n: 3, text: 'التنفس الخلوي هو عملية كيميائية حيوية تنتج جزيئات الطاقة ATP داخل الميتوكندريا. يعتمد معدل التنفس الخلوي على توفر الأكسجين والجلوكوز باستثناء التخمر اللاهوائي الذي لا يمكن أن ينتج نفس الكمية من الطاقة.' }
+];
+
+// matchQuoteToPages: exact quote hit + auto-correct page number
+const mq1 = ctx.matchQuoteToPages('الصمام التاجي هو صمام يفصل بين الأذين الأيسر والبطين الأيسر', 'الصمام التاجي', examPages);
+assert.equal(mq1.verified, true, 'Exact lecture quote must be verified');
+assert.equal(mq1.exact, true, 'Exact lecture quote must set exact=true');
+assert.equal(mq1.pg, 2, 'matchQuoteToPages must locate real page 2');
+
+const mqMiss = ctx.matchQuoteToPages('هذه عبارة مخترعة تماماً عن الفضاء والكواكب البعيدة والمجرات', 'المريخ', examPages);
+assert.equal(mqMiss.verified, false, 'Fabricated quote must NOT be verified');
+
+// auditAndFilterQuestions: keep valid grounded MCQ & fix wrong pg, drop fabricated, duplicate, and trivial
+const rawBatch = [
+  {
+    q: 'ما الوظيفة الدقيقة للصمام التاجي وفق نص المحاضرة؟',
+    o: ['يفصل بين الأذين الأيسر والبطين الأيسر ويمنع ارتجاع الدم', 'يضخ الدم المؤكسج مباشرة إلى الرئتين عبر الوريد', 'ينتج جزيئات الطاقة داخل الميتوكندريا الهوائية', 'يقلل الضغط الانقباضي عن 60 مم زئبقي'],
+    a: 0, e: 'ورد صراحة في المحاضرة', quote: 'الصمام التاجي هو صمام يفصل بين الأذين الأيسر والبطين الأيسر', pg: 99, bloom: 'تعريف دقيق'
+  },
+  {
+    q: 'ما الوظيفة الدقيقة للصمام التاجي وفق نص المحاضرة؟', // duplicate
+    o: ['يفصل بين الأذين الأيسر والبطين الأيسر ويمنع ارتجاع الدم', 'يضخ الدم نحو الرئتين', 'ينقل الأكسجين للعضلات', 'لا دور واضح له'],
+    a: 0, quote: 'الصمام التاجي هو صمام يفصل بين الأذين الأيسر والبطين الأيسر', pg: 2
+  },
+  {
+    q: 'أي مما يلي يصف دور الثقوب السوداء في دورة كريبس؟', // fabricated
+    o: ['توليد الأنسولين', 'امتصاص الضوء', 'تحطيم الجلوكوز', 'تخزين الكالسيوم'],
+    a: 1, quote: 'الثقوب السوداء تمتص الضوء داخل غشاء الخلية الحمراء وتفرز هرمونات', pg: 2
+  },
+  {
+    q: 'أي العبارات صحيحة حول القلب والتنفس الخلوي في النص؟', // trivial answer
+    o: ['يضخ الدم', 'يحتاج أكسجين', 'يعمل في الجسم', 'كل ما سبق'],
+    a: 3, quote: 'القلب هو عضو عضلي أجوف يضخ الدم عبر الشرايين', pg: 2
+  }
+];
+const aud = ctx.auditAndFilterQuestions(rawBatch, examPages, [], { minOverlap: 42, rejectTrivial: true });
+assert.equal(aud.questions.length, 1, `Expected 1 valid audited MCQ, got ${aud.questions.length}`);
+assert.equal(aud.dropped, 3, 'Must drop duplicate, fabricated, and trivial MCQs');
+assert.equal(aud.questions[0].pg, 2, 'Auditor must auto-correct wrong page 99 -> 2');
+assert.equal(aud.questions[0].verified, true);
+
+// Upgraded localQs fallback extracts definitions/numeric facts instead of naive longest word
+const locRes = ctx.localQs({ title: 'القلب' }, examPages, 4);
+assert(locRes.length >= 1, 'Upgraded localQs should generate grounded questions');
+assert(locRes.every((q) => q.verified && q.quote && q.pg >= 1), 'Local questions must carry verbatim quote & page');
+
+// Book Studio: parseTocFromText with printed Arabic TOC & front-matter offset calibration (+2)
+const bookWithToc = [
+  { n: 1, text: 'غلاف الكتاب الجامعي' },
+  { n: 2, text: 'المحتويات\nالفصل الأول: مدخل إلى الخلية ........ 1\nالفصل الثاني: الأنسجة والعضيات ........ 3\nالفصل الثالث: الاستقلاب الحيوي ........ 5' },
+  { n: 3, text: 'الفصل الأول: مدخل إلى الخلية\nالخلية هي الوحدة البنائية الأساسية لجميع الكائنات الحية.' },
+  { n: 4, text: 'تتكون الخلية من غشاء بلازمي ونواة وسيتوبلازم وتؤدي وظائف حيوية.' },
+  { n: 5, text: 'الفصل الثاني: الأنسجة والعضيات\nالأنسجة تتكون من خلايا متشابهة تعمل معاً لأداء وظيفة محددة.' },
+  { n: 6, text: 'الميتوكندريا هي مركز إنتاج الطاقة الخلوية ATP في جميع الخلايا.' },
+  { n: 7, text: 'الفصل الثالث: الاستقلاب الحيوي\nالاستقلاب الحيوي عبارة عن مجموع التفاعلات الكيميائية لأن الجسم يحتاج الطاقة باستمرار.' },
+  { n: 8, text: 'معدل الإنتاج الطبيعي يبلغ 38 جزيء ATP لكل جزيء جلوكوز في التنفس الهوائي.' }
+];
+const parsedToc = ctx.parseTocFromText(bookWithToc);
+assert.equal(parsedToc.length, 3, `Expected 3 parsed TOC sections, got ${parsedToc.length}`);
+assert.equal(parsedToc[0].startPage, 3, 'Offset calibration must shift printed page 1 -> PDF page 3');
+assert.equal(parsedToc[0].endPage, 4);
+assert.equal(parsedToc[1].startPage, 5);
+assert.equal(parsedToc[2].startPage, 7);
+assert.equal(parsedToc[2].endPage, 8);
+
+// Book Studio: buildHeuristicToc splits Arabic chapters without a TOC page
+const noTocPages = bookWithToc.slice(2).map((p, idx) => ({ n: idx + 1, text: p.text }));
+const heurToc = ctx.buildHeuristicToc(noTocPages);
+assert.equal(heurToc.length, 3, `Expected 3 heuristic chapter splits, got ${heurToc.length}`);
+assert.equal(heurToc[0].startPage, 1);
+assert.equal(heurToc[1].startPage, 3);
+assert.equal(heurToc[2].startPage, 5);
+
+// Book Studio: compressSectionForAI stays strictly within budget while keeping key academic sentences & [ص X]
+const bigSlice = Array.from({ length: 12 }, (_, i) => ({
+  n: i + 1,
+  text: 'جامعة العلوم الطبية — مقرر علم الأحياء\n' +
+    'تكرر هذه الفقرة العامة بعض المعلومات الوصفية العادية عن تاريخ الدراسة في المختبر الجامعي. '.repeat(6) +
+    (i === 5 ? '\nالإنزيم هو عامل مساعد حيوي يخفض طاقة التنشيط للتفاعل الكيميائي بنسبة 90% دون أن يُستهلك.' : '') +
+    '\nجميع الحقوق محفوظة للجامعة 2026'
+}));
+const comp = ctx.compressSectionForAI(bigSlice, 1400);
+assert(comp.compChars > 0 && comp.compChars <= 1400, `Compressed text exceeded budget: ${comp.compChars}`);
+assert(comp.savedPct >= 50, `Expected significant token savings, got ${comp.savedPct}%`);
+assert(comp.text.includes('الإنزيم هو عامل مساعد حيوي') && comp.text.includes('[ص 6]'), 'Compressor must keep high-signal definitions & page markers');
+assert(!comp.text.includes('جميع الحقوق محفوظة للجامعة'), 'Compressor must strip repeated footers');
+
+// Book Studio: localSectionDigest extracts core/must/terms/numbers offline with 0 AI calls
+const dig = ctx.localSectionDigest(examPages);
+assert(dig.wordCount > 40 && dig.must.length >= 2 && dig.terms.length >= 1 && dig.numbers.length >= 1, 'localSectionDigest output incomplete');
+
+// Book Studio: combined AI JSON parser strips fences and keeps all 5 keys
+const combJson = ctx._bsParseStudyJson('```json\n{"core":"خلاصة","must":[{"pt":"نقطة مهمة","pg":2}],"important":[{"pt":"فكرة","pg":3}],"tasks":[{"t":"لخّص","kind":"تلخيص"}],"questions":[{"q":"سؤال؟","o":["أ","ب","ج","د"],"a":0,"e":"ش","quote":"اقتباس","pg":2}]}\n```');
+assert(combJson && combJson.core === 'خلاصة' && combJson.must.length === 1 && combJson.questions.length === 1 && combJson.tasks.length === 1, '_bsParseStudyJson failed');
+
+// Refs + openStandalonePdfReader jump + backup bookData + pill wrap check
+const refsSrc = fs.readFileSync(path.join(root, 'js/tools/refs.js'), 'utf8');
+const pdfEngSrc = fs.readFileSync(path.join(root, 'js/services/pdf-engine.js'), 'utf8');
+const backupSrc = fs.readFileSync(path.join(root, 'js/tools/backup.js'), 'utf8');
+assert(refsSrc.includes('openBookStudio') && refsSrc.includes('upgradeLegacyRefToBook') && refsSrc.includes('rfSaveBook'), 'refs.js missing Book Studio hooks');
+assert(refsSrc.includes('dir="ltr"') && testsSrc.includes('flex-wrap:wrap;overflow:visible'), 'RTL URL input or focus pill wrap fix missing');
+assert(pdfEngSrc.includes('openStandalonePdfReader(file, initialPage)'), 'pdf-engine.js missing initialPage support');
+assert(backupSrc.includes('metaObj.bookData = bookDataMap') && backupSrc.includes('p.meta.bookData'), 'backup.js missing Book Studio bookData sync');
+
+console.log('PASS 4: All runtime regression, v57–v69 tests OK!');

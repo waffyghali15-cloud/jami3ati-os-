@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jami3ati-v68';
+const CACHE_NAME = 'jami3ati-v69';
 const ASSETS = [
   './',
   './index.html',
@@ -68,6 +68,7 @@ const ASSETS = [
   './js/tools/timer.js',
   './js/tools/alarm.js',
   './js/tools/refs.js',
+  './js/tools/book-studio.js',
   './js/tools/ai-providers.js',
   './js/app.js'
 ];
