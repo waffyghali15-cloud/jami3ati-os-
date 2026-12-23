@@ -458,115 +458,101 @@ function checkStopReadability(textOrPages) {
 /* ============================================================================
    4) قفل صارم ضد الهلوسة للأسئلة (Strict Anti-Hallucination Verifier)
 ============================================================================ */
+var _BP_NEGS = { 'لا': 1, 'لم': 1, 'لن': 1, 'ليس': 1, 'ليست': 1, 'غير': 1, 'دون': 1, 'بلا': 1, 'ما': 1, 'عدم': 1, 'not': 1, 'no': 1, 'never': 1, 'without': 1 };
+var _BP_STOP = { 'في': 1, 'من': 1, 'على': 1, 'الى': 1, 'عن': 1, 'مع': 1, 'هو': 1, 'هي': 1, 'ان': 1, 'التي': 1, 'الذي': 1, 'هذا': 1, 'هذه': 1, 'ذلك': 1, 'تلك': 1, 'بين': 1, 'كل': 1, 'او': 1, 'ثم': 1, 'قد': 1, 'عند': 1, 'حول': 1 };
+
+function _bpAllWords(s) { return _bsNorm(s).split(' ').filter(Boolean); }
+function _bpNegCount(w) { var c = 0; for (var i = 0; i < w.length; i++) if (_BP_NEGS[w[i]]) c++; return c; }
 function _bpBigrams(tokens) {
   var out = {};
-  for (var i = 0; i < tokens.length - 1; i++) {
-    out[tokens[i] + ' ' + tokens[i + 1]] = 1;
-  }
+  for (var i = 0; i < tokens.length - 1; i++) out[tokens[i] + ' ' + tokens[i + 1]] = 1;
   return out;
+}
+
+function _bpMatchQuoteInPage(qWords, qNorm, np) {
+  if (!qWords.length || !np.words.length) return { ok: false, pct: 0, exact: false, ctx: '' };
+  if (qNorm.length >= 12 && (' ' + np.norm + ' ').indexOf(' ' + qNorm + ' ') > -1) {
+    return { ok: true, pct: 100, exact: true, ctx: np.norm };
+  }
+  var minRun = Math.min(4, qWords.length), anchorP = -1, anchorQ = -1;
+  for (var qi = 0; qi <= qWords.length - minRun && anchorP < 0; qi++) {
+    for (var pi = 0; pi <= np.words.length - minRun; pi++) {
+      var okRun = true;
+      for (var k = 0; k < minRun; k++) if (np.words[pi + k] !== qWords[qi + k]) { okRun = false; break; }
+      if (okRun) { anchorP = pi; anchorQ = qi; break; }
+    }
+  }
+  if (anchorP < 0) return { ok: false, pct: 0, exact: false, ctx: '' };
+  var wStart = Math.max(0, anchorP - anchorQ - 2);
+  var wEnd = Math.min(np.words.length, wStart + qWords.length + 5);
+  var win = np.words.slice(wStart, wEnd), hits = 0, cur = 0;
+  for (var i = 0; i < qWords.length; i++) {
+    var pos = win.indexOf(qWords[i], cur);
+    if (pos > -1) { hits++; cur = pos + 1; }
+  }
+  var pct = Math.round((hits / qWords.length) * 100);
+  if (pct < 72) return { ok: false, pct: pct, exact: false, ctx: '' };
+  var exSpan = np.words.slice(Math.max(0, anchorP - anchorQ), Math.min(np.words.length, anchorP - anchorQ + qWords.length + 1));
+  if (_bpNegCount(qWords) !== _bpNegCount(exSpan)) return { ok: false, pct: 0, exact: false, negFlip: true, ctx: '' };
+  var ctx = np.words.slice(Math.max(0, wStart - 20), Math.min(np.words.length, wEnd + 20)).join(' ');
+  return { ok: true, pct: pct, exact: pct === 100, ctx: ctx };
 }
 
 function strictVerifyQuestions(rawList, pagesSlice, existingList) {
   var pList = Array.isArray(pagesSlice) ? pagesSlice : [];
   var seen = {};
-  (existingList || []).forEach(function (ex) {
-    var sig = _bsTokens(ex && ex.q).slice(0, 8).join(' ');
-    if (sig) seen[sig] = 1;
-  });
-
+  (existingList || []).forEach(function (ex) { var sig = _bsTokens(ex && ex.q).slice(0, 8).join(' '); if (sig) seen[sig] = 1; });
   var trivialRe = /^(كل ما سبق|جميع ما سبق|لا شيء مما سبق|أ و ب معاً|أ وب معاً|كلاهما صحيح|جميع الإجابات)/;
-  var kept = [];
-  var dropped = 0;
-  var reasons = [];
-
+  var kept = [], dropped = 0, reasons = [];
   var normPages = pList.map(function (p) {
     var pn = _bsNorm(p.text || '');
-    return { n: p.n || 1, norm: pn, toks: _bsTokens(pn) };
+    return { n: p.n || 1, norm: pn, words: pn.split(' ').filter(Boolean) };
   }).filter(function (p) { return p.norm.length >= 10; });
-
-  var fullCorpusNorm = normPages.map(function (p) { return p.norm; }).join(' ');
 
   (rawList || []).forEach(function (x) {
     if (!x || !x.q || !Array.isArray(x.o) || x.o.length < 3) { dropped++; reasons.push('صيغة ناقصة'); return; }
-    var qTxt = String(x.q).replace(/\s+/g, ' ').trim();
-    var aIdx = parseInt(x.a, 10);
+    var qTxt = String(x.q).replace(/\s+/g, ' ').trim(), aIdx = parseInt(x.a, 10);
     if (!(aIdx >= 0 && aIdx < x.o.length) || qTxt.length < 16) { dropped++; reasons.push('سؤال قصير أو فهرس خطأ'); return; }
-
     var sig = _bsTokens(qTxt).slice(0, 8).join(' ');
     if (sig && seen[sig]) { dropped++; reasons.push('مكرر'); return; }
-
-    var cleanOpts = x.o.map(function (z) { return String(z || '').trim(); });
-    var optSeen = {}, badOpt = false;
-    for (var k = 0; k < cleanOpts.length; k++) {
-      var nk = _bsNorm(cleanOpts[k]);
-      if (!nk || optSeen[nk]) { badOpt = true; break; }
-      optSeen[nk] = 1;
-    }
+    var cleanOpts = x.o.map(function (z) { return String(z || '').trim(); }), optSeen = {}, badOpt = false;
+    for (var k = 0; k < cleanOpts.length; k++) { var nk = _bsNorm(cleanOpts[k]); if (!nk || optSeen[nk]) { badOpt = true; break; } optSeen[nk] = 1; }
     if (badOpt) { dropped++; reasons.push('خيارات مكررة/فارغة'); return; }
+    if (trivialRe.test(cleanOpts[aIdx]) || /^أكمل الفراغ/i.test(qTxt)) { dropped++; reasons.push('خيار تافه'); return; }
 
-    if (trivialRe.test(cleanOpts[aIdx]) || /^أكمل الفراغ/i.test(qTxt)) {
-      dropped++; reasons.push('خيار تافه'); return;
-    }
+    var quoteStr = String(x.quote || '').trim(), qNorm = _bsNorm(quoteStr), qWords = _bpAllWords(quoteStr);
+    if (qNorm.length < 12 || qWords.length < 3 || !normPages.length) { dropped++; reasons.push('بلا اقتباس مرجعي'); return; }
 
-    /* 1) يجب وجود اقتباس حرفي واضح لا يقل عن 12 حرفاً */
-    var quoteStr = String(x.quote || '').trim();
-    var qNorm = _bsNorm(quoteStr);
-    if (qNorm.length < 12 || !normPages.length) {
-      dropped++; reasons.push('بلا اقتباس مرجعي'); return;
-    }
-
-    /* 2) مطابقة صارمة للاقتباس داخل النص الفعلي */
-    var bestPg = 0, bestPct = 0, exact = false, bigramHit = false;
-    var qToks = _bsTokens(quoteStr);
-    var qBi = _bpBigrams(qToks);
-
+    var best = { ok: false, pct: 0, exact: false, pg: 0, ctx: '', negFlip: false };
     for (var i = 0; i < normPages.length; i++) {
-      var np = normPages[i];
-      if (qNorm.length >= 16 && np.norm.indexOf(qNorm.slice(0, Math.min(qNorm.length, 44))) > -1) {
-        bestPg = np.n; bestPct = 100; exact = true; bigramHit = true; break;
-      }
-      var hits = 0;
-      for (var t = 0; t < qToks.length; t++) {
-        if (np.norm.indexOf(qToks[t]) > -1) hits++;
-      }
-      var pct = qToks.length ? Math.round((hits / qToks.length) * 100) : 0;
-      var biKeys = Object.keys(qBi);
-      var hasBi = biKeys.some(function (bg) { return np.norm.indexOf(bg) > -1; });
-      if (pct > bestPct || (pct === bestPct && hasBi && !bigramHit)) {
-        bestPct = pct; bestPg = np.n; bigramHit = hasBi;
-      }
+      var res = _bpMatchQuoteInPage(qWords, qNorm, normPages[i]);
+      if (res.negFlip) best.negFlip = true;
+      if (res.ok && res.pct > best.pct) { best = { ok: true, pct: res.pct, exact: res.exact, pg: normPages[i].n, ctx: res.ctx }; if (res.exact) break; }
     }
+    if (!best.ok) { dropped++; reasons.push(best.negFlip ? 'تحريف نفي بالاقتباس' : 'اقتباس غير مطابق'); return; }
 
-    if (!exact && (bestPct < 68 || (qToks.length >= 3 && !bigramHit))) {
-      dropped++; reasons.push('اقتباس غير مطابق (' + bestPct + '%)'); return;
+    var ansNums = (_bsDigits(cleanOpts[aIdx]).match(/\d+(?:[.,]\d+)?/g) || []);
+    if (ansNums.length && ansNums.some(function (nm) { return best.ctx.indexOf(nm.replace(',', '.')) < 0 && best.ctx.indexOf(nm) < 0; })) {
+      dropped++; reasons.push('رقم في الجواب غير موجود بالنص'); return;
     }
-
-    /* 3) فحص الأرقام في الإجابة الصحيحة: لا أرقام مختلقة خارج النص */
-    var ansNums = (_bsDigits(cleanOpts[aIdx]).match(/\d+(?:[.,]\d+)?/g) || []).filter(function (nm) { return nm.length >= 1; });
-    if (ansNums.length) {
-      var missingNum = ansNums.some(function (nm) { return fullCorpusNorm.indexOf(nm.replace(',', '.')) < 0 && fullCorpusNorm.indexOf(nm) < 0; });
-      if (missingNum) {
-        dropped++; reasons.push('رقم في الجواب غير موجود بالنص'); return;
+    var ansWords = _bpAllWords(cleanOpts[aIdx]).filter(function (w) { return w.length >= 3 && !_BP_STOP[w]; });
+    if (ansWords.length >= 2) {
+      var ansHits = 0;
+      for (var ai = 0; ai < ansWords.length; ai++) {
+        var aw = ansWords[ai], awBare = aw.replace(/^ال/, '');
+        if (best.ctx.indexOf(aw) > -1 || (awBare.length >= 3 && best.ctx.indexOf(awBare) > -1)) ansHits++;
       }
+      if (!ansHits) { dropped++; reasons.push('جواب غير مدعوم بالاقتباس'); return; }
     }
 
     if (sig) seen[sig] = 1;
     kept.push(Object.assign({}, x, {
-      q: qTxt,
-      o: cleanOpts,
-      a: aIdx,
-      e: String(x.e || '').trim(),
-      quote: quoteStr.slice(0, 280),
-      pg: bestPg || parseInt(x.pg, 10) || pList[0].n || 1,
-      matchPct: bestPct,
-      verified: true,
-      exactQuote: exact,
-      kind: String(x.kind || 'توقع امتحاني').trim(),
-      bloom: String(x.bloom || '').trim(),
+      q: qTxt, o: cleanOpts, a: aIdx, e: String(x.e || '').trim(), quote: quoteStr.slice(0, 280),
+      pg: best.pg || parseInt(x.pg, 10) || pList[0].n || 1, matchPct: best.pct, verified: true,
+      exactQuote: best.exact, kind: String(x.kind || 'توقع امتحاني').trim(), bloom: String(x.bloom || '').trim(),
       imp: Math.min(3, Math.max(1, parseInt(x.imp, 10) || 3))
     }));
   });
-
   return { questions: kept, dropped: dropped, reasons: reasons };
 }
 
@@ -576,27 +562,25 @@ function strictVerifyQuestions(rawList, pagesSlice, existingList) {
 function formatProfessorRichText(rawText, domainId, bookId) {
   var src = String(rawText || '').trim();
   if (!src) return '';
-  var lines = src.split(/\r?\n/);
-  var html = [];
-  var inList = false;
+  var blockMaths = [];
+  src = src.replace(/(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\])/g, function (m) {
+    if (m.indexOf('\n') < 0) return m;
+    blockMaths.push(m.trim());
+    return '\n@@BMATH' + (blockMaths.length - 1) + '@@\n';
+  });
+  var lines = src.split(/\r?\n/), html = [], inList = false;
 
-  function closeList() {
-    if (inList) { html.push('</ul>'); inList = false; }
-  }
-
+  function closeList() { if (inList) { html.push('</ul>'); inList = false; } }
   function inlineFmt(s) {
-    /* نفصل المعادلات مؤقتاً حتى لا يعبث بها تنسيق **bold** أو [ص X] */
     var maths = [];
-    var safe = esc(s).replace(/(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\s)[^$\n]{1,120}(?<!\s)\$)/g, function (m) {
-      maths.push(m);
-      return '@@MATH' + (maths.length - 1) + '@@';
+    var safe = esc(s).replace(/(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\s)[^$\n]{1,280}(?<!\s)\$)/g, function (m) {
+      maths.push(m); return '@@MATH' + (maths.length - 1) + '@@';
     });
     safe = safe.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
     safe = safe.replace(/\[(?:ص|صفحة)\s*(\d+)\]/g, function (_, pg) {
-      if (bookId) {
-        return '<button type="button" class="bp-pg-chip" onclick="openBookPdfAt(\'' + esc(bookId) + '\',' + pg + ')">ص ' + pg + '</button>';
-      }
-      return '<span class="bp-pg-chip">ص ' + pg + '</span>';
+      return bookId
+        ? '<button type="button" class="bp-pg-chip" onclick="openBookPdfAt(\'' + esc(bookId) + '\',' + pg + ')">ص ' + pg + '</button>'
+        : '<span class="bp-pg-chip">ص ' + pg + '</span>';
     });
     safe = safe.replace(/@@MATH(\d+)@@/g, function (_, idx) { return maths[parseInt(idx, 10)]; });
     return safe;
@@ -605,42 +589,24 @@ function formatProfessorRichText(rawText, domainId, bookId) {
   for (var i = 0; i < lines.length; i++) {
     var ln = lines[i].trim();
     if (!ln) { closeList(); continue; }
-
-    /* بيت شعري عربي بصيغة: الشطر الأول *** الشطر الثاني (أو // أو … بين شطرين) */
-    var vMatch = /^(.{6,95}?)\s*(?:\*{3}|\/\/|۝)\s*(.{6,95})$/.exec(ln);
+    var bm = /^@@BMATH(\d+)@@$/.exec(ln);
+    if (bm) { closeList(); html.push('<div class="bp-math-box" dir="ltr">' + esc(blockMaths[parseInt(bm[1], 10)]) + '</div>'); continue; }
+    var vMatch = !/https?:\/\//i.test(ln) ? /^(.{6,95}?)\s*(?:\*{3}|\/\/|۝)\s*(.{6,95})$/.exec(ln) : null;
     if (vMatch && /[\u0600-\u06FF]/.test(ln)) {
       closeList();
-      html.push(
-        '<div class="bp-verse">' +
-          '<span class="bp-shatr">' + esc(vMatch[1].trim()) + '</span>' +
-          '<span class="bp-sep" aria-hidden="true">✦</span>' +
-          '<span class="bp-shatr">' + esc(vMatch[2].trim()) + '</span>' +
-        '</div>'
-      );
+      html.push('<div class="bp-verse"><span class="bp-shatr">' + esc(vMatch[1].trim()) + '</span><span class="bp-sep" aria-hidden="true">✦</span><span class="bp-shatr">' + esc(vMatch[2].trim()) + '</span></div>');
       continue;
     }
-
-    /* معادلة مستقلة $$...$$ */
     if (/^\$\$[\s\S]+\$\$$/.test(ln) || /^\\\[[\s\S]+\\\]$/.test(ln)) {
-      closeList();
-      html.push('<div class="bp-math-box" dir="ltr">' + esc(ln) + '</div>');
-      continue;
+      closeList(); html.push('<div class="bp-math-box" dir="ltr">' + esc(ln) + '</div>'); continue;
     }
-
-    /* عنوان فرعي */
     if (/^#{1,4}\s+/.test(ln)) {
-      closeList();
-      html.push('<h4 class="bp-h">' + inlineFmt(ln.replace(/^#{1,4}\s+/, '')) + '</h4>');
-      continue;
+      closeList(); html.push('<h4 class="bp-h">' + inlineFmt(ln.replace(/^#{1,4}\s+/, '')) + '</h4>'); continue;
     }
-
-    /* قائمة نقطية */
     if (/^([-•*●▪]|\d+[.)])\s+/.test(ln)) {
       if (!inList) { html.push('<ul class="bp-ul">'); inList = true; }
-      html.push('<li>' + inlineFmt(ln.replace(/^([-•*●▪]|\d+[.)])\s+/, '')) + '</li>');
-      continue;
+      html.push('<li>' + inlineFmt(ln.replace(/^([-•*●▪]|\d+[.)])\s+/, '')) + '</li>'); continue;
     }
-
     closeList();
     html.push('<p class="bp-p' + (domainId === 'arabic_lit' ? ' lit' : '') + '">' + inlineFmt(ln) + '</p>');
   }
@@ -803,7 +769,7 @@ async function importFullBook(file, meta, onProgress) {
   var bookDataKey = 'book_data_' + id;
   await IDB.set(pdfId, { blob: blob, name: bookFileName, size: file.size || blob.size }, 'pdfs');
 
-  var pdf = await pdfjs.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
+  var pdf = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
   var N = pdf.numPages, pages = [], thumb = null, garbledCount = 0;
 
   try {
@@ -1453,7 +1419,10 @@ function bpToggleListenStop() {
   var st = sec && sec.stops && sec.stops[_bpStopKey(BS_STATE.stopIdx)];
   var les = st && st.lesson;
   if (!les || typeof speakText !== 'function') return toast('اشرح الوقفة أولاً لتستمع للأستاذ');
-  var script = ((les.hook ? les.hook + '.\n' : '') + (les.explanation || '')).replace(/\*\*\*/g, '، ').replace(/\[(?:ص|صفحة)\s*\d+\]/g, '').replace(/[#*_`]/g, ' ');
+  var script = ((les.hook ? les.hook + '.\n' : '') + (les.explanation || ''))
+    .replace(/\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]/g, ' معادلة رياضية ')
+    .replace(/\\\([\s\S]+?\\\)|\$(?!\s)[^$\n]{1,280}(?<!\s)\$/g, ' ')
+    .replace(/\*\*\*/g, '، ').replace(/\[(?:ص|صفحة)\s*\d+\]/g, '').replace(/[#*_`]/g, ' ').replace(/\s+/g, ' ').trim();
   BS_STATE.speakingStop = true;
   _bpRenderDesk();
   speakText(script, function () {
@@ -1462,19 +1431,54 @@ function bpToggleListenStop() {
   }, { styleKey: 'professor', voice: 'Charon' });
 }
 
+async function _bpRecoverStopViaVision(data, meta, curStop) {
+  if (!meta || !meta.pdfId || typeof VisionOcr === 'undefined' || typeof VisionOcr.extractDataUrl !== 'function' || typeof renderPageForOcr !== 'function') return false;
+  var rec = await IDB.get(meta.pdfId, 'pdfs');
+  if (!rec || !rec.blob) return false;
+  var pdfjs = await loadPdfJs();
+  var ab = (rec.blob instanceof ArrayBuffer) ? rec.blob : await rec.blob.arrayBuffer();
+  var doc = await pdfjs.getDocument({ data: new Uint8Array(ab) }).promise;
+  var fixed = 0;
+  try {
+    var pgs = (curStop.pages || []).slice(0, 4);
+    for (var i = 0; i < pgs.length; i++) {
+      var pn = pgs[i];
+      var pgObj = (data.pages || []).find(function (p) { return p.n === pn; });
+      if (!pgObj || checkStopReadability(pgObj.text).ok) continue;
+      ldSet(18 + Math.round(((i + 1) / pgs.length) * 35), 'قراءة الصفحة المصوّرة ' + pn + ' بالرؤية…');
+      var cnv = await renderPageForOcr(await doc.getPage(pn));
+      var dUrl = cnv.toDataURL('image/jpeg', 0.82);
+      cnv.width = 0; cnv.height = 0;
+      var vt = await VisionOcr.extractDataUrl(dUrl);
+      if (vt && vt.length > 25) { pgObj.text = vt; pgObj.src = 'vision'; pgObj.ocrNeeded = false; fixed++; }
+    }
+  } finally { try { doc.destroy(); } catch (e) {} }
+  if (fixed > 0) await _bsSaveBookData(BS_STATE.bookId, data);
+  return fixed > 0;
+}
+
 async function bpExplainStop() {
-  var meta = _bsGetMeta(BS_STATE.bookId);
-  var data = BS_STATE.bookData;
+  var meta = _bsGetMeta(BS_STATE.bookId), data = BS_STATE.bookData;
   var sec = (data.sections || [])[BS_STATE.lessonIdx];
   if (!meta || !sec) return;
   var bCfg = BS_BUDGETS[BS_STATE.budget] || BS_BUDGETS.eco;
-  var slice = _bsSlicePages(data, sec);
-  var stops = buildLessonStops(slice, bCfg.chars);
+  var slice = _bsSlicePages(data, sec), stops = buildLessonStops(slice, bCfg.chars);
   var curStop = stops[Math.min(BS_STATE.stopIdx, stops.length - 1)];
   if (!curStop) return;
 
   var q = checkStopReadability(curStop.text);
-  if (!q.ok) return toast(q.reason, 4200);
+  if (!q.ok) {
+    ldShow('قراءة الصفحات المصوّرة بالرؤية');
+    try {
+      var recovered = await _bpRecoverStopViaVision(data, meta, curStop);
+      if (recovered) {
+        slice = _bsSlicePages(data, sec); stops = buildLessonStops(slice, bCfg.chars);
+        curStop = stops[Math.min(BS_STATE.stopIdx, stops.length - 1)];
+        q = checkStopReadability(curStop.text);
+      }
+    } catch (ve) {}
+    if (!q.ok) { ldHide(); return toast(q.reason, 4200); }
+  }
 
   var prevStopStore = curStop.idx > 0 ? (sec.stops && sec.stops[_bpStopKey(curStop.idx - 1)]) : null;
   var prevRecap = (prevStopStore && prevStopStore.lesson && prevStopStore.lesson.recap) || (data.progress && data.progress.recap) || '';
@@ -1484,16 +1488,11 @@ async function bpExplainStop() {
 
   ldShow('الأستاذ يحضّر شرح ' + rangeStr);
   try {
-    var raw = await callGroqMessages([
-      { role: 'system', content: sys },
-      { role: 'user', content: userMsg }
-    ], 0.25, bCfg.maxOut, { cache: 1 });
-
+    var raw = await callGroqMessages([{ role: 'system', content: sys }, { role: 'user', content: userMsg }], 0.25, bCfg.maxOut, { cache: 1 });
     ldSet(75, 'تدقيق صارم لمنع الهلوسة…');
     var parsed = _bsParseStudyJson(raw);
     if (!parsed || !parsed.explanation) throw new Error('لم يصل شرح كامل — أعد المحاولة');
 
-    /* التحقق الصارم فقط ضد صفحات هذه الوقفة تحديداً */
     var stopPages = slice.filter(function (p) { return curStop.pages.indexOf(p.n) > -1; });
     var audited = strictVerifyQuestions(parsed.questions || [], stopPages.length ? stopPages : slice, []);
 
@@ -1501,53 +1500,38 @@ async function bpExplainStop() {
     var sKey = _bpStopKey(curStop.idx);
     sec.stops[sKey] = sec.stops[sKey] || { qa: [], done: false };
     sec.stops[sKey].lesson = {
-      src: 'ai',
-      at: Date.now(),
-      hook: String(parsed.hook || '').trim(),
+      src: 'ai', at: Date.now(), hook: String(parsed.hook || '').trim(),
       explanation: String(parsed.explanation || '').trim(),
       must: (parsed.must || []).map(function (m) { return { pt: String((m && m.pt) || m || '').trim(), pg: parseInt(m && m.pg, 10) || curStop.startPage }; }).filter(function (m) { return m.pt; }),
       important: (parsed.important || []).map(function (m) { return { pt: String((m && m.pt) || m || '').trim(), pg: parseInt(m && m.pg, 10) || curStop.startPage }; }).filter(function (m) { return m.pt; }),
-      questions: audited.questions,
-      recap: String(parsed.recap || '').trim()
+      questions: audited.questions, recap: String(parsed.recap || '').trim()
     };
 
-    /* دمج التمارين الحقيقية ضمن واجبات الدرس دون تكرار */
+    sec.tasks = sec.tasks || [];
     var seenT = {};
-    (sec.tasks || []).forEach(function (t) { seenT[_bsNorm(t.t)] = 1; });
+    sec.tasks.forEach(function (t) { seenT[_bsNorm(t.t)] = 1; });
     (parsed.exercises || []).forEach(function (ex) {
       var tx = String((ex && ex.t) || ex || '').trim();
-      if (tx && !seenT[_bsNorm(tx)]) {
-        seenT[_bsNorm(tx)] = 1;
-        sec.tasks.push({ id: uid(), t: tx, kind: (ex && ex.kind) || 'تمرين', done: false });
-      }
+      if (tx && !seenT[_bsNorm(tx)]) { seenT[_bsNorm(tx)] = 1; sec.tasks.push({ id: uid(), t: tx, kind: (ex && ex.kind) || 'تمرين', done: false }); }
     });
 
     if (sec.status === 'new') sec.status = 'doing';
-    data.progress = {
-      lessonIdx: BS_STATE.lessonIdx,
-      stopIdx: curStop.idx,
-      page: curStop.startPage,
-      recap: sec.stops[sKey].lesson.recap || sec.title,
-      updatedAt: Date.now()
-    };
+    data.progress = { lessonIdx: BS_STATE.lessonIdx, stopIdx: curStop.idx, page: curStop.startPage, recap: sec.stops[sKey].lesson.recap || sec.title, updatedAt: Date.now() };
     var used = estimateTokens(sys) + estimateTokens(userMsg) + estimateTokens(raw);
     data.tokenUsed = (data.tokenUsed || 0) + used;
     data.tokenSaved = (data.tokenSaved || 0) + Math.round(used * 1.4);
     await _bsSaveBookData(BS_STATE.bookId, data);
 
     ldHide();
-    var msg = 'جاهز للشرح! حُفظت الوقفة للأبد' + (audited.dropped ? (' · استُبعد ' + audited.dropped + ' سؤال غير مطابق') : '');
-    toast(msg, 4000);
+    toast('جاهز للشرح! حُفظت الوقفة للأبد' + (audited.dropped ? (' · استُبعد ' + audited.dropped + ' سؤال غير مطابق') : ''), 4000);
     _bpRenderDesk();
   } catch (e) { ldHide(); toast(e.message); }
 }
 
 async function bpAskProfessor() {
-  var inp = $('bp-ask-in');
-  var qTxt = inp ? inp.value.trim() : '';
+  var inp = $('bp-ask-in'), qTxt = inp ? inp.value.trim() : '';
   if (!qTxt) return;
-  var meta = _bsGetMeta(BS_STATE.bookId);
-  var data = BS_STATE.bookData;
+  var meta = _bsGetMeta(BS_STATE.bookId), data = BS_STATE.bookData;
   var sec = (data.sections || [])[BS_STATE.lessonIdx];
   var bCfg = BS_BUDGETS[BS_STATE.budget] || BS_BUDGETS.eco;
   var stops = buildLessonStops(_bsSlicePages(data, sec), bCfg.chars);
@@ -1559,14 +1543,18 @@ async function bpAskProfessor() {
   sec.stops[sKey] = sec.stops[sKey] || { qa: [], done: false };
   var rangeStr = curStop.startPage === curStop.endPage ? ('ص ' + curStop.startPage) : ('ص ' + curStop.startPage + '–' + curStop.endPage);
 
-  var msgs = [{ role: 'system', content: bpBuildAskPrompt(meta.title, sec.title, rangeStr, data.domain) }];
-  msgs.push({ role: 'user', content: '<<<النص>>>\n' + curStop.text + '\n<<<النص>>>\nسؤال الطالب: ' + qTxt });
+  var msgs = [{ role: 'system', content: bpBuildAskPrompt(meta.title, sec.title, rangeStr, data.domain) + '\n\n<<<النص المرجعي للوقفة>>>\n' + curStop.text + '\n<<<النص>>>' }];
+  (sec.stops[sKey].qa || []).slice(-5).forEach(function (it) {
+    if (it && it.q) msgs.push({ role: 'user', content: it.q });
+    if (it && it.a) msgs.push({ role: 'assistant', content: it.a });
+  });
+  msgs.push({ role: 'user', content: qTxt });
 
   ldShow('الأستاذ يفكّر في سؤالك');
   try {
-    var ans = await callGroqMessages(msgs, 0.2, 900, { cache: 0 });
+    var ans = await callGroqMessages(msgs, 0.2, 950, { cache: 0 });
     sec.stops[sKey].qa = (sec.stops[sKey].qa || []).concat([{ q: qTxt, a: String(ans || '').trim(), at: Date.now() }]).slice(-12);
-    data.tokenUsed = (data.tokenUsed || 0) + estimateTokens(msgs[0].content + msgs[1].content + ans);
+    data.tokenUsed = (data.tokenUsed || 0) + estimateTokens(msgs[0].content + qTxt + ans);
     await _bsSaveBookData(BS_STATE.bookId, data);
     ldHide();
     _bpRenderDesk();

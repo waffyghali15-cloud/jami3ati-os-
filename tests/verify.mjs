@@ -851,4 +851,14 @@ assert(!richOut.includes('<script>'), 'XSS tag must be escaped in formatProfesso
 assert(refsSrc.includes('الأستاذ الشخصي للكتب') && refsSrc.includes('أكمل مع الأستاذ'), 'refs.js missing v70 Book Professor labels');
 assert(viewsCss.includes('.bp-verse') && viewsCss.includes('.bp-hero') && viewsCss.includes('.bp-audio-btn'), 'views.css missing v70 Book Professor styles');
 
+// 4v. v70.1 Book Professor hardening (negation flip, shuffled quote, ungrounded answer, multiline math, URL vs poetry)
+const hardBatch = [
+  { q: 'هل يبلغ ضغط الدم الانقباضي الطبيعي 120؟', o: ['لا يبلغ 120 مم زئبقي', 'يبلغ 120', 'يبلغ 90', 'يبلغ 60'], a: 0, quote: 'ضغط الدم الانقباضي الطبيعي لا يبلغ 120 مم زئبقي عند البالغين الأصحاء', pg: 2 },
+  { q: 'ما علاقة البالغين بضغط الدم في النص؟', o: ['الأصحاء والبالغين', 'القلب', 'الوريد', 'الخلية'], a: 0, quote: 'الأصحاء البالغين عند زئبقي مم 120 يبلغ الطبيعي الانقباضي الدم ضغط', pg: 2 },
+  { q: 'ما المادة التي يفرزها القلب حسب النص؟', o: ['يفرز هرمون الأنسولين الكبدي', 'يضخ الدم', 'يخزن الماء', 'ينقل الغذاء'], a: 0, quote: 'ضغط الدم الانقباضي الطبيعي يبلغ 120 مم زئبقي عند البالغين الأصحاء', pg: 2 }
+];
+assert.equal(ctx.strictVerifyQuestions(hardBatch, examPages, []).questions.length, 0, 'Must reject negation-flip, shuffled quote, and ungrounded answer');
+const mlMath = ctx.formatProfessorRichText('$$\n\\int_0^1 x^2 dx = \\frac{1}{3}\n$$\nراجع الرابط https://example.com/a للشرح', 'stem_math', 'bk_1');
+assert(mlMath.includes('bp-math-box') && !mlMath.includes('bp-verse'), 'Multiline math must render and URL must not become verse');
+
 console.log('PASS 4: All runtime regression, v57–v70 tests OK!');
