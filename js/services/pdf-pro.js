@@ -673,7 +673,7 @@ async function pdfSnipExplain() {
   if (!out || !PDF_PRO.lastSnipUrl) return;
   if (typeof LLM_PROVIDERS === 'undefined') { toast('محرك الذكاء غير جاهز'); return; }
   var prov = null, model = '';
-  if (LLM_PROVIDERS.gemini && LLM_PROVIDERS.gemini.key()) { prov = LLM_PROVIDERS.gemini; model = 'gemini-2.5-flash'; }
+  if (LLM_PROVIDERS.gemini && LLM_PROVIDERS.gemini.key()) { prov = LLM_PROVIDERS.gemini; model = 'gemini-3.5-flash-lite'; }
   else if (LLM_PROVIDERS.openrouter && LLM_PROVIDERS.openrouter.key()) { prov = LLM_PROVIDERS.openrouter; model = localStorage.getItem('JMT_M_openrouter') || 'qwen/qwen3.8-27b'; }
   if (!prov) {
     out.innerHTML = '<div class="box"><small>أضف مفتاح <b>Gemini</b> أو <b>OpenRouter</b> (من أدواتي ← مزوّدو الذكاء) لشرح الصور والمعادلات المقصوصة.</small></div>';
