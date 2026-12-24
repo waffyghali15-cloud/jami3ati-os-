@@ -9,7 +9,7 @@
     bookId: null, rec: null, data: null, meta: null, pdfDoc: null, pdfBlob: null,
     mode: 'read', page: 1, zoom: 1.0, lessonIdx: 0, toc: [], flatLessons: [],
     pagesCache: null, wsData: null, wsAnswers: {}, wsGrades: {}, xray: null,
-    selText: '', renderToken: 0
+    selText: '', renderToken: 0, studyPage: 0, studyTheme: 'dark', studyFs: 15, studyNotes: [], podPlaying: false, podPaused: false, podRate: 1.0, podScript: '', podChunks: [], podChunkIdx: 0, podToken: 0
   };
 
   function escHtml(s) {
@@ -281,7 +281,7 @@
     var rec = (typeof rfsList === 'function') ? rfsList().find(function (x) { return x.id === bookId; }) : null;
     if (!rec) return toast('الكتاب غير موجود');
     ST.bookId = bookId; ST.rec = rec; ST.pdfDoc = null; ST.pdfBlob = null;
-    ST.pagesCache = {}; ST.wsData = null; ST.wsAnswers = {}; ST.wsGrades = {}; ST.selText = '';
+    stopPodcastNow(); ST.studyPage = 0; ST.pagesCache = {}; ST.wsData = null; ST.wsAnswers = {}; ST.wsGrades = {}; ST.selText = '';
 
     var data = (rec.bookDataKey && typeof IDB !== 'undefined')
       ? await IDB.get(rec.bookDataKey, 'kv').catch(function () { return null; })
@@ -482,28 +482,255 @@
     }).join('');
   }
 
+  function splitStudyIntoPages(rawText) {
+    var txt = String(rawText || '').trim();
+    if (!txt) return { pages: [], podcast: '' };
+    var pod = '';
+    var pm = /\[PODCAST\]([\s\S]*?)\[\/PODCAST\]/i.exec(txt);
+    if (pm) {
+      pod = pm[1].trim();
+      txt = txt.replace(pm[0], '').trim();
+    }
+    var rawPages = txt.split(/\n\s*-{3,}\s*PAGE[^\n]*-{0,3}\s*\n/i).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (rawPages.length <= 1) {
+      var byH2 = txt.split(/(?=^##\s+)/m).map(function (x) { return x.trim(); }).filter(Boolean);
+      if (byH2.length >= 2) {
+        rawPages = [];
+        var buf = '';
+        byH2.forEach(function (sec) {
+          if (buf && (buf.length + sec.length) > 1350) { rawPages.push(buf.trim()); buf = sec; }
+          else buf = buf ? (buf + '\n\n' + sec) : sec;
+        });
+        if (buf.trim()) rawPages.push(buf.trim());
+      } else {
+        rawPages = [txt];
+      }
+    }
+    return { pages: rawPages, podcast: pod };
+  }
+
+  function formatStudyPageHtml(mdText) {
+    ST.studyNotes = [];
+    var src = String(mdText || '').trim();
+    var maths = [];
+    src = src.replace(/\$\$([\s\S]*?)\$\$|\\\[([\s\S]*?)\\\]/g, function (m) {
+      var id = maths.length;
+      maths.push(m);
+      return '\n@@BSPMATH_' + id + '@@\n';
+    });
+    var blocks = [];
+    src = src.replace(/\[(انتبه|امتحاني|احفظ|سجل_سؤال)\]([\s\S]*?)\[\/\1\]/g, function (_, tag, inner) {
+      var id = blocks.length;
+      blocks.push({ tag: tag, text: inner.trim() });
+      return '\n@@BSPBOX_' + id + '@@\n';
+    });
+
+    var lines = src.split(/\r?\n/);
+    var out = [], inUl = false;
+    function closeUl() { if (inUl) { out.push('</ul>'); inUl = false; } }
+
+    function inlineFmt(t) {
+      var e = escHtml(t);
+      e = e.replace(/==([^\n=]{2,160})==/g, '<mark class="bsp-hl-y">$1</mark>');
+      e = e.replace(/!!([^\n!]{2,200})!!/g, '<mark class="bsp-hl-r">$1</mark>');
+      e = e.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      e = e.replace(/\[ص\.?\s*(\d+)\]/g, '<button type="button" class="bst-cite" onclick="BstJumpPage($1)">ص $1</button>');
+      e = e.replace(/@@BSPMATH_(\d+)@@/g, function (_, k) { return escHtml(maths[parseInt(k, 10)] || ''); });
+      return e;
+    }
+
+    for (var i = 0; i < lines.length; i++) {
+      var ln = lines[i].trim();
+      if (!ln) { closeUl(); continue; }
+      var mm = /^@@BSPMATH_(\d+)@@$/.exec(ln);
+      if (mm) { closeUl(); out.push('<div class="bp-math-box">' + escHtml(maths[parseInt(mm[1], 10)]) + '</div>'); continue; }
+      var bm = /^@@BSPBOX_(\d+)@@$/.exec(ln);
+      if (bm) {
+        closeUl();
+        var b = blocks[parseInt(bm[1], 10)];
+        if (b) {
+          var cls = 'bsp-box-tip', title = '💡 ملاحظة — انتبه هنا';
+          if (b.tag === 'امتحاني') { cls = 'bsp-box-exam'; title = '🔴 فقرة امتحانية حرجة (مهم جداً)'; }
+          else if (b.tag === 'احفظ') { cls = 'bsp-box-mem'; title = '🟡 للحفظ والتركيز (تعريف / قاعدة)'; }
+          else if (b.tag === 'سجل_سؤال') { cls = 'bsp-box-q'; title = '🟢 سجّل عندك في الدفتر (أسئلة مهمة)'; }
+          var noteIdx = ST.studyNotes.length;
+          ST.studyNotes.push(b.text.replace(/@@BSPMATH_(\d+)@@/g, function (_, k) { return maths[parseInt(k, 10)] || ''; }));
+          out.push(
+            '<div class="bsp-box ' + cls + '">' +
+              '<div class="bsp-box-lbl"><span>' + title + '</span>' +
+              '<button type="button" class="bsp-copy-mini" onclick="BstCopyNote(' + noteIdx + ')">نسخ</button></div>' +
+              '<div>' + inlineFmt(b.text).replace(/\n/g, '<br>') + '</div>' +
+            '</div>'
+          );
+        }
+        continue;
+      }
+      if (/^###\s+/.test(ln)) { closeUl(); out.push('<h3>' + inlineFmt(ln.replace(/^###\s+/, '')) + '</h3>'); continue; }
+      if (/^##?\s+/.test(ln)) { closeUl(); out.push('<h2>' + inlineFmt(ln.replace(/^##?\s+/, '')) + '</h2>'); continue; }
+      if (/^[-*•]\s+/.test(ln)) {
+        if (!inUl) { out.push('<ul>'); inUl = true; }
+        out.push('<li>' + inlineFmt(ln.replace(/^[-*•]\s+/, '')) + '</li>');
+        continue;
+      }
+      closeUl();
+      out.push('<p>' + inlineFmt(ln) + '</p>');
+    }
+    closeUl();
+    return '<div class="bsp-prose" style="--bsp-fs:' + (ST.studyFs || 15) + 'px">' + out.join('') + '</div>';
+  }
+
+  function cleanTextForPodcast(t) {
+    return String(t || '')
+      .replace(/\$\$[\s\S]*?\$\$/g, ' معادلة ')
+      .replace(/\\\[[\s\S]*?\\\]/g, ' معادلة ')
+      .replace(/\$[^$\n]{1,200}\$/g, ' معادلة ')
+      .replace(/\\[a-zA-Z]+/g, ' ')
+      .replace(/-{3,}\s*PAGE[^\n]*-{0,3}/gi, ' . ننتقل الآن إلى الصفحة التالية . ')
+      .replace(/\[\/?(انتبه|امتحاني|احفظ|سجل_سؤال|PODCAST)\]/gi, ' ')
+      .replace(/\[ص\.?\s*(\d+)\]/g, ' في صفحة $1 ')
+      .replace(/[#*_`=~!>]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function updatePodUi() {
+    var bar = document.getElementById('bsp-pod-bar');
+    var btn = document.getElementById('bsp-pod-play');
+    var st = document.getElementById('bsp-pod-st');
+    if (bar) bar.classList.toggle('playing', !!(ST.podPlaying && !ST.podPaused));
+    if (btn) btn.textContent = (ST.podPlaying && !ST.podPaused) ? '⏸' : '▶';
+    if (st) {
+      if (ST.podPlaying && !ST.podPaused) {
+        st.textContent = 'جارٍ الشرح الصوتي (' + Math.min(ST.podChunkIdx + 1, Math.max(1, ST.podChunks.length)) + ' / ' + Math.max(1, ST.podChunks.length) + ')…';
+      } else if (ST.podPaused) {
+        st.textContent = 'متوقف مؤقتاً عند المقطع ' + (ST.podChunkIdx + 1) + ' من ' + Math.max(1, ST.podChunks.length);
+      } else {
+        st.textContent = 'استمع للشرح والملاحظات أثناء التصفح';
+      }
+    }
+  }
+
+  function stopPodcastNow() {
+    ST.podToken++;
+    ST.podPlaying = false;
+    ST.podPaused = false;
+    ST.podChunkIdx = 0;
+    try { if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); } catch (e) {}
+    updatePodUi();
+  }
+
+  async function callGeminiNativeStudy(fileUri, sysPrompt, userPrompt) {
+    var gemKey = getLs('JMT_K_gemini');
+    if (!gemKey || !fileUri) return '';
+    var gModels = [getLs('JMT_M_gemini') || 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'].filter(function (m, i, a) { return m && a.indexOf(m) === i; });
+    for (var i = 0; i < gModels.length; i++) {
+      try {
+        var payload = {
+          system_instruction: { parts: [{ text: sysPrompt }] },
+          contents: [{ role: 'user', parts: [
+            { file_data: { mime_type: 'application/pdf', file_uri: fileUri } },
+            { text: userPrompt }
+          ]}],
+          generationConfig: { temperature: 0.3 }
+        };
+        var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gModels[i]) + ':generateContent?key=' + encodeURIComponent(gemKey), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+        });
+        var j = await r.json();
+        if (r.ok && j.candidates && j.candidates[0] && j.candidates[0].content) {
+          return j.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join('\n').trim();
+        }
+      } catch (e) {}
+    }
+    return '';
+  }
+
   async function renderStudyView() {
     var st = document.getElementById('bst-stage');
     if (!st) return;
     var les = ST.flatLessons[ST.lessonIdx] || { id: 'l_1', title: ST.meta.title, startPage: 1, endPage: ST.meta.totalPages };
     var saved = (typeof BookStore !== 'undefined') ? await BookStore.getLessonExp(ST.bookId, les.id).catch(function () { return null; }) : null;
+    var parsed = (saved && saved.content) ? splitStudyIntoPages(saved.content) : { pages: [], podcast: '' };
+    var pages = parsed.pages;
+    if (ST.studyPage >= pages.length) ST.studyPage = Math.max(0, pages.length - 1);
+    ST.podScript = parsed.podcast || (saved && saved.content ? saved.content : '');
 
-    st.innerHTML = renderLessonBarHtml() +
-      '<div class="bst-card">' +
-        '<div class="bst-card-hd">' +
-          '<div><b style="font-size:14.5px;color:#f8fafc">' + escHtml(les.title) + '</b>' +
-          '<div style="font-size:11.5px;color:#94a3b8;margin-top:2px">النطاق: ص ' + les.startPage + ' – ' + les.endPage + '</div></div>' +
-          '<div style="display:flex;gap:6px">' +
-            '<button type="button" class="bst-ai-pill" onclick="BstJumpPage(' + les.startPage + ')">افتح الصفحة</button>' +
-            '<button type="button" class="btn sm" onclick="BstGenStudy(' + (saved ? 'true' : 'false') + ')">' + (saved ? 'تحديث الشرح' : 'توليد الشرح والتلخيص') + '</button>' +
-          '</div>' +
-        '</div>' +
-        '<div id="bst-study-bd">' +
-          (saved && saved.content
-            ? formatAcademicHtml(saved.content)
-            : '<div style="color:#94a3b8;font-size:13px;line-height:1.7">اضغط «توليد الشرح والتلخيص» لإنتاج شرح أكاديمي منظّم وملخص مركز لهذا الدرس (ص ' + les.startPage + '–' + les.endPage + ') محفوظ أوفلاين على جهازك.</div>') +
+    var topBar =
+      '<div class="bsp-toolbar">' +
+        '<div><b style="font-size:13.5px;color:#f8fafc">' + escHtml(les.title) + '</b>' +
+        '<div style="font-size:11px;color:#94a3b8;margin-top:2px">النطاق: ص ' + les.startPage + ' – ' + les.endPage + (pages.length ? (' · ' + pages.length + ' صفحات شرح') : '') + '</div></div>' +
+        '<div class="bsp-toolbar-acts">' +
+          '<button type="button" class="bsp-chip" onclick="BstStudyFont(-1)" aria-label="تصغير الخط">A−</button>' +
+          '<button type="button" class="bsp-chip" onclick="BstStudyFont(1)" aria-label="تكبير الخط">A+</button>' +
+          '<button type="button" class="bsp-chip' + (ST.studyTheme === 'paper' ? ' on' : '') + '" onclick="BstToggleStudyTheme()">' + (ST.studyTheme === 'paper' ? '🌙 ليلي' : '📄 ورقي') + '</button>' +
+          '<button type="button" class="bsp-chip" onclick="BstJumpPage(' + les.startPage + ')">الأصل</button>' +
+          '<button type="button" class="bsp-chip prim" onclick="BstGenStudy()">' + (saved ? 'تحديث الشرح' : 'توليد صفحات الشرح') + '</button>' +
         '</div>' +
       '</div>';
+
+    if (!pages.length) {
+      st.innerHTML = renderLessonBarHtml() + topBar +
+        '<div class="bsp-sheet' + (ST.studyTheme === 'paper' ? ' paper' : '') + '">' +
+          '<div class="bsp-sh-hd"><b>دفتر الشرح الأكاديمي</b><span>جاهز للتوليد</span></div>' +
+          '<div id="bst-study-bd" class="bsp-sh-bd" style="display:flex;flex-direction:column;justify-content:center;gap:10px;color:#94a3b8;font-size:13.5px;line-height:1.85">' +
+            '<p>اضغط <b>«توليد صفحات الشرح»</b> ليقوم الذكاء الاصطناعي بإعداد مذكرة مصمّمة على شكل <b>صفحات كتاب (PDF)</b> مريحة للعين تشمل:</p>' +
+            '<ul>' +
+              '<li>تحديد الفقرات الامتحانية والمهمة <b>بألوان مميزة</b> لنقلها كتابياً.</li>' +
+              '<li><b>ملاحظات ذكية</b> (انتبه هنا / ماذا تفعل في الامتحان).</li>' +
+              '<li>بطاقة <b>«سجّل عندك كأسئلة»</b> جاهزة للنسخ والكتابة في الدفتر.</li>' +
+              '<li><b>بودكاست صوتي تفاعلي</b> يشرح لك الدرس شفهياً أثناء الاستماع.</li>' +
+            '</ul>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    var curPgIdx = ST.studyPage;
+    var podBar =
+      '<div id="bsp-pod-bar" class="bsp-pod' + (ST.podPlaying && !ST.podPaused ? ' playing' : '') + '">' +
+        '<button id="bsp-pod-play" type="button" class="bsp-pod-btn" onclick="BstTogglePodcast()" aria-label="تشغيل البودكاست">' + (ST.podPlaying && !ST.podPaused ? '⏸' : '▶') + '</button>' +
+        '<div class="bsp-pod-info">' +
+          '<b>🎙️ بودكاست الدرس الصوتي</b>' +
+          '<small id="bsp-pod-st">استمع للشرح والملاحظات أثناء التصفح</small>' +
+        '</div>' +
+        '<div class="bsp-pod-ctrls">' +
+          '<button type="button" onclick="BstPodSpeed()">' + ST.podRate + 'x</button>' +
+          '<button type="button" onclick="BstStopPodcast()">إيقاف</button>' +
+        '</div>' +
+      '</div>';
+
+    var legend =
+      '<div class="bsp-legend">' +
+        '<span><i style="background:#ef4444"></i>امتحاني مهم جداً</span>' +
+        '<span><i style="background:#eab308"></i>تعريف / للحفظ</span>' +
+        '<span><i style="background:#3b82f6"></i>نصيحة وانتبه هنا</span>' +
+        '<span><i style="background:#22c55e"></i>سجّل سؤال بالدفتر</span>' +
+      '</div>';
+
+    var sheetHtml =
+      '<article class="bsp-sheet' + (ST.studyTheme === 'paper' ? ' paper' : '') + '">' +
+        '<div class="bsp-sh-hd">' +
+          '<b>' + escHtml(les.title) + '</b>' +
+          '<span>صفحة ' + (curPgIdx + 1) + ' من ' + pages.length + '</span>' +
+        '</div>' +
+        '<div id="bst-study-bd" class="bsp-sh-bd">' + formatStudyPageHtml(pages[curPgIdx]) + '</div>' +
+        '<div class="bsp-sh-ft">' +
+          '<span>جامعتي OS · مذكرة ذكية</span>' +
+          '<span>مرجع الكتاب: ص ' + les.startPage + '–' + les.endPage + '</span>' +
+        '</div>' +
+      '</article>';
+
+    var pageNav =
+      '<div class="bsp-pnav">' +
+        '<button type="button" onclick="BstStudyPageStep(-1)"' + (curPgIdx <= 0 ? ' disabled' : '') + '>‹ السابقة</button>' +
+        '<div class="bsp-dots">' + pages.map(function (_, i) {
+          return '<button type="button" class="bsp-dot' + (i === curPgIdx ? ' on' : '') + '" onclick="BstStudyPageGo(' + i + ')">' + (i + 1) + '</button>';
+        }).join('') + '</div>' +
+        '<button type="button" onclick="BstStudyPageStep(1)"' + (curPgIdx >= pages.length - 1 ? ' disabled' : '') + '>التالية ›</button>' +
+      '</div>';
+
+    st.innerHTML = renderLessonBarHtml() + topBar + podBar + legend + sheetHtml + pageNav;
+    updatePodUi();
     applyMathNow(st);
   }
 
@@ -593,10 +820,11 @@
     applyMathNow(bd);
   }
 
-  global.BstClose = function () { persistResume(); forceCloseOv(); };
+  global.BstClose = function () { stopPodcastNow(); persistResume(); forceCloseOv(); };
   global.BstCloseSheet = function () { var sh = document.getElementById('bst-sheet'); if (sh) sh.style.display = 'none'; };
-  global.BstSetMode = function (m) { ST.mode = m; persistResume(); renderShell(); };
+  global.BstSetMode = function (m) { if (m !== 'study') stopPodcastNow(); ST.mode = m; persistResume(); renderShell(); };
   global.BstJumpPage = function (p) {
+    stopPodcastNow();
     ST.page = Math.max(1, Math.min(ST.meta.totalPages || 1, parseInt(p, 10) || 1));
     ST.mode = 'read';
     persistResume();
@@ -615,12 +843,14 @@
     renderReadView();
   };
   global.BstOpenLesson = function (idx, mode) {
+    stopPodcastNow(); ST.studyPage = 0;
     ST.lessonIdx = Math.max(0, Math.min(Math.max(0, ST.flatLessons.length - 1), parseInt(idx, 10) || 0));
     ST.mode = mode || 'study';
     persistResume();
     renderShell();
   };
   global.BstPickLesson = function (idx) {
+    stopPodcastNow(); ST.studyPage = 0;
     ST.lessonIdx = Math.max(0, Math.min(Math.max(0, ST.flatLessons.length - 1), parseInt(idx, 10) || 0));
     ST.wsAnswers = {}; ST.wsGrades = {};
     persistResume();
@@ -668,27 +898,138 @@
     }
   };
 
+  global.BstToggleStudyTheme = function () {
+    ST.studyTheme = ST.studyTheme === 'paper' ? 'dark' : 'paper';
+    renderStudyView();
+  };
+  global.BstStudyFont = function (d) {
+    ST.studyFs = Math.max(12, Math.min(21, (ST.studyFs || 15) + d));
+    renderStudyView();
+  };
+  global.BstStudyPageGo = function (idx) {
+    ST.studyPage = Math.max(0, parseInt(idx, 10) || 0);
+    renderStudyView().then(function () { var st = document.getElementById('bst-stage'); if (st) st.scrollTop = 0; });
+  };
+  global.BstStudyPageStep = function (d) { global.BstStudyPageGo(ST.studyPage + d); };
+  global.BstCopyNote = function (idx) {
+    var txt = (ST.studyNotes && ST.studyNotes[idx]) ? ST.studyNotes[idx] : '';
+    if (!txt) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () { toast('تم النسخ للدفتر ✓'); });
+        return;
+      }
+    } catch (e) {}
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+      toast('تم النسخ للدفتر ✓');
+    } catch (e2) { toast('حدّد النص لنسخه'); }
+  };
+
+  function runPodcastFromCurrentChunk() {
+    if (typeof speechSynthesis === 'undefined') return;
+    var tok = ++ST.podToken;
+    var voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
+    var arVoice = voices.find(function (v) { return /^ar/i.test(v.lang || ''); }) || null;
+    ST.podPlaying = true;
+    ST.podPaused = false;
+    updatePodUi();
+
+    function speakNext() {
+      if (tok !== ST.podToken || !ST.podPlaying) return;
+      if (ST.podChunkIdx >= ST.podChunks.length) { stopPodcastNow(); return; }
+      updatePodUi();
+      var u = new SpeechSynthesisUtterance(ST.podChunks[ST.podChunkIdx].trim());
+      u.lang = (arVoice && arVoice.lang) || 'ar-SA';
+      if (arVoice) u.voice = arVoice;
+      u.rate = ST.podRate || 1.0;
+      u.onend = function () {
+        if (tok !== ST.podToken) return;
+        ST.podChunkIdx++;
+        speakNext();
+      };
+      u.onerror = function () {
+        if (tok !== ST.podToken) return;
+        stopPodcastNow();
+      };
+      speechSynthesis.speak(u);
+    }
+    speakNext();
+  }
+
+  global.BstStopPodcast = function () { stopPodcastNow(); };
+  global.BstPodSpeed = function () {
+    var rates = [0.9, 1.0, 1.15, 1.3];
+    var i = rates.indexOf(ST.podRate);
+    ST.podRate = rates[(i + 1) % rates.length];
+    if (ST.podPlaying && !ST.podPaused) {
+      try { speechSynthesis.cancel(); } catch (e) {}
+      runPodcastFromCurrentChunk();
+    } else {
+      renderStudyView();
+    }
+  };
+  global.BstTogglePodcast = function () {
+    if (typeof speechSynthesis === 'undefined') return toast('المتصفح لا يدعم القراءة الصوتية');
+    if (ST.podPlaying && !ST.podPaused) {
+      ST.podToken++;
+      ST.podPaused = true;
+      try { speechSynthesis.cancel(); } catch (e) {}
+      updatePodUi();
+      return;
+    }
+    if (ST.podPlaying && ST.podPaused && ST.podChunks.length) {
+      runPodcastFromCurrentChunk();
+      return;
+    }
+    var script = cleanTextForPodcast(ST.podScript);
+    if (!script) return toast('ولّد صفحات الشرح أولاً لتشغيل البودكاست');
+    try { speechSynthesis.cancel(); } catch (e) {}
+    ST.podChunks = (script.match(/[^.،؛!?\n]{1,200}[.،؛!?\n]?/g) || [script]).map(function (c) { return c.trim(); }).filter(Boolean);
+    ST.podChunkIdx = 0;
+    runPodcastFromCurrentChunk();
+  };
+
   global.BstGenStudy = async function () {
+    stopPodcastNow();
     var les = ST.flatLessons[ST.lessonIdx] || { id: 'l_1', title: ST.meta.title, startPage: 1, endPage: ST.meta.totalPages };
     var bd = document.getElementById('bst-study-bd');
-    if (bd) bd.innerHTML = '<div style="color:#93c5fd">جارٍ إعداد الشرح الأكاديمي والتلخيص للدرس (ص ' + les.startPage + '–' + les.endPage + ')…</div>';
+    if (bd) bd.innerHTML = '<div style="color:#93c5fd;padding:12px 0">جارٍ تصميم صفحات الشرح الأكاديمي + التنبيهات الملونة + البودكاست للدرس (ص ' + les.startPage + '–' + les.endPage + ')…</div>';
     try {
+      var sysPrompt =
+        'أنت أستاذ جامعي ومصمم مذكرات أكاديمية فاخرة. لا تكتب أبداً بأسلوب دردشة أو مقدمات ترحيبية.\n' +
+        'قواعد التنسيق الإلزامية:\n' +
+        '1. قسّم الشرح إلى 3 إلى 4 صفحات مستقلة ومنظمة كأنها صفحات كتاب PDF، وضع بين كل صفحة والتي تليها سطراً يحتوي فقط على: ---PAGE---\n' +
+        '2. ابدأ كل صفحة بعنوان رئيسي بـ ## واشرح بأسلوب أكاديمي منسّق وواضح مع توثيق كل فكرة بـ [ص X].\n' +
+        '3. استنتج الفقرات المهمة وحددها بالألوان باستخدام الوسوم التالية حرفياً:\n' +
+        '   - داخل السطر: ضع الكلمات المفتاحية المهمة للحفظ بين ==هكذا== والفقرات الامتحانية الخطيرة بين !!هكذا!!\n' +
+        '   - صندوق ملاحظة (انتبه هنا وماذا تفعل): [انتبه]...نصيحة عملية دقيقة للطالب...[/انتبه]\n' +
+        '   - صندوق فقرة امتحانية حرجة: [امتحاني]...الفكرة التي تأتي في الامتحان...[/امتحاني]\n' +
+        '   - صندوق تعريف/قاعدة للحفظ: [احفظ]...التعريف أو القانون...[/احفظ]\n' +
+        '4. خصّص الصفحة الأخيرة بعنوان ## سجّل عندك في الدفتر (أهم الأسئلة والفقرات)، وضع فيها صندوق [سجل_سؤال]...[/سجل_سؤال] يوجّه الطالب مباشرة (بصيغة مباشرة ومحايدة بلا مناداة أو مجاملة) مع قائمة أسئلة جاهزة للنقل الكتابي وإجاباتها المختصرة.\n' +
+        '5. في نهاية الرد بالكامل، أضف نص بودكاست صوتي مشوّق (150-220 كلمة) يشرح الدرس شفهياً للطالب وينصحه ماذا يكتب ويسجّل في دفتره، محصوراً بين [PODCAST] و [/PODCAST].';
+
+      var ctxTxt = await getRangeContextText(les.startPage, les.endPage, 16000);
       var content = '';
-      var uri = await ensureGeminiFileReady();
-      if (uri && typeof BookAI !== 'undefined' && BookAI.generateLessonStudy) {
-        try {
-          content = await BookAI.generateLessonStudy(uri, ST.meta.domain, les);
-        } catch (e) { content = ''; }
+
+      if (!ctxTxt || ctxTxt.length < 120) {
+        var uri = await ensureGeminiFileReady();
+        if (uri) {
+          content = await callGeminiNativeStudy(
+            uri,
+            sysPrompt,
+            'الكتاب: ' + ST.meta.title + '\nالدرس المطلوب فقط: ' + les.title + ' (من الصفحة ' + les.startPage + ' إلى الصفحة ' + les.endPage + ' في ملف PDF المرفق). التزم حرفياً بمحتوى هذه الصفحات فقط.'
+          );
+        }
       }
       if (!content) {
-        var ctxTxt = await getRangeContextText(les.startPage, les.endPage, 15000);
-        if (!ctxTxt) throw new Error('لم يُعثر على نص مستخرج لصفحات هذا الدرس. تأكد من إدخال مفتاح Gemini API في الإعدادات.');
-        content = await callTextFallbackAI(
-          'أنت أستاذ أكاديمي. اشرح الدرس بدقة عربية عالية، مع عناوين (##)، نقاط رئيسية، توثيق كل فكرة بـ [ص X]، وحفظ التشكيل في النصوص الأدبية والشعرية، واستخدام LaTeX للمعادلات.',
-          'عنوان الدرس: ' + les.title + ' (ص ' + les.startPage + '–' + les.endPage + ')\nقدّم: 1) شرحاً أكاديمياً شاملاً ومبسّطاً 2) خلاصة مركزة للحفظ 3) أبرز النقاط الامتحانية.\n\nالنص من الكتاب:\n' + ctxTxt,
-          false
-        );
+        if (!ctxTxt) throw new Error('لم يُعثر على نص مستخرج لصفحات هذا الدرس ولم يتوفر مفتاح Gemini لقراءة الصفحات المصوّرة.');
+        var userPrompt = 'الكتاب: ' + ST.meta.title + '\nالدرس: ' + les.title + ' (ص ' + les.startPage + '–' + les.endPage + ')\n\nالنص المستخرج من الكتاب:\n' + ctxTxt;
+        content = await callTextFallbackAI(sysPrompt, userPrompt, false);
       }
+      ST.studyPage = 0;
       if (typeof BookStore !== 'undefined') await BookStore.setLessonExp(ST.bookId, les.id, { content: content, updatedAt: Date.now() });
       renderStudyView();
     } catch (e) {
