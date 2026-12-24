@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jami3ati-v71';
+const CACHE_NAME = 'jami3ati-v72';
 const ASSETS = [
   './',
   './index.html',
@@ -41,6 +41,8 @@ const ASSETS = [
   './js/views/mastery-map.js',
   './js/services/study-pipeline.js',
   './js/services/katex-engine.js',
+  './js/services/book-ai.js',
+  './js/services/book-store.js',
   './js/views/home.js',
   './js/views/subjects.js',
   './js/views/lectures.js',
@@ -69,6 +71,7 @@ const ASSETS = [
   './js/tools/alarm.js',
   './js/tools/refs.js',
   './js/tools/book-studio.js',
+  './js/tools/book-reader.js',
   './js/tools/ai-providers.js',
   './js/app.js'
 ];

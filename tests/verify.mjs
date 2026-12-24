@@ -452,7 +452,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v71'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v71 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v72'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v71 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -898,5 +898,23 @@ const hardBatch = [
 assert.equal(ctx.strictVerifyQuestions(hardBatch, examPages, []).questions.length, 0, 'Must reject negation-flip, shuffled quote, and ungrounded answer (3026902 parity)');
 const mlMath = ctx.formatAcademicRichText('$$\n\\int_0^1 x^2 dx = \\frac{1}{3}\n$$\nراجع الرابط https://example.com/a للشرح', 'stem_math', 'bk_1');
 assert(mlMath.includes('bp-math-box') && !mlMath.includes('bp-verse'), 'Multiline math must render and URL must not become verse');
+
+// 4w. v72 Library & BookReader tests
+vm.runInContext(fs.readFileSync(path.join(root, 'js/services/book-ai.js'), 'utf8'), ctx);
+vm.runInContext(fs.readFileSync(path.join(root, 'js/services/book-store.js'), 'utf8'), ctx);
+vm.runInContext(fs.readFileSync(path.join(root, 'js/tools/book-reader.js'), 'utf8'), ctx);
+const BA = ctx.BookAI || (ctx.window && ctx.window.BookAI);
+const BS = ctx.BookStore || (ctx.window && ctx.window.BookStore);
+const BR = ctx.BookReaderV71 || (ctx.window && ctx.window.BookReaderV71);
+assert(BA && BA.DOMAINS && BA.DOMAINS.chemistry, 'BookAI chemistry domain missing');
+const tocNorm = BS.normalizeToc([{ unit: 'U1', lessons: [{ id: 'l1', title: 'Big', startPage: 3, endPage: 40 }] }], 45);
+assert(tocNorm[0].lessons[0].startPage === 1 && tocNorm.reduce((n, u) => n + u.lessons.length, 0) >= 4, 'BookStore.normalizeToc failed');
+const bm = BS.searchBM25({ 1: 'التفاعل الكيميائي بين الأحماض والقواعد', 2: 'قانون أوم للتيار الكهربائي' }, 'احماض وقواعد', 5);
+assert(bm.length === 1 && bm[0].page === 1, 'BookStore.searchBM25 failed');
+const acHtml = BR.formatAcademicHtml('تفاعل مهم [ص 12]\n```mermaid\ngraph TD; A-->B;\n```');
+assert(acHtml.includes('BstJumpPage(12)') && acHtml.includes('jmt-mermaid'), 'BookReaderV71 formatAcademicHtml failed');
+const kxSrc = fs.readFileSync(path.join(root, 'js/services/katex-engine.js'), 'utf8');
+assert(kxSrc.includes('mhchem.min.js') && kxSrc.includes('mermaid'), 'katex-engine.js missing mhchem or mermaid');
+assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/book-store.js') && sw.includes('./js/tools/book-reader.js'), 'sw.js missing v72 precache entries');
 
 console.log('PASS 4: All runtime regression, v57–v71 Academic Library acceptance tests OK!');
