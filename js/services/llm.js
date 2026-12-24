@@ -130,7 +130,8 @@ async function _llmCallOne(s, msgs, temp, maxTok) {
     err.ex = !!ex;
     throw err;
   }
-  var m = j.choices && j.choices[0] && j.choices[0].message;
+  var ch0 = j.choices && j.choices[0];
+  var m = ch0 && ch0.message;
   var tx = m && m.content;
   if (!tx) {
     var e2 = new Error('استجابة فارغة من الخادم');
@@ -138,6 +139,7 @@ async function _llmCallOne(s, msgs, temp, maxTok) {
     throw e2;
   }
   _llmTrackUsage(s.p + '|' + s.m, j.usage);
+  window._llmLastFinish = (ch0 && ch0.finish_reason) || '';
   return tx.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
 }
 
@@ -158,7 +160,7 @@ async function _llmRun(msgs, temp, maxTok, opt) {
         body: { task: opt.task || 'chat', messages: msgs, temperature: temp == null ? 0.3 : temp, max_tokens: mx }
       });
       if (!gwRes.error && gwRes.data && gwRes.data.content) {
-        window.JMT_LAST = { p: 'gateway', m: gwRes.data.model_used || 'ai-gateway', ms: 0 };
+        window.JMT_LAST = { p: 'gateway', m: gwRes.data.model_used || 'ai-gateway', ms: 0, finishReason: gwRes.data.finish_reason || '' };
         return String(gwRes.data.content).replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
       }
     } catch (ge) { /* fallback إلى المزودات المحلية إن فشل */ }
@@ -182,8 +184,21 @@ async function _llmRun(msgs, temp, maxTok, opt) {
       if (gap > 0) await _llmSleep(gap);
       _llmLastTs = Date.now();
       try {
+        window._llmLastFinish = '';
         var out = await _llmCallOne(s, msgs, temp, mx);
-        window.JMT_LAST = { p: s.p, m: s.m, ms: Date.now() - t0 };
+        var fin = window._llmLastFinish || '';
+        /* إكمال تلقائي لمرة واحدة إذا انقطع الرد عند سقف التوكنات */
+        if (opt.autoContinue && fin === 'length' && out.length > 40) {
+          try {
+            var contMsgs = msgs.concat([
+              { role: 'assistant', content: out },
+              { role: 'user', content: 'أكمل مباشرة من آخر حرف توقفت عنده دون إعادة أي جزء سابق أو مقدمات.' }
+            ]);
+            var tail = await _llmCallOne(s, contMsgs, temp, Math.min(mx, 2048));
+            if (tail) { out = out + (/\s$/.test(out) ? '' : '\n') + tail; fin = window._llmLastFinish || fin; }
+          } catch (ce) {}
+        }
+        window.JMT_LAST = { p: s.p, m: s.m, ms: Date.now() - t0, finishReason: fin };
         if (ck) {
           var cs = lsGet('JMT_CK', []);
           cs.push(ck);

@@ -1,4 +1,4 @@
-# جامعتي OS — الإصدار المفكّك v70 (الأستاذ الشخصي للكتب + منع الهلوسة)
+# جامعتي OS — الإصدار المفكّك v71 (المكتبة الأكاديمية — 5 محركات متكاملة)
 
 تم تفكيك التطبيق بالكامل إلى وحدات مستقلة بحيث يمكن إصلاح أو تطوير أي قسم أو تبويب أو أداة دون لمس باقي الملفات.
 
@@ -8,7 +8,7 @@
 - `index.html`: الهيكل النظيف فقط (Topbar + View + Floating Pill Dock + Overlays + Modal Root).
 - `manifest.json`: تعريف تطبيق PWA مع الأيقونات الحقيقية (`icon-192.png`, `icon-512.png`).
 - `assets/art/`: 12 لوحة تحريرية حصرية محسّنة للأوفلاين لكل بوابة وقسم (`hero-sanctuary`, `auth-library`, `portal-subjects`, `portal-assistant`, `portal-profile`, `portal-podcast`, `tools-atelier`, `empty-desk`, `cat-study`, `cat-plan`, `cat-studio`, `cat-focus`).
-- `sw.js`: Service Worker (`jami3ati-v70`) يخزّن جميع الملفات المفككة والأيقونات والرسوم + إشعارات الجوال التفاعلية للمنبّه (`notificationclick`, `snooze`, `dismiss`).
+- `sw.js`: Service Worker (`jami3ati-v71`) يخزّن جميع الملفات المفككة والأيقونات والرسوم + إشعارات الجوال التفاعلية للمنبّه (`notificationclick`, `snooze`, `dismiss`).
 
 ### الأنماط (CSS)
 - `css/tokens.css`: الهوية الملكية (Silk Ivory & Royal Aegean Sapphire + Champagne Brass / Midnight Observatory) + 4 أجواء اختيارية متناسقة.
@@ -56,6 +56,6 @@
 - `js/tools/wikipedia.js` — ويكيبيديا
 - `js/tools/timer.js` — مؤقت البومودورو المرتبط بالمواد وساعات المذاكرة
 - `js/tools/alarm.js` — المنبّه الحديث بإشعارات الجوال
-- `js/tools/refs.js` — مكتبة الكتب والمراجع (استيراد كتاب PDF كامل + تخصّص الكتاب وموضع التوقّف + ترقية الكتب القديمة + كتب مجانية)
-- `js/tools/book-studio.js` — الأستاذ الشخصي للكتب (كشف مجال الكتاب تلقائياً: شعر وتشكيل/معادلات KaTeX/أحياء/قانون/لغات، مدخل لفهم مبدأ الكتاب، شرح متسلسل من الألف إلى الياء بوقفات تدريسية، استماع بودكاست، سؤال تفاعلي مباشر، حفظ موضع التوقّف، وقفل صارم ضد الهلوسة)
+- `js/tools/refs.js` — المكتبة الأكاديمية (بحث مفصول لا يغلق لوحة المفاتيح، تعديل المراجع، عارض صور مدمج، منع تكرار OpenLibrary، وتفويض أحداث بـ `data-id`)
+- `js/tools/book-studio.js` — محركات المكتبة الأكاديمية الخمسة (استيراد وتدقيق صفحة بصفحة + حفظ `book_pg_<id>_<n>` وإنقاذ `VisionOcr`، فهرسة 4 طبقات تشمل فهرس آخر الكتاب وفرض البدء من ص 1، وعي شامل `bookIndex` + Local RAG، معادلات KaTeX متعددة الأسطر وأبيات شعرية بلا تداخل روابط وتنظيف LaTeX للصوت، وبوابة تحقق مزدوجة ضد قلب النفي والهلوسة)
 - `js/tools/ai-providers.js` — مزوّدو الذكاء

@@ -29,10 +29,10 @@ var VisionOcr = (function () {
       out.push({ p: 'openrouter', m: localStorage.getItem('JMT_M_openrouter') || 'qwen/qwen3.8-27b' });
     return out;
   }
-  async function callVision(dataUrl) {
+  async function callVision(dataUrl, customPrompt) {
     var cands = pickProviders();
     if (!cands.length) throw new Error('أضف مفتاح Gemini أو Groq في الإعدادات');
-    var prompt = 'انسخ نص ومعادلات هذه الصفحة بدقة كما هي (عربي سليم ومعادلات مرتبة على أسطر مستقلة) بلا مقدمات أو شرح.';
+    var prompt = customPrompt || 'انسخ نص ومعادلات هذه الصفحة بدقة كما هي (عربي سليم مع حفظ التشكيل والأبيات الشعرية ومعادلات LaTeX مرتبة على أسطر مستقلة) بلا مقدمات أو شرح.';
     var msgs = [{ role: 'user', content: [
       { type: 'text', text: prompt }, { type: 'image_url', image_url: { url: dataUrl } }
     ] }];
@@ -306,6 +306,7 @@ var VisionOcr = (function () {
       if (opened && opened.own && opened.doc) { try { opened.doc.destroy(); } catch (e) {} }
     }
   }
-  async function extractDataUrl(dataUrl) { return callVision(dataUrl); }
-  return { extractPage: extractPage, reattachPdf: reattachPdf, ensureText: ensureText, ensureFullText: ensureFullText, extractDataUrl: extractDataUrl };
+  async function extractDataUrl(dataUrl, customPrompt) { return callVision(dataUrl, customPrompt); }
+  function hasProvider() { return pickProviders().length > 0; }
+  return { extractPage: extractPage, reattachPdf: reattachPdf, ensureText: ensureText, ensureFullText: ensureFullText, extractDataUrl: extractDataUrl, pageToJpeg: pageToJpeg, hasProvider: hasProvider };
 })();

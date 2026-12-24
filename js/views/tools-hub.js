@@ -37,7 +37,7 @@ var TOOLS_CATALOG = [
   { id: 'search', group: 'studio', tone: '', title: 'البحث الشامل', sub: 'ابحث بكل محاضراتك وبطاقاتك ومحادثاتك', action: function () { openGlobalSearch(); } },
   { id: 'campus', group: 'studio', tone: '', title: 'الحرم الجامعي', sub: 'حزم الدفعة وبودكاست وتوثيق', render: function () { cCampus(); } },
   { id: 'pdf', group: 'studio', tone: 'bronze', title: 'قارئ PDF فوري', sub: 'افتح أي ملف PDF واقرأه مباشرة', action: function () { openStandalonePdfPicker(); } },
-  { id: 'refs', group: 'studio', tone: 'sage', title: 'المراجع والكتب', sub: 'أستاذ يدرّسك الكتاب من الألف إلى الياء', render: function () { cRefs(); } },
+  { id: 'refs', group: 'studio', tone: 'sage', title: 'المكتبة الأكاديمية', sub: 'الكتب والمراجع · فهرسة كاملة وشرح وأسئلة موثّقة', render: function () { cRefs(); } },
   { id: 'wiki', group: 'studio', tone: 'slate', title: 'ويكيبيديا', sub: 'بحث علمي وحفظ كمراجع', render: function () { cWiki(); } },
 
   { id: 'timer', group: 'focus', tone: '', title: 'مؤقت التركيز', sub: 'بومودورو 25/5 و50/10 مرتبط بالمواد', render: function () { cTimer(); } },
