@@ -889,4 +889,14 @@ assert(pdfEngSrc.includes('openStandalonePdfReader(file, initialPage)'), 'pdf-en
 assert(backupSrc.includes('metaObj.bookData = bookDataMap') && backupSrc.includes('p.meta.bookData'), 'backup.js missing Book Studio bookData sync');
 assert(refsSrc.includes('dir="ltr"') && testsSrc.includes('flex-wrap:wrap;overflow:visible'), 'RTL URL input or focus pill wrap fix missing');
 
+// (F) Regression parity with hotfix 3026902 (negation flip, shuffled quote, ungrounded answer, multiline math vs URL)
+const hardBatch = [
+  { q: 'هل يبلغ ضغط الدم الانقباضي الطبيعي 120؟', o: ['لا يبلغ 120 مم زئبقي', 'يبلغ 120', 'يبلغ 90', 'يبلغ 60'], a: 0, quote: 'ضغط الدم الانقباضي الطبيعي لا يبلغ 120 مم زئبقي عند البالغين الأصحاء', pg: 2 },
+  { q: 'ما علاقة البالغين بضغط الدم في النص؟', o: ['الأصحاء والبالغين', 'القلب', 'الوريد', 'الخلية'], a: 0, quote: 'الأصحاء البالغين عند زئبقي مم 120 يبلغ الطبيعي الانقباضي الدم ضغط', pg: 2 },
+  { q: 'ما المادة التي يفرزها القلب حسب النص؟', o: ['يفرز هرمون الأنسولين الكبدي', 'يضخ الدم', 'يخزن الماء', 'ينقل الغذاء'], a: 0, quote: 'ضغط الدم الانقباضي الطبيعي يبلغ 120 مم زئبقي عند البالغين الأصحاء', pg: 2 }
+];
+assert.equal(ctx.strictVerifyQuestions(hardBatch, examPages, []).questions.length, 0, 'Must reject negation-flip, shuffled quote, and ungrounded answer (3026902 parity)');
+const mlMath = ctx.formatAcademicRichText('$$\n\\int_0^1 x^2 dx = \\frac{1}{3}\n$$\nراجع الرابط https://example.com/a للشرح', 'stem_math', 'bk_1');
+assert(mlMath.includes('bp-math-box') && !mlMath.includes('bp-verse'), 'Multiline math must render and URL must not become verse');
+
 console.log('PASS 4: All runtime regression, v57–v71 Academic Library acceptance tests OK!');

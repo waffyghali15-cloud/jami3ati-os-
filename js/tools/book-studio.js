@@ -923,11 +923,11 @@ function strictVerifyQuestions(rawList, pagesSlice, existingList) {
     var qWords = qNorm.split(' ').filter(Boolean);
     var qToks = _bsTokens(quoteStr);
 
-    var bestPg = 0, bestPct = 0, exactSeq = false, bestWindow = '';
+    var bestPg = 0, bestPct = 0, exactSeq = false, fullSubstring = false, bestWindow = '';
     for (var i = 0; i < normPages.length; i++) {
       var np = normPages[i];
       if (np.norm.indexOf(qNorm) > -1) {
-        bestPg = np.n; bestPct = 100; exactSeq = true;
+        bestPg = np.n; bestPct = 100; exactSeq = true; fullSubstring = true;
         var pos = np.norm.indexOf(qNorm);
         bestWindow = np.norm.slice(Math.max(0, pos - 140), pos + qNorm.length + 180);
         break;
@@ -937,29 +937,27 @@ function strictVerifyQuestions(rawList, pagesSlice, existingList) {
       var hits = 0;
       qToks.forEach(function (tk) { if (winText.indexOf(tk) > -1) hits++; });
       var pct = qToks.length ? Math.round((hits / qToks.length) * 100) : 0;
-      if (has4 || pct > bestPct) {
-        if (pct > bestPct || (has4 && !exactSeq)) {
-          bestPct = pct; bestPg = np.n; bestWindow = winText;
-          if (has4 && pct >= 72) exactSeq = true;
-        }
+      if (has4 && (pct > bestPct || !exactSeq)) {
+        bestPct = pct; bestPg = np.n; bestWindow = winText; exactSeq = true;
+      } else if (!exactSeq && pct > bestPct) {
+        bestPct = pct; bestPg = np.n; bestWindow = winText;
       }
     }
 
-    /* 1) اشتراط تسلسل حرفي حقيقي (>= 4 كلمات متتالية أو تطابق محلي >= 72% مع تسلسل) */
-    if (!exactSeq && bestPct < 72) {
+    /* 1) اشتراط تسلسل حرفي حقيقي (>= 4 كلمات متتالية) وتطابق محلي >= 72% معاً */
+    if (!exactSeq || bestPct < 72) {
       dropped++; reasons.push('اقتباس مبعثر أو ضعيف (' + bestPct + '%)'); return;
     }
 
-    /* 2) رفض قلب أو تحريف أدوات النفي بين الاقتباس والنص الأصلي */
-    if (!exactSeq || bestWindow) {
+    /* 2) رفض قلب أو تحريف أدوات النفي دائماً ما لم يكن الاقتباس تطابقاً حرفياً تاماً */
+    if (!fullSubstring && bestWindow) {
       var qNeg = _negationCount(qWords);
       var exactSrcPos = bestWindow.indexOf(qWords.slice(0, Math.min(3, qWords.length)).join(' '));
       var compareWin = exactSrcPos > -1
         ? bestWindow.slice(Math.max(0, exactSrcPos - 18), exactSrcPos + qNorm.length + 18)
         : bestWindow;
       var wNeg = _negationCount(compareWin.split(' ').filter(Boolean));
-      /* إذا احتوى الاقتباس على نفي بينما النص المقابل بلا نفي أو العكس تماماً عند عدم التطابق الكامل */
-      if (bestPct < 100 && ((qNeg === 0 && wNeg > 0) || (qNeg > 0 && wNeg === 0))) {
+      if ((qNeg === 0 && wNeg > 0) || (qNeg > 0 && wNeg === 0) || qNeg !== wNeg) {
         dropped++; reasons.push('تحريف أو قلب في النفي'); return;
       }
     }
