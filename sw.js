@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jami3ati-v73';
+const CACHE_NAME = 'jami3ati-v74';
 const ASSETS = [
   './',
   './index.html',
@@ -78,7 +78,7 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())
   );
 });
 
@@ -96,8 +96,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  const netReq = new Request(req.url, { method: 'GET', cache: 'no-cache', credentials: 'same-origin' });
   event.respondWith(
-    fetch(req)
+    fetch(netReq)
       .then((res) => {
         if (res && res.ok) {
           const clone = res.clone();

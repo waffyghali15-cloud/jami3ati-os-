@@ -27,7 +27,16 @@ function startTickers() {
 /* تسجيل Service Worker لـ PWA */
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js').catch(function () {});
+    var _hadSw = !!navigator.serviceWorker.controller, _reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (_hadSw && !_reloaded) { _reloaded = true; location.reload(); }
+    });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      try { reg.update(); } catch (e) {}
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') { try { reg.update(); } catch (e) {} }
+      });
+    }).catch(function () {});
   });
 }
 
