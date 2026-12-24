@@ -157,7 +157,7 @@
     var errs = [];
 
     if (gemKey) {
-      var gModels = [getLs('JMT_M_gemini') || 'gemini-2.5-flash', 'gemini-2.5-flash', 'gemini-2.0-flash'].filter(function (m, i, a) { return m && a.indexOf(m) === i; });
+      var gModels = [getLs('JMT_M_gemini') || 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'].filter(function (m, i, a) { return m && a.indexOf(m) === i; });
       for (var i = 0; i < gModels.length; i++) {
         try {
           var payload = {

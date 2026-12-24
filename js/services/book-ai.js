@@ -2,8 +2,8 @@
   'use strict';
   var API_BASE = 'https://generativelanguage.googleapis.com';
   var UPLOAD_URL = API_BASE + '/upload/v1beta/files';
-  var DEFAULT_MODEL = 'gemini-2.5-flash';
-  var FALLBACK_MODEL = 'gemini-2.0-flash';
+  var DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+  var FALLBACK_MODEL = 'gemini-3.8-flash';
   var MAX_PDF_BYTES = 50 * 1024 * 1024;
   var TTL_RENEW_MS = 44 * 3600 * 1000;
 
