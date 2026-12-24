@@ -54,7 +54,7 @@ function hasArabicChars(str) {
 
 function cleanExtractedText(str) {
   return String(str || '')
-    .normalize('NFKC')
+    .replace(/[\uFB50-\uFDFF\uFE70-\uFEFF]+/g, function (m) { return m.normalize('NFKC'); })
     .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
     .replace(/\u00A0/g, ' ')
     .replace(/[ \t]+/g, ' ')
@@ -165,8 +165,9 @@ function reflowArabicLines(t) {
     l = l.trim();
     if (!l) return;
     var prev = out[out.length - 1];
-    var isHeadingOrBullet = /^([-•*●▪◦]|\d+[.)\-]|[أ-ي][.)])\s*/.test(l);
-    if (prev && prev.length > 42 && !/[.؟!:؛)\]]$/.test(prev) && !isHeadingOrBullet) {
+    var isHeadingOrBullet = /^([-•*●▪◦]|[\d\u0660-\u0669]+[.)\-]|[أ-ي][.)])\s*/.test(l);
+    var mathy = /[=∑∫√±≤≥≈→^_∂∆∞]/.test(l) || (prev && /[=∑∫√±≤≥≈→^_∂∆∞]/.test(prev));
+    if (prev && prev.length > 42 && !/[.؟!:؛)\]]$/.test(prev) && !isHeadingOrBullet && !mathy) {
       out[out.length - 1] = prev + ' ' + l;
     } else {
       out.push(l);
@@ -397,8 +398,11 @@ function openStandalonePdfPicker() {
   var inp = document.createElement('input');
   inp.type = 'file';
   inp.accept = '.pdf,application/pdf';
+  inp.style.display = 'none';
+  document.body.appendChild(inp);
   inp.onchange = function () {
     var f = inp.files && inp.files[0];
+    if (inp.parentNode) inp.parentNode.removeChild(inp);
     if (f) openStandalonePdfReader(f);
   };
   inp.click();

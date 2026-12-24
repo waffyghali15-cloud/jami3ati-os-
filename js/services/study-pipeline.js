@@ -7,7 +7,7 @@ var StudyPipeline = (function () {
       var t = String(typeof pgs[i] === 'string' ? pgs[i] : (pgs[i] && pgs[i].text) || '').replace(/الممسوحة ضوئي[ااً]\s*بـ?\s*CamScanner/gi, '').trim();
       if (!t) continue;
       var ch = '[ص ' + (i + 1) + ']\n' + t + '\n';
-      if (tot + ch.length > 9000) { out.push(ch.slice(0, Math.max(200, 9000 - tot))); break; }
+      if (tot + ch.length > 14000) { out.push(ch.slice(0, Math.max(200, 14000 - tot))); break; }
       out.push(ch); tot += ch.length;
     }
     return out.join('\n');
@@ -32,7 +32,7 @@ var StudyPipeline = (function () {
       var hlCtx = (typeof getLectureHighlightedContext === 'function') ? getLectureHighlightedContext(l, 2200) : { count: 0, text: '' };
       var hlRule = hlCtx.count ? ' أعطِ الأولوية القصوى للمقاطع والملاحظات التي علّمها الطالب بنفسه ضمن الملخص والبطاقات والأسئلة.' : '';
       var sys = 'أنت أستاذ جامعي مختص. أرجع JSON صالحاً فقط بلا أي نص خارجه:\n{"summary":"ملخص بـ 4 أسطر","concepts":[{"title":"المفهوم","explanation":"شرح موجز","pageRef":1,"importance":3}],"cards":[{"q":"سؤال","a":"جواب"}],"questions":[{"q":"سؤال امتحاني","options":["أ","ب","ج","د"],"answer":0,"explanation":"تعليل"}]}\nالشروط: 5-8 مواضيع رئيسية، 6 بطاقات، 5 أسئلة، وأرقام الصفحات مطابقة لـ [ص N].' + hlRule;
-      var raw = await callGroqMessages([{ role: 'system', content: sys }, { role: 'user', content: 'العنوان: ' + l.title + '\n\n' + (hlCtx.text ? (hlCtx.text + '\n\n') : '') + body }], 0.2, 2200, {});
+      var raw = await callGroqMessages([{ role: 'system', content: sys }, { role: 'user', content: 'العنوان: ' + l.title + '\n\n' + (hlCtx.text ? (hlCtx.text + '\n\n') : '') + body }], 0.2, 3800, {});
       var p = parseJson(raw);
       if (!p || !Array.isArray(p.concepts)) throw new Error('تعذّر قراءة JSON — أعد المحاولة');
       var subj = l.subject || l.subj || '', nowMs = Date.now();

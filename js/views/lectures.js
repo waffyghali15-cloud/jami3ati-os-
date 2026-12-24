@@ -179,6 +179,12 @@ async function ocrDraft() {
 }
 
 async function saveLecture() {
+  if (window._savingLec) return;
+  window._savingLec = true;
+  try { await _saveLectureImpl(); } finally { window._savingLec = false; }
+}
+
+async function _saveLectureImpl() {
   readLecFields();
   var s = lecState, ai = $('lf-ai') && $('lf-ai').checked;
   if (!(s.subject || '').trim() || !(s.title || '').trim()) return toast('أدخل المادة والعنوان');
@@ -284,10 +290,11 @@ function togglePdfFs(forceOff) {
   var stage = $('pdf-stage'), cv = $('pdf-canvas');
   var fb = $('pdf-fs-bar'), ft = $('pdf-fs-top');
   if (stage) { stage.classList.toggle('fs-stage', on); stage.scrollLeft = 0; stage.scrollTop = 0; }
+  if (stage) { stage.style.touchAction = 'pan-x pan-y'; stage.style.webkitOverflowScrolling = 'touch'; }
   if (fb) fb.style.display = on ? 'flex' : 'none';
   if (ft) ft.style.display = on ? 'flex' : 'none';
   try {
-    if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+    if (on && document.documentElement.requestFullscreen) { var rq = document.documentElement.requestFullscreen(); if (rq && rq.catch) rq.catch(function () {}); }
     else if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
   } catch (e) {}
   setTimeout(function () {
@@ -674,7 +681,7 @@ function delLecture(id) {
     danger: true,
     onConfirm: function () {
       var d = getData();
-      if (l.pdfId) IDB.del(l.pdfId, 'pdfs');
+      if (l.pdfId && !getData().lectures.some(function (x) { return x.id !== id && x.pdfId === l.pdfId; })) IDB.del(l.pdfId, 'pdfs');
       if (typeof SyncEngine !== 'undefined' && SyncEngine.trackDelete) {
         SyncEngine.trackDelete('lecture', id);
         d.myQuestions.forEach(function (q) { if (q.lecId === id) SyncEngine.trackDelete('question', q.id); });

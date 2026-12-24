@@ -116,9 +116,9 @@ var VisionOcr = (function () {
   }
   function reattachPdf(id) {
     var inp = document.createElement('input');
-    inp.type = 'file'; inp.accept = '.pdf,application/pdf';
+    inp.type = 'file'; inp.accept = '.pdf,application/pdf'; inp.style.display = 'none'; document.body.appendChild(inp);
     inp.onchange = async function () {
-      var f = inp.files && inp.files[0]; if (!f) return;
+      var f = inp.files && inp.files[0]; if (inp.parentNode) inp.parentNode.removeChild(inp); if (!f) return;
       var l = getData().lectures.find(function (x) { return x.id === id; }); if (!l) return;
       ldShow('ربط ملف PDF الأصلي');
       try {
@@ -140,8 +140,8 @@ var VisionOcr = (function () {
     var P = lecPages(l), cur = (typeof CUR !== 'undefined' && CUR.n) ? CUR.n : 1;
     var cleanLen = function (p) { return String((p && p.text) || '').replace(/الممسوحة ضوئي[ااً]\s*بـ?\s*CamScanner/gi, '').trim().length; };
     var totalLen = P.reduce(function (a, x) { return a + cleanLen(x); }, 0);
-    if (mode === 'all' && totalLen >= 250) return totalLen;
-    if (mode !== 'all' && cleanLen(P[cur - 1]) >= 40) return totalLen;
+    if (mode === 'all' && totalLen >= 250 && P.filter(function (p) { return cleanLen(p) < 40 && p.src !== 'vision'; }).length <= Math.floor(P.length * 0.25)) return totalLen;
+    if (mode !== 'all' && (cleanLen(P[cur - 1]) >= 40 || (P[cur - 1] && P[cur - 1].src === 'vision'))) return totalLen;
     if (!pickProviders().length) throw new Error('أضف مفتاح Gemini أو Groq في الإعدادات');
     _busy = true;
     var opened = null;
@@ -151,7 +151,7 @@ var VisionOcr = (function () {
       while (P.length < N) P.push({ n: P.length + 1, text: '', src: 'pdf' });
       var targets = [];
       if (mode === 'all') {
-        for (var i = 1; i <= Math.min(N, 12); i++) if (cleanLen(P[i - 1]) < 40) targets.push(i);
+        for (var i = 1; i <= Math.min(N, 12); i++) if (cleanLen(P[i - 1]) < 40 && P[i - 1].src !== 'vision') targets.push(i);
         if (N > 12 && onProg) toast('سيتم استخراج أول 12 صفحة تلقائياً (يمكنك استخراج البقية صفحة بصفحة)', 3500);
       } else targets.push(Math.max(1, Math.min(N, cur)));
       if (!targets.length) return totalLen;

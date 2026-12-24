@@ -474,7 +474,18 @@ function confirmLeaveQuiz(onYes) {
   });
 }
 
+function jmtNormQ(q) {
+  if (!q || !q.q) return null;
+  var o = Array.isArray(q.o) ? q.o : (Array.isArray(q.options) ? q.options : null);
+  if (!o || o.length < 2) return null;
+  var a = parseInt(q.a !== undefined ? q.a : q.answer, 10);
+  if (!(a >= 0 && a < o.length)) return null;
+  return Object.assign({}, q, { o: o.map(String), a: a, e: String(q.e !== undefined ? q.e : (q.explanation || '')), imp: Math.min(3, Math.max(1, parseInt(q.imp, 10) || 2)) });
+}
+
 function launchQuiz(title, list, sub) {
+  list = (list || []).map(jmtNormQ).filter(Boolean);
+  if (!list.length) { toast('لا توجد أسئلة صالحة لهذا الاختبار'); return; }
   killQuiz();
   TAB = 'tools';
   ACTIVE_TOOL = 'tests';
@@ -521,7 +532,7 @@ function renderQuizQ() {
     : (q.src === 'local' ? '<span class="chip warn" style="font-size:10.5px;padding:2px 8px">محلي</span>' : '');
   setTopbar(
     'اختبار (' + (QUIZ.idx + 1) + '/' + n + ')',
-    '<button type="button" class="tb-btn danger" onclick="confirmLeaveQuiz(function(){killQuiz();vTests()})">خروج</button>',
+    '<button type="button" class="tb-btn danger" onclick="confirmLeaveQuiz(function(){killQuiz();openTool(\'tests\')})">خروج</button>',
     '<span class="tm" id="q-tm">' + fmtT(QUIZ.t) + '</span>'
   );
   $('view').innerHTML =
@@ -697,14 +708,18 @@ async function startTest() {
   if (TS.src === 'bank' && pool.length >= Math.min(n, 5)) return launchQuiz(title, shuffle(pool).slice(0, n), sub);
   ldShow('توليد امتحان مدقّق نصياً');
   try {
-    var Ls = shuffle(L).slice(0, Math.min(n, 3)), per = Math.ceil(n / Ls.length), qs = [];
+    var Ls = shuffle(L).slice(0, Math.min(n, 3)), per = Math.ceil(n / Ls.length), qs = [], lastErr = null;
     for (var i = 0; i < Ls.length && qs.length < n; i++) {
       ldSet((i / Ls.length) * 100, Ls[i].title);
       if (Ls[i].pdfId && typeof VisionOcr !== 'undefined' && VisionOcr.ensureText) {
         await VisionOcr.ensureText(Ls[i], 'all', function (p, m) { ldSet(((i + p / 100) / Ls.length) * 85, m); });
       }
-      qs = qs.concat((await genQs(Ls[i], per, null, { level: TS.level, focus: TS.focus })).slice(0, per));
+      try {
+        if (typeof VisionOcr !== 'undefined' && VisionOcr.ensureText) await VisionOcr.ensureText(Ls[i], 'all', function (p, m) { ldSet((i / Ls.length) * 100 + (p / Ls.length) * 0.5, m); });
+        qs = qs.concat((await genQs(Ls[i], per, null, { level: TS.level, focus: TS.focus })).slice(0, per));
+      } catch (e2) { lastErr = e2; }
     }
+    if (!qs.length) throw lastErr || new Error('لا توجد نصوص كافية لتوليد أسئلة');
     qs = shuffle(qs).slice(0, n);
     d.myQuestions = d.myQuestions.concat(qs);
     await persistData();
