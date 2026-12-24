@@ -10,6 +10,7 @@ var IC = {
   lec: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M8.5 8h7.5M8.5 12h5.5"/>',
   ai: '<path d="M12 3l1.7 4.8L18.5 9.5l-4.8 1.7L12 16l-1.7-4.8L5.5 9.5l4.8-1.7L12 3z"/><path d="M18.5 16.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z"/>',
   tools: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
+  lib: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
   set: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'
 };
 
@@ -17,6 +18,7 @@ function navSvg(k, active) {
   var map = {
     home: active ? 'homeActive' : 'home',
     lec: 'subjects',
+    lib: 'refs',
     ai: 'assistant',
     tools: 'tools',
     set: 'profile'
@@ -28,6 +30,7 @@ function navSvg(k, active) {
 var TABS = [
   ['home', 'اليوم'],
   ['lec', 'موادي'],
+  ['lib', 'المكتبة'],
   ['ai', 'المساعد'],
   ['tools', 'الأدوات'],
   ['set', 'حسابي']
@@ -167,6 +170,7 @@ function render() {
   var routes = {
     home: vHome,
     lec: vLectures,
+    lib: function () { setTopbar('المكتبة الأكاديمية'); if (typeof cRefs === 'function') cRefs(); },
     ai: vChats,
     tools: vToolsHub,
     set: vSettings

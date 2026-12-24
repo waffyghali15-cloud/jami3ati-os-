@@ -38,13 +38,35 @@ function _rfBindEvents(root) {
   });
 }
 
+var _rfCovCache = {};
+function _rfHydrateCovers(list) {
+  if (typeof IDB === 'undefined') return;
+  (list || []).forEach(function (r) {
+    if (!r.bookDataKey) return;
+    var apply = function (src) {
+      if (!src) return;
+      var img = document.getElementById('lib-cov-' + r.id);
+      if (img) {
+        img.src = src;
+        img.style.display = 'block';
+        var fb = img.nextElementSibling;
+        if (fb && fb.classList.contains('lib-cover-fb')) fb.style.display = 'none';
+      }
+    };
+    if (_rfCovCache[r.id]) { apply(_rfCovCache[r.id]); return; }
+    IDB.get(r.bookDataKey, 'kv').then(function (d) {
+      if (d && d.thumb) { _rfCovCache[r.id] = d.thumb; apply(d.thumb); }
+    }).catch(function () {});
+  });
+}
+
 function cRefs() {
   var box = $('jt-b') || $('view');
   if (!box) return;
   var a = rfsList();
 
   box.innerHTML =
-    '<div class="seg">' +
+    '<div class="seg" style="margin-bottom:12px">' +
       '<button type="button" class="' + (JR.mode === 'my' ? 'on' : '') + '" onclick="JR.mode=\'my\';cRefs()">مكتبتي (<span id="rf-cnt">' + a.length + '</span>)</button>' +
       '<button type="button" class="' + (JR.mode === 'ol' ? 'on' : '') + '" onclick="JR.mode=\'ol\';cRefs()">كتب مجانية</button>' +
     '</div>' +
@@ -53,18 +75,17 @@ function cRefs() {
           '<input class="in" id="ol-q" placeholder="اسم كتاب أو موضوع" value="' + esc(JR.olq) + '" onkeydown="if(event.key===\'Enter\')olGo()">' +
           '<button type="button" class="btn sm" style="flex:none" onclick="olGo()">بحث</button>' +
         '</div><div id="ol-r">' + olHtml() + '</div>'
-      : '<div class="bk-top-card">' +
-          '<div class="bk-top-info">' +
-            '<b>المكتبة الأكاديمية</b>' +
-            '<small id="rf-summary"></small>' +
+      : '<div class="lib-hero">' +
+          '<div class="lib-hero-top">' +
+            '<div><h2>المكتبة الأكاديمية</h2><p id="rf-summary">قراءة، فهرسة، شرح وأسئلة من مراجعك</p></div>' +
+            '<span class="lib-stat-pill" id="rf-pill">' + a.length + ' كتاب</span>' +
           '</div>' +
-          '<div class="row" style="margin-top:10px">' +
-            '<button type="button" class="btn sm" onclick="rfForm(\'book\')">' + _rfIcon('refs', 15) + 'رفع كتاب PDF</button>' +
-            '<button type="button" class="btn g sm" style="flex:none" onclick="rfForm(\'ref\')">+ مرجع</button>' +
+          '<div class="lib-hero-acts">' +
+            '<button type="button" class="lib-up" onclick="rfForm(\'book\')">' + _rfIcon('refs', 16) + 'رفع كتاب PDF</button>' +
+            '<button type="button" class="lib-add" onclick="rfForm(\'ref\')">+ مرجع</button>' +
           '</div>' +
         '</div>' +
-        /* حقل البحث ثابت خارج #rf-list حتى لا تُغلق لوحة المفاتيح على أندرويد أثناء الكتابة */
-        '<input class="in" id="rf-q" style="margin:10px 0" placeholder="ابحث في الكتب والمراجع…" value="' + esc(JR.q) + '" oninput="JR.q=this.value;renderRefsList()">' +
+        '<input class="in lib-search" id="rf-q" placeholder="ابحث في الكتب والمؤلفين والمواد…" value="' + esc(JR.q) + '" oninput="JR.q=this.value;renderRefsList()">' +
         '<div id="rf-subs"></div>' +
         '<div id="rf-list"></div>');
 
@@ -77,6 +98,7 @@ function renderRefsList() {
   var subsHost = $('rf-subs');
   var cntEl = $('rf-cnt');
   var sumEl = $('rf-summary');
+  var pillEl = $('rf-pill');
   if (!listHost) return;
 
   var a = rfsList();
@@ -86,20 +108,21 @@ function renderRefsList() {
   if (JR.sub && subs.indexOf(JR.sub) < 0) JR.sub = '';
 
   var indexedCount = a.filter(function (r) { return !!r.bookDataKey; }).length;
-  var totalPages = a.reduce(function (s, r) { return s + (parseInt(r.numPages, 10) || 0); }, 0);
+  var totalPages = a.reduce(function (sum, r) { return sum + (parseInt(r.numPages, 10) || 0); }, 0);
   if (cntEl) cntEl.textContent = String(a.length);
+  if (pillEl) pillEl.textContent = indexedCount ? (indexedCount + ' كتاب · ' + totalPages + ' ص') : (a.length + ' عنصر');
   if (sumEl) {
     sumEl.textContent = indexedCount
-      ? (indexedCount + ' كتاب مفهرس · ' + totalPages + ' صفحة')
-      : 'ارفع ملف PDF ليدقّق الصفحات، يبني الفهرس الكامل من ص 1، ويجهّز الشرح والأسئلة المدقّقة.';
+      ? 'اضغط على أي غلاف لفتح القارئ الأكاديمي والشرح والأسئلة'
+      : 'ارفع ملف PDF ليُعرض بغلافه ويُفهرس كاملاً مع الشرح والأسئلة.';
   }
 
   if (subsHost) {
     subsHost.innerHTML = subs.length
-      ? '<div class="modes" style="flex-wrap:wrap;overflow:visible">' +
+      ? '<div class="modes" style="flex-wrap:wrap;overflow:visible;margin-bottom:10px">' +
           '<button type="button" class="pill ' + (JR.sub ? '' : 'on') + '" data-rf-act="sub" data-sub="">الكل</button>' +
-          subs.map(function (s) {
-            return '<button type="button" class="pill ' + (JR.sub === s ? 'on' : '') + '" data-rf-act="sub" data-sub="' + esc(s) + '">' + esc(s) + '</button>';
+          subs.map(function (sub) {
+            return '<button type="button" class="pill ' + (JR.sub === sub ? 'on' : '') + '" data-rf-act="sub" data-sub="' + esc(sub) + '">' + esc(sub) + '</button>';
           }).join('') +
         '</div>'
       : '';
@@ -119,45 +142,54 @@ function renderRefsList() {
     return;
   }
 
-  listHost.innerHTML = filtered.map(function (r) {
+  listHost.innerHTML = '<div class="lib-grid">' + filtered.map(function (r) {
     var isBook = !!r.bookDataKey;
     var isLegacyPdf = !isBook && r.fk && ((r.fname || '').toLowerCase().endsWith('.pdf') || r.type === 'كتاب');
     var secN = parseInt(r.sectionCount, 10) || 0;
     var doneN = parseInt(r.doneSections, 10) || 0;
-    var pct = secN ? Math.round((doneN / secN) * 100) : 0;
-    var domLbl = (isBook && typeof getDomainInfo === 'function' && r.domain) ? getDomainInfo(r.domain).short : '';
-    var curPg = parseInt(r.curPage, 10) || 1;
-    var metaLine = [domLbl, r.author, r.subject, r.numPages ? (r.numPages + ' ص') : '', secN ? (secN + ' درس') : r.type].filter(Boolean).join(' · ');
+    var numP = parseInt(r.numPages, 10) || 0;
+    var curPg = Math.max(1, parseInt(r.curPage, 10) || 1);
+    var pct = secN ? Math.round((doneN / secN) * 100) : (numP ? Math.min(100, Math.round((curPg / numP) * 100)) : 0);
+    var domLbl = (isBook && typeof getDomainInfo === 'function' && r.domain) ? getDomainInfo(r.domain).short : (r.subject || r.type || 'مرجع');
+    var subLine = [r.author, r.subject, secN ? (secN + ' درس') : ''].filter(Boolean).join(' · ') || (isBook ? 'كتاب مفهرس' : (r.type || 'مرجع'));
+    var openAct = isBook ? 'open-book' : (isLegacyPdf ? 'upgrade' : 'open-ref');
+    var cachedCov = _rfCovCache[r.id] || r.coverDataUrl || '';
 
-    return '<div class="bk-lib-card' + (isBook ? ' is-book' : '') + '">' +
-      '<div class="bk-lib-top">' +
-        '<span class="tile-ic ' + (isBook ? 'sage' : 'slate') + '" style="flex:none">' + _rfIcon(isBook ? 'refs' : 'pdf', 18) + '</span>' +
-        '<div class="grow">' +
+    return '<article class="lib-card">' +
+      '<div class="lib-cover" data-rf-act="' + openAct + '" data-id="' + esc(r.id) + '">' +
+        '<img id="lib-cov-' + esc(r.id) + '" alt="' + esc(r.title) + '"' + (cachedCov ? ' src="' + esc(cachedCov) + '"' : ' style="display:none"') + '>' +
+        '<div class="lib-cover-fb"' + (cachedCov ? ' style="display:none"' : '') + '>' +
+          '<span style="font-size:10px;color:#93c5fd;font-weight:700">' + esc(domLbl) + '</span>' +
           '<b>' + esc(r.title) + '</b>' +
-          '<small>' + esc(metaLine) + '</small>' +
-          (r.note ? '<div class="rf-note">' + esc(r.note) + '</div>' : '') +
+          '<span style="font-size:10.5px;color:#94a3b8">' + esc(r.author || (numP ? (numP + ' صفحة') : 'PDF')) + '</span>' +
         '</div>' +
-        '<button type="button" class="x-btn" data-rf-act="edit" data-id="' + esc(r.id) + '" aria-label="تعديل">' + _rfIcon('pen', 14) + '</button>' +
-        '<button type="button" class="x-btn" data-rf-act="fav" data-id="' + esc(r.id) + '" aria-label="تفضيل">' + (r.fav ? '★' : '☆') + '</button>' +
-        '<button type="button" class="del" data-rf-act="del" data-id="' + esc(r.id) + '" aria-label="حذف">' + _rfIcon('trash', 15) + '</button>' +
-      '</div>' +
-      (isBook
-        ? '<div class="bk-lib-prog">' +
-            '<div class="bk-prog" style="margin:0"><i style="width:' + pct + '%"></i></div>' +
-            '<small>ص ' + curPg + ' · ' + doneN + '/' + secN + ' درس (' + pct + '%)</small>' +
-          '</div>'
-        : '') +
-      '<div class="bk-lib-acts">' +
+        '<div class="lib-cover-scrim"></div>' +
+        '<div class="lib-cover-top">' +
+          '<span class="lib-dom-chip">' + esc(domLbl) + '</span>' +
+          '<button type="button" class="lib-fav-btn" data-rf-act="fav" data-id="' + esc(r.id) + '" aria-label="تفضيل">' + (r.fav ? '★' : '☆') + '</button>' +
+        '</div>' +
         (isBook
-          ? '<button type="button" class="btn sm" data-rf-act="open-book" data-id="' + esc(r.id) + '">فتح الكتاب</button>' +
-            '<button type="button" class="btn g sm" style="flex:none" data-rf-act="open-pdf" data-id="' + esc(r.id) + '" data-pg="' + curPg + '">تصفح الأصل</button>'
-          : isLegacyPdf
-            ? '<button type="button" class="btn sm" data-rf-act="upgrade" data-id="' + esc(r.id) + '">فهرسة الكتاب</button>' +
-              '<button type="button" class="btn g sm" style="flex:none" data-rf-act="open-ref" data-id="' + esc(r.id) + '">تصفح الأصل</button>'
-            : '<button type="button" class="btn g sm" style="flex:1" data-rf-act="open-ref" data-id="' + esc(r.id) + '">فتح المرجع</button>') +
+          ? '<div class="lib-cover-bot">' +
+              '<div class="lib-pg-row"><span>ص ' + curPg + (numP ? (' / ' + numP) : '') + '</span><span>' + pct + '%</span></div>' +
+              '<div class="lib-bar"><i style="width:' + pct + '%"></i></div>' +
+            '</div>'
+          : '') +
       '</div>' +
-    '</div>';
-  }).join('');
+      '<div class="lib-body">' +
+        '<div class="lib-title" data-rf-act="' + openAct + '" data-id="' + esc(r.id) + '">' + esc(r.title) + '</div>' +
+        '<div class="lib-sub">' + esc(subLine) + '</div>' +
+        (r.note ? '<div class="lib-note">' + esc(r.note) + '</div>' : '') +
+        '<div class="lib-acts">' +
+          '<button type="button" class="lib-open" data-rf-act="' + openAct + '" data-id="' + esc(r.id) + '">' + (isBook ? 'فتح' : (isLegacyPdf ? 'فهرسة' : 'فتح')) + '</button>' +
+          (isBook ? '<button type="button" class="lib-ic" data-rf-act="open-pdf" data-id="' + esc(r.id) + '" data-pg="' + curPg + '" title="تصفح الأصل">PDF</button>' : '') +
+          '<button type="button" class="lib-ic" data-rf-act="edit" data-id="' + esc(r.id) + '" aria-label="تعديل">' + _rfIcon('pen', 13) + '</button>' +
+          '<button type="button" class="lib-ic del" data-rf-act="del" data-id="' + esc(r.id) + '" aria-label="حذف">' + _rfIcon('trash', 13) + '</button>' +
+        '</div>' +
+      '</div>' +
+    '</article>';
+  }).join('') + '</div>';
+
+  _rfHydrateCovers(filtered);
 }
 
 function olHtml() {
