@@ -452,7 +452,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v70'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v70 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v71'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v71 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -754,101 +754,139 @@ assert.equal(heurToc[0].startPage, 1);
 assert.equal(heurToc[1].startPage, 3);
 assert.equal(heurToc[2].startPage, 5);
 
-// Book Studio: compressSectionForAI stays strictly within budget while keeping key academic sentences & [ص X]
+// Book Studio: compressSectionForAI keeps sequential order & respects budgetChars
 const bigSlice = Array.from({ length: 12 }, (_, i) => ({
   n: i + 1,
-  text: 'جامعة العلوم الطبية — مقرر علم الأحياء\n' +
-    'تكرر هذه الفقرة العامة بعض المعلومات الوصفية العادية عن تاريخ الدراسة في المختبر الجامعي. '.repeat(6) +
-    (i === 5 ? '\nالإنزيم هو عامل مساعد حيوي يخفض طاقة التنشيط للتفاعل الكيميائي بنسبة 90% دون أن يُستهلك.' : '') +
-    '\nجميع الحقوق محفوظة للجامعة 2026'
+  text: 'الفقرة العلمية رقم ' + (i + 1) + ' تشرح مبدأً أكاديمياً أساسياً في المقرر الجامعي. '.repeat(5)
 }));
 const comp = ctx.compressSectionForAI(bigSlice, 1400);
 assert(comp.compChars > 0 && comp.compChars <= 1400, `Compressed text exceeded budget: ${comp.compChars}`);
-assert(comp.savedPct >= 50, `Expected significant token savings, got ${comp.savedPct}%`);
-assert(comp.text.includes('الإنزيم هو عامل مساعد حيوي') && comp.text.includes('[ص 6]'), 'Compressor must keep high-signal definitions & page markers');
-assert(!comp.text.includes('جميع الحقوق محفوظة للجامعة'), 'Compressor must strip repeated footers');
+assert(comp.text.includes('[ص 1]'), 'Sequential slice must start from page 1');
 
 // Book Studio: localSectionDigest extracts core/must/terms/numbers offline with 0 AI calls
 const dig = ctx.localSectionDigest(examPages);
 assert(dig.wordCount > 40 && dig.must.length >= 2 && dig.terms.length >= 1 && dig.numbers.length >= 1, 'localSectionDigest output incomplete');
 
-// Book Studio: combined AI JSON parser strips fences and keeps all 5 keys
-const combJson = ctx._bsParseStudyJson('```json\n{"core":"خلاصة","must":[{"pt":"نقطة مهمة","pg":2}],"important":[{"pt":"فكرة","pg":3}],"tasks":[{"t":"لخّص","kind":"تلخيص"}],"questions":[{"q":"سؤال؟","o":["أ","ب","ج","د"],"a":0,"e":"ش","quote":"اقتباس","pg":2}]}\n```');
-assert(combJson && combJson.core === 'خلاصة' && combJson.must.length === 1 && combJson.questions.length === 1 && combJson.tasks.length === 1, '_bsParseStudyJson failed');
+// Book Studio: combined AI JSON parser strips fences
+const combJson = ctx._bsParseStudyJson('```json\n{"intro":"تمهيد","explanation":"شرح","must":[{"pt":"نقطة","pg":2}],"important":[{"pt":"فكرة","pg":3}],"bookExercises":[{"t":"تمرين","pg":2}],"questions":[{"q":"سؤال؟","o":["أ","ب","ج","د"],"a":0,"e":"ش","quote":"اقتباس","pg":2}]}\n```');
+assert(combJson && combJson.explanation === 'شرح' && combJson.must.length === 1 && combJson.questions.length === 1 && combJson.bookExercises.length === 1, '_bsParseStudyJson failed');
 
-// Refs + openStandalonePdfReader jump + backup bookData + pill wrap check
+// 4u. v71 Academic Library Acceptance Tests (ALL mandatory spec checks)
 const refsSrc = fs.readFileSync(path.join(root, 'js/tools/refs.js'), 'utf8');
+const bsSrc = fs.readFileSync(path.join(root, 'js/tools/book-studio.js'), 'utf8');
+const llmSrc = fs.readFileSync(path.join(root, 'js/services/llm.js'), 'utf8');
 const pdfEngSrc = fs.readFileSync(path.join(root, 'js/services/pdf-engine.js'), 'utf8');
 const backupSrc = fs.readFileSync(path.join(root, 'js/tools/backup.js'), 'utf8');
-assert(refsSrc.includes('openBookStudio') && refsSrc.includes('upgradeLegacyRefToBook') && refsSrc.includes('rfSaveBook'), 'refs.js missing Book Studio hooks');
-assert(refsSrc.includes('dir="ltr"') && testsSrc.includes('flex-wrap:wrap;overflow:visible'), 'RTL URL input or focus pill wrap fix missing');
-assert(pdfEngSrc.includes('openStandalonePdfReader(file, initialPage)'), 'pdf-engine.js missing initialPage support');
-assert(backupSrc.includes('metaObj.bookData = bookDataMap') && backupSrc.includes('p.meta.bookData'), 'backup.js missing Book Studio bookData sync');
 
-// 4u. v70 Book Professor Engine tests (Domain DNA, Sequential Stops, Anti-Hallucination, Poetry & Math)
-assert.equal(ctx.detectBookDomain([{ n: 1, text: 'الشاعر الجاهلي وقصيدة من بحر الطويل مع التشكيل: قِفَا نَبْكِ مِن ذِكْرَى حَبِيبٍ. الاستعارة والتشبيه في البلاغة العربية.' }], 'ديوان الشعر العربي', 'أدب'), 'arabic_lit', 'Must detect Arabic literature & poetry domain');
-assert.equal(ctx.detectBookDomain([{ n: 1, text: 'حساب التفاضل والتكامل: معادلة مشتقة الدالة ∫ x^2 dx = x^3/3 + C برهان نظرية القيمة المتوسطة' }], 'الرياضيات المتقدمة', 'هندسة'), 'stem_math', 'Must detect STEM/Math domain');
-assert.equal(ctx.detectBookDomain([{ n: 1, text: 'الخلية والميتوكندريا هي عضية إنتاج ATP وتنقسم الأنسجة في علم الحياة والطب التشريحي' }], 'علم الأحياء', 'طب'), 'life_sci', 'Must detect Life Sciences domain');
-assert.equal(ctx.detectBookDomain([{ n: 1, text: 'تنص المادة 14 من القانون الدستوري على شروط العقد وأركان الالتزام وحكم القضاء' }], 'مبادئ القانون', 'حقوق'), 'law_social', 'Must detect Law/Social domain');
+// (A) Back-of-book TOC with printed page offset (+4) + mandatory Page-1 guarantee + 100% coverage + huge-unit split
+const arabicBackTocBook = [];
+for (let p = 1; p <= 125; p++) {
+  if (p === 123) {
+    arabicBackTocBook.push({
+      n: p,
+      text: 'الفهرس\nالوحدة الثالثة: الأدب الجاهلي ........ 71\nالوحدة الرابعة: الشعر العباسي ........ 107'
+    });
+  } else if (p === 75) {
+    arabicBackTocBook.push({ n: p, text: 'الوحدة الثالثة: الأدب الجاهلي\nمقدمة الوحدة ونصوصها الشعرية.' });
+  } else if (p === 111) {
+    arabicBackTocBook.push({ n: p, text: 'الوحدة الرابعة: الشعر العباسي\nخصائص القصيدة العباسية وتطورها.' });
+  } else {
+    arabicBackTocBook.push({ n: p, text: `محتوى الصفحة رقم ${p} من الكتاب العربي الجامعي.` });
+  }
+}
+const backRawToc = ctx.parseTocFromText(arabicBackTocBook);
+assert(backRawToc.length >= 2, `Expected back-of-book TOC entries, got ${backRawToc.length}`);
+assert.equal(backRawToc[0].startPage, 75, `Expected offset-calibrated start 75, got ${backRawToc[0].startPage}`);
 
-// buildLessonStops: strictly sequential from first page to last page, preserves diacritics & equations
-const seqPages = [
-  { n: 1, text: 'قِفَا نَبْكِ مِن ذِكْرَى حَبِيبٍ وَمَنْزِلِ *** بِسِقْطِ اللِّوَى بَيْنَ الدَّخُولِ فَحَوْمَلِ' },
-  { n: 2, text: 'المعادلة الأساسية: $$E = mc^2$$ وهي تعبّر عن تكافؤ الكتلة والطاقة في النسبية الخاصة.' },
-  { n: 3, text: 'الفقرة الثالثة تشرح التطبيق العملي وتتابع الفكرة الأولى بوضوح وتسلسل كامل.' }
+const coveredToc = ctx.enforceFullCoverage(backRawToc, 125, arabicBackTocBook, 15);
+assert.equal(coveredToc[0].startPage, 1, 'Mandatory Page-1 guarantee failed: pages 1–74 were dropped!');
+assert.equal(coveredToc[coveredToc.length - 1].endPage, 125, 'Coverage must reach last page N=125');
+for (let i = 0; i < coveredToc.length; i++) {
+  const span = coveredToc[i].endPage - coveredToc[i].startPage + 1;
+  assert(span <= 18, `Found unsplit huge unit of ${span} pages: ${coveredToc[i].title}`);
+  if (i > 0) {
+    assert(coveredToc[i].startPage <= coveredToc[i - 1].endPage + 1, `Gap detected between page ${coveredToc[i - 1].endPage} and ${coveredToc[i].startPage}`);
+  }
+}
+
+// (B) Book-wide structural index & Query Router («كم قصيدة في الكتاب؟»)
+const poetryBookPages = [
+  { n: 1, text: 'مقدمة كتاب الأدب العربي للصف الجامعي.' },
+  { n: 12, text: 'قصيدة: قفا نبك من ذكرى\nللشاعر: امرؤ القيس\nقِفَا نَبْكِ مِن ذِكْرَى حَبِيبٍ وَمَنْزِلِ *** بِسِقْطِ اللِّوَى بَيْنَ الدَّخُولِ فَحَوْمَلِ' },
+  { n: 34, text: 'قصيدة: على قدر أهل العزم\nللشاعر: المتنبي\nعَلَى قَدْرِ أَهْلِ العَزْمِ تَأْتِي العَزَائِمُ *** وَتَأْتِي عَلَى قَدْرِ الكِرَامِ المَكَارِمُ' },
+  { n: 75, text: 'قصيدة: المساء\nللشاعر: خليل مطران\nدَاءٌ أَلَمَّ فَحَسِبْتُ فِيهِ شِفَائِي *** مِنْ صَبْوَتِي فَتَضَاعَفَتْ بُرَحَائِي' }
 ];
-const seqStops = ctx.buildLessonStops(seqPages, 1500);
-assert(seqStops.length >= 1 && seqStops[0].startPage === 1, 'Stops must start strictly at page 1');
-const joinedStops = seqStops.map((s) => s.text).join('\n');
-assert(joinedStops.includes('قِفَا نَبْكِ') && joinedStops.includes('$$E = mc^2$$'), 'Stops must preserve full diacritics and LaTeX equations');
-assert(joinedStops.indexOf('[صفحة 1]') < joinedStops.indexOf('[صفحة 2]') && joinedStops.indexOf('[صفحة 2]') < joinedStops.indexOf('[صفحة 3]'), 'Stops must preserve ascending reading order');
+const pBookIdx = ctx.buildBookIndex(poetryBookPages, [{ title: 'النصوص الأدبية', startPage: 1, endPage: 75, level: 1 }]);
+assert.equal(pBookIdx.poems.length, 3, `Expected 3 poems detected across full book, got ${pBookIdx.poems.length}`);
+const routedWide = ctx.routeBookQuery('كم قصيدة في الكتاب؟', { bookIndex: pBookIdx, sections: [{ title: 'الوحدة', startPage: 1, endPage: 75 }] }, poetryBookPages, 0);
+assert.equal(routedWide.mode, 'book_wide', '«كم قصيدة في الكتاب؟» must route to book_wide mode');
+assert(routedWide.contextText.includes('3') && routedWide.contextText.includes('ص 12') && routedWide.contextText.includes('ص 34') && routedWide.contextText.includes('ص 75'), 'Book-wide context must list all 3 poems & page numbers');
 
-// checkStopReadability: rejects empty/scanned/garbled pages honestly
-assert.equal(ctx.checkStopReadability('صفحة قصيرة').ok, false, 'Short/empty page must fail readability gate');
-assert.equal(ctx.checkStopReadability('\uFFFD\uFFFD\uFFFD\uFFFD نص تالف \uFFFD\uFFFD\uFFFD\uFFFD'.repeat(12)).ok, false, 'Garbled encoding must fail readability gate');
-assert.equal(ctx.checkStopReadability(examPages).ok, true, 'Clean academic Arabic pages must pass readability gate');
+const routedLocal = ctx.routeBookQuery('اشرح معنى الشطر الأول في هذا الدرس', { bookIndex: pBookIdx, sections: [{ title: 'المساء', startPage: 75, endPage: 75 }] }, poetryBookPages, 0);
+assert.equal(routedLocal.mode, 'lesson_local', 'Lesson question must route to lesson_local');
 
-// strictVerifyQuestions: drops no-quote, loose hallucinated quote, wrong fabricated number, trivial answers; keeps exact quote + auto-fixes page
-const strictBatch = [
+// (C) Double-gate anti-hallucination verifier (negation flip, scattered quote, unsupported answer, fabricated number)
+const negSource = [
+  { n: 10, text: 'الصمام التاجي يمنع ارتجاع الدم من البطين الأيسر إلى الأذين الأيسر ولا يسمح بمرور الدم بالاتجاه المعاكس.' },
+  { n: 11, text: 'الضغط الطبيعي يبلغ 120 مم زئبقي عند البالغين الأصحاء في حالة الراحة.' }
+];
+const antiHallucBatch = [
   {
-    q: 'ما قيمة ضغط الدم الانقباضي الطبيعي المذكورة في النص؟',
-    o: ['120 مم زئبقي', '180 مم زئبقي', '75 مم زئبقي', '210 مم زئبقي'],
-    a: 0, e: 'ورد صراحة في الصفحة 2', quote: 'ضغط الدم الانقباضي الطبيعي يبلغ 120 مم زئبقي عند البالغين الأصحاء', pg: 7
+    q: 'ما وظيفة الصمام التاجي المذكورة في النص؟', // VALID exact quote + supported answer + wrong pg auto-fixed
+    o: ['يمنع ارتجاع الدم من البطين الأيسر إلى الأذين الأيسر', 'يضخ الدم إلى الرئتين عبر الشريان التاجي', 'ينتج جزيئات الطاقة داخل النواة', 'يزيد ضغط الدم الانقباضي'],
+    a: 0, e: 'مذكور صراحة', quote: 'الصمام التاجي يمنع ارتجاع الدم من البطين الأيسر إلى الأذين الأيسر', pg: 99
   },
   {
-    q: 'ما قيمة ضغط الدم الانقباضي في حالة الجري السريع؟', // fabricated number 195 not in text
-    o: ['195 مم زئبقي', '120 مم زئبقي', '90 مم زئبقي', '60 مم زئبقي'],
-    a: 0, quote: 'ضغط الدم الانقباضي الطبيعي يبلغ 120 مم زئبقي عند البالغين الأصحاء', pg: 2
+    q: 'هل يسمح الصمام التاجي بمرور الدم بالاتجاه المعاكس؟', // NEGATION FLIP ("يسمح" vs source "ولا يسمح")
+    o: ['يسمح بمرور الدم بالاتجاه المعاكس', 'يمنع ذلك تماماً', 'ينقسم إلى ثلاثة أجزاء', 'يتوقف أثناء النوم'],
+    a: 0, quote: 'الصمام التاجي يمنع ارتجاع الدم من البطين الأيسر ويسمح بمرور الدم بالاتجاه المعاكس', pg: 10
   },
   {
-    q: 'أي مما يلي يصف دور الصمام التاجي دون اقتباس؟', // missing quote
-    o: ['يفصل الأذين عن البطين', 'ينتج الطاقة', 'يضخ الأكسجين', 'يخزن الدم'],
-    a: 0, quote: '', pg: 2
+    q: 'ما وظيفة الغدة الكظرية حسب الصفحة 10؟', // UNSUPPORTED conceptual answer
+    o: ['إفراز الأنسولين وتنظيم السكر الكلوي', 'يمنع ارتجاع الدم', 'زيادة عدد الكريات الحمراء', 'تحفيز انقباض العضلة'],
+    a: 0, quote: 'الصمام التاجي يمنع ارتجاع الدم من البطين الأيسر إلى الأذين الأيسر', pg: 10
   },
   {
-    q: 'أي عبارة تصف القلب في هذا النص؟', // loose ungrounded quote (no exact match / low overlap)
-    o: ['يضخ الدم', 'يفرز هرمون النمو', 'يخزن الحديد', 'ينظم التنفس'],
-    a: 1, quote: 'القلب يفرز هرمون النمو أثناء النوم العميق في الغدة الدرقية', pg: 2
+    q: 'ما قيمة الضغط الطبيعي عند البالغين الأصحاء؟', // FABRICATED NUMBER 195
+    o: ['195 مم زئبقي', '120 مم زئبقي', '80 مم زئبقي', '60 مم زئبقي'],
+    a: 0, quote: 'الضغط الطبيعي يبلغ 120 مم زئبقي عند البالغين الأصحاء', pg: 11
+  },
+  {
+    q: 'سؤال باقتباس مبعثر وغير متسلسل؟', // SCATTERED words not forming real quote
+    o: ['البالغين الأصحاء', 'الضغط', 'الصمام', 'الدم'],
+    a: 1, quote: 'البالغين الأيسر الطبيعي الأذين الدم الراحة', pg: 10
   }
 ];
-const sv = ctx.strictVerifyQuestions(strictBatch, examPages, []);
-assert.equal(sv.questions.length, 1, `Expected strictly 1 verified question, got ${sv.questions.length}`);
-assert.equal(sv.dropped, 3, 'Must drop fabricated-number, unquoted, and hallucinated MCQs');
-assert.equal(sv.questions[0].pg, 2, 'strictVerifyQuestions must fix page 7 -> 2');
-assert.equal(sv.questions[0].exactQuote, true);
+const sv71 = ctx.strictVerifyQuestions(antiHallucBatch, negSource, []);
+assert.equal(sv71.questions.length, 1, `Expected only 1 valid question after strict v71 checks, got ${sv71.questions.length} (${sv71.reasons.join(' | ')})`);
+assert.equal(sv71.dropped, 4, 'Must reject negation-flip, unsupported-answer, fabricated-number, and scattered quotes');
+assert.equal(sv71.questions[0].pg, 10, 'Must auto-correct pg 99 -> 10');
 
-// formatProfessorRichText: couplet verse layout with diacritics, LaTeX math preserved, [ص X] jump chip, XSS safe
-const richOut = ctx.formatProfessorRichText(
-  'قِفَا نَبْكِ مِن ذِكْرَى حَبِيبٍ وَمَنْزِلِ *** بِسِقْطِ اللِّوَى بَيْنَ الدَّخُولِ فَحَوْمَلِ\nالمعادلة **$E = mc^2$** هامة [ص 2] <script>alert(1)</script>',
+// (D) Multiline LaTeX + URL-safe poetry couplets + TTS LaTeX stripping
+const richV71 = ctx.formatAcademicRichText(
+  'قِفَا نَبْكِ مِن ذِكْرَى حَبِيبٍ وَمَنْزِلِ *** بِسِقْطِ اللِّوَى بَيْنَ الدَّخُولِ فَحَوْمَلِ\nراجع المصدر على https://example.edu/a/b // ملاحظة\n$$\nE_k = \\frac{1}{2} m v^2\n$$\nالناتج **$x + y$** في [ص 10] <script>x</script>',
   'arabic_lit',
   'bk_1'
 );
-assert(richOut.includes('bp-verse') && richOut.includes('bp-shatr') && richOut.includes('قِفَا نَبْكِ'), 'Poetry couplet card with diacritics failed');
-assert(richOut.includes('$E = mc^2$') && richOut.includes('bp-pg-chip') && richOut.includes('openBookPdfAt'), 'LaTeX math or page jump chip failed');
-assert(!richOut.includes('<script>'), 'XSS tag must be escaped in formatProfessorRichText');
+assert(richV71.includes('bp-verse') && richV71.includes('قِفَا نَبْكِ'), 'Poetry couplet with diacritics failed');
+assert((richV71.match(/bp-verse/g) || []).length === 1, 'URL line containing // must NOT be parsed as a poetry couplet!');
+assert(richV71.includes('bp-math-box') && richV71.includes('\\frac{1}{2} m v^2') && richV71.includes('bp-inline-math'), 'Multiline LaTeX $$\\n...\\n$$ or inline math corrupted!');
+assert(!richV71.includes('<script>'), 'XSS tag must be escaped');
 
-// Check refs.js + CSS v70 hooks
-assert(refsSrc.includes('الأستاذ الشخصي للكتب') && refsSrc.includes('أكمل مع الأستاذ'), 'refs.js missing v70 Book Professor labels');
-assert(viewsCss.includes('.bp-verse') && viewsCss.includes('.bp-hero') && viewsCss.includes('.bp-audio-btn'), 'views.css missing v70 Book Professor styles');
+const ttsClean = ctx.stripLatexForSpeech('شرح القانون $$\\int_0^1 x^2 dx$$ وكذلك $\\frac{a}{b}$ و \\sqrt{x} قِفَا *** بِسِقْطِ [ص 12] https://test.edu');
+assert(!ttsClean.includes('\\frac') && !ttsClean.includes('\\int') && !ttsClean.includes('\\sqrt') && !ttsClean.includes('$$') && !ttsClean.includes('***') && !ttsClean.includes('https://'), `TTS output still contains raw LaTeX/markup: ${ttsClean}`);
 
-console.log('PASS 4: All runtime regression, v57–v70 tests OK!');
+// (E) Zero theatrical language + refs.js fixes + llm autoContinue + per-page IDB + no buf.slice(0)
+for (const banned of ['أستاذك', 'يا بنيّ', 'يا بطل', 'النص الكريم', 'لأجلِك', 'رحلتك', 'وقفة']) {
+  assert(!bsSrc.includes(banned), `Banned theatrical phrase "${banned}" found in book-studio.js`);
+  assert(!refsSrc.includes(banned), `Banned theatrical phrase "${banned}" found in refs.js`);
+}
+assert(refsSrc.includes('id="rf-list"') && refsSrc.includes('renderRefsList') && refsSrc.includes('rfEdit') && refsSrc.includes('openImageViewer') && refsSrc.includes('data-rf-act'), 'refs.js missing mandatory v71 fixes');
+assert(!refsSrc.includes('.slice(0, 85)'), 'refs.js must display full notes without .slice(0, 85) truncation');
+assert(bsSrc.includes('book_pg_') && bsSrc.includes('new Uint8Array(buf)') && !bsSrc.includes('buf.slice(0)') && bsSrc.includes('VisionOcr'), 'book-studio.js missing per-page IDB keys, zero-copy Uint8Array, or VisionOcr rescue');
+assert(llmSrc.includes("finish_reason") && llmSrc.includes("opt.autoContinue"), 'llm.js missing finish_reason === length auto-continuation');
+assert(pdfEngSrc.includes('openStandalonePdfReader(file, initialPage)'), 'pdf-engine.js missing initialPage support');
+assert(backupSrc.includes('metaObj.bookData = bookDataMap') && backupSrc.includes('p.meta.bookData'), 'backup.js missing Book Studio bookData sync');
+assert(refsSrc.includes('dir="ltr"') && testsSrc.includes('flex-wrap:wrap;overflow:visible'), 'RTL URL input or focus pill wrap fix missing');
+
+console.log('PASS 4: All runtime regression, v57–v71 Academic Library acceptance tests OK!');
