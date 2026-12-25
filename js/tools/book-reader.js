@@ -1,6 +1,7 @@
 /* ============================================================================
-   BookReader v73 — Academic PDF Reader, Study Studio, Rubric Worksheets & BM25
-   Reads from IDB ('pdfs' / 'files' / 'kv'), heals stale caches, dual AI engine
+   BookReader v79 — Academic PDF Reader, Dynamic Study Studio, GeminiTTS Podcast,
+   LaTeX-Safe Worksheets, Hybrid Foreign/Language Teaching & Clean TOC
+   Replaces openBookStudio (loaded after book-studio.js in index.html)
 ============================================================================ */
 (function (global) {
   'use strict';
@@ -9,11 +10,18 @@
     bookId: null, rec: null, data: null, meta: null, pdfDoc: null, pdfBlob: null,
     mode: 'read', page: 1, zoom: 1.0, lessonIdx: 0, toc: [], flatLessons: [],
     pagesCache: null, wsData: null, wsAnswers: {}, wsGrades: {}, xray: null,
-    selText: '', renderToken: 0, studyPage: 0, studyTheme: 'dark', studyFs: 15, studyNotes: [], podPlaying: false, podPaused: false, podRate: 1.0, podScript: '', podChunks: [], podChunkIdx: 0, podToken: 0
+    selText: '', renderToken: 0, studyPage: 0, studyTheme: 'dark', studyFs: 15, studyNotes: [],
+    langMode: 'ar', langInfo: null, showLangOpts: false,
+    /* GeminiTTS Podcast Player State (No silent fallback to speechSynthesis) */
+    podPlaying: false, podPaused: false, podGenerating: false, podUsingBrowser: false,
+    podRate: 1.0, podScript: '', podChunks: [], podChunkIdx: 0, podToken: 0,
+    podError: '', podErrorDetail: '', podStatusMsg: '', podProgPct: 0,
+    podCurSec: 0, podDurSec: 0, podModel: '', podVoice: ''
   };
 
   function escHtml(s) {
-    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
   function getLs(k) {
@@ -21,6 +29,129 @@
       if (typeof jmtGet === 'function') return String(jmtGet(k) || '').trim();
       return String(localStorage.getItem(k) || '').trim();
     } catch (e) { return ''; }
+  }
+
+  /* --- مؤشر التحميل الدائري الحي الموحّد مع نص المرحلة الحالية --- */
+  function setReaderLoader(title, stageMsg, pct) {
+    var existing = document.getElementById('ld');
+    if (!existing && typeof ldShow === 'function') {
+      ldShow(title || 'جارٍ المعالجة…', stageMsg || 'يرجى الانتظار…');
+    } else if (existing) {
+      var tEl = document.getElementById('ld-t');
+      var mEl = document.getElementById('ld-m');
+      if (tEl && title) tEl.textContent = title;
+      if (mEl && stageMsg) mEl.textContent = stageMsg;
+    }
+    if (pct != null && typeof ldSet === 'function') ldSet(pct, stageMsg);
+  }
+  function hideReaderLoader() {
+    if (typeof ldHide === 'function') ldHide();
+  }
+
+  /* --- تنظيف عناوين الفهرس لمنع رؤوس الجداول --- */
+  function cleanDisplayTitle(raw, startPage, endPage, fallback) {
+    if (typeof BookStore !== 'undefined' && BookStore.cleanTocTitle) {
+      return BookStore.cleanTocTitle(raw, fallback, startPage, endPage);
+    }
+    var s = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (!s || /[|¦│]/.test(s)) {
+      var pre = s.split(/\s*[–—\-:]?\s*[|¦│]/)[0].trim();
+      if (pre && pre.length >= 3 && !/^(الجزء|قسم|القسم)\s*\d+$/.test(pre)) return pre;
+      var rng = (startPage && endPage && startPage !== endPage) ? (' (ص ' + startPage + '–' + endPage + ')') : (startPage ? (' (ص ' + startPage + ')') : '');
+      return (pre ? pre.replace(/^الجزء/, 'القسم') : (fallback || 'القسم')) + rng;
+    }
+    return s;
+  }
+
+  function cleanTocStructure(toc, totalPages) {
+    if (typeof BookStore !== 'undefined' && BookStore.normalizeToc) {
+      return BookStore.normalizeToc(toc, totalPages);
+    }
+    return (Array.isArray(toc) ? toc : []).map(function (u, ui) {
+      return {
+        unit: cleanDisplayTitle(u && u.unit, null, null, 'الوحدة ' + (ui + 1)),
+        lessons: (Array.isArray(u && u.lessons) ? u.lessons : []).map(function (l, li) {
+          return {
+            id: (l && l.id) || ('l_' + ui + '_' + li),
+            title: cleanDisplayTitle(l && l.title, l && l.startPage, l && l.endPage, 'القسم ' + (li + 1)),
+            startPage: Math.max(1, Number(l && l.startPage) || 1),
+            endPage: Math.max(1, Number(l && l.endPage) || Number(l && l.startPage) || 1)
+          };
+        })
+      };
+    });
+  }
+
+  /* --- اللغة ومنهجية التدريس (عربي / تدريس هجين / ترجمة مقابلة / ترجمة كاملة) --- */
+  function getLangModeInfo(modeId) {
+    if (typeof BookAI !== 'undefined' && BookAI.getLangModeInfo) return BookAI.getLangModeInfo(modeId);
+    var map = {
+      ar: { id: 'ar', label: 'عربي أصلي', short: 'عربي', promptRule: 'اشرح بالعربية الفصحى الأكاديمية الواضحة.' },
+      hybrid_academic: { id: 'hybrid_academic', label: 'تدريس هجين (أكاديمي)', short: 'هجين', promptRule: 'أبقِ المصطلحات العلمية والتعاريف والمعادلات والأمثلة باللغة الأصلية للكتاب، واشرح بالعربية.' },
+      hybrid_language: { id: 'hybrid_language', label: 'تدريس هجين (تعلّم لغة)', short: 'هجين لغة', promptRule: 'أبقِ المفردات والقواعد والجمل والحوارات باللغة المستهدفة كاملة، واشرح القواعد والتوضيح بالعربية فقط.' },
+      bilingual: { id: 'bilingual', label: 'ترجمة مقابلة (الأصل + العربي)', short: 'مقابل', promptRule: 'اعرض النص الأصلي أولاً ثم الترجمة العربية الدقيقة والشرح.' },
+      translate: { id: 'translate', label: 'ترجمة عربية كاملة', short: 'ترجمة', promptRule: 'ترجم المحتوى كاملاً للعربية الأمينة مع حفظ المعادلات والرموز.' }
+    };
+    return map[modeId] || map.ar;
+  }
+
+  function detectLangFromLocalData(data, rec) {
+    var parts = [];
+    if (data && Array.isArray(data.pages)) {
+      for (var i = 0; i < Math.min(12, data.pages.length); i++) {
+        if (data.pages[i] && data.pages[i].text) parts.push(String(data.pages[i].text).slice(0, 700));
+      }
+    }
+    var sample = parts.join('\n');
+    var title = (rec && rec.title) || (ST.meta && ST.meta.title) || '';
+    var dom = (rec && rec.domain) || (data && data.domain) || (ST.meta && ST.meta.domain) || '';
+    if (typeof BookAI !== 'undefined' && BookAI.detectBookLanguageInfo) {
+      return BookAI.detectBookLanguageInfo(sample, title, dom);
+    }
+    var txt = title + '\n' + sample;
+    var ar = (txt.match(/[\u0600-\u06FF]/g) || []).length;
+    var lat = (txt.match(/[A-Za-zÄÖÜäöüßÀ-ÿ]/g) || []).length;
+    var isForeign = (ar + lat) >= 20 && (ar / Math.max(1, ar + lat)) < 0.32;
+    return { isForeign: isForeign, isLanguageLearning: dom === 'language', arabicRatio: ar / Math.max(1, ar + lat), defaultMode: isForeign ? (dom === 'language' ? 'hybrid_language' : 'hybrid_academic') : 'ar' };
+  }
+
+  function expCacheKey(lessonId, mode) {
+    var m = mode || ST.langMode || 'ar';
+    return String(lessonId || 'l_1') + '__' + m;
+  }
+  function wsCacheKey(lessonId, mode) {
+    var m = mode || ST.langMode || 'ar';
+    return String(lessonId || 'l_1') + '__' + m;
+  }
+
+  /* --- أدوات معالجة LaTeX وعزل الاتجاه LTR داخل HTML --- */
+  function repairLatex(str) {
+    if (typeof MathRender !== 'undefined' && MathRender.repairLatexString) {
+      return MathRender.repairLatexString(str);
+    }
+    return String(str == null ? '' : str);
+  }
+
+  function formatInlineWithMath(rawText, allowCites, extraFmt) {
+    var text = repairLatex(rawText);
+    function postText(escaped) {
+      var e = escaped;
+      if (typeof extraFmt === 'function') e = extraFmt(e);
+      if (allowCites) {
+        e = e.replace(/\[ص\.?\s*(\d+)\]/g, '<button type="button" class="bst-cite" onclick="BstJumpPage($1)">ص $1</button>');
+      }
+      return e;
+    }
+    if (typeof MathRender !== 'undefined' && MathRender.wrapMathHtml) {
+      return MathRender.wrapMathHtml(text, escHtml, { formatText: postText });
+    }
+    return postText(escHtml(text));
+  }
+
+  function applyMathNow(root) {
+    if (typeof MathRender !== 'undefined' && MathRender.renderIn) {
+      try { MathRender.renderIn(root || document.body); } catch (e) {}
+    }
   }
 
   async function getPdfJsLib() {
@@ -50,13 +181,14 @@
     if (secs.length) {
       var groups = [], map = {};
       secs.forEach(function (s, idx) {
-        var uName = String(s.unit || s.unitTitle || s.parentTitle || 'فهرس الكتاب').trim() || 'فهرس الكتاب';
+        var uName = cleanDisplayTitle(s.unit || s.unitTitle || s.parentTitle, null, null, 'فهرس الكتاب');
         if (!map[uName]) { map[uName] = { unit: uName, lessons: [] }; groups.push(map[uName]); }
         var sp = Math.max(1, Math.min(N, parseInt(s.startPage || s.start || s.page || 1, 10) || 1));
         var ep = Math.max(sp, Math.min(N, parseInt(s.endPage || s.end || sp, 10) || sp));
+        var cleanT = cleanDisplayTitle(s.title, sp, ep, 'القسم ' + (idx + 1) + ' (ص ' + sp + '–' + ep + ')');
         map[uName].lessons.push({
           id: s.id || ('l_' + (idx + 1)),
-          title: String(s.title || ('درس ' + (idx + 1))).trim(),
+          title: cleanT,
           startPage: sp,
           endPage: ep
         });
@@ -66,7 +198,8 @@
     var step = Math.max(8, Math.min(15, Math.ceil(N / Math.max(1, Math.ceil(N / 12)))));
     var lessons = [];
     for (var p = 1, k = 1; p <= N; p += step, k++) {
-      lessons.push({ id: 'l_' + k, title: 'القسم ' + k, startPage: p, endPage: Math.min(N, p + step - 1) });
+      var ep2 = Math.min(N, p + step - 1);
+      lessons.push({ id: 'l_' + k, title: 'القسم ' + k + ' (ص ' + p + '–' + ep2 + ')', startPage: p, endPage: ep2 });
     }
     return [{ unit: 'فهرس الكتاب', lessons: lessons }];
   }
@@ -74,8 +207,12 @@
   function flattenToc(toc) {
     var out = [];
     (toc || []).forEach(function (u) {
+      var uTitle = cleanDisplayTitle(u.unit, null, null, 'فهرس الكتاب');
       (u.lessons || []).forEach(function (l) {
-        out.push(Object.assign({ unit: u.unit || 'فهرس الكتاب' }, l));
+        out.push(Object.assign({}, l, {
+          unit: uTitle,
+          title: cleanDisplayTitle(l.title, l.startPage, l.endPage, 'قسم دراسي')
+        }));
       });
     });
     return out;
@@ -113,7 +250,9 @@
       if (rec && rec.text) txt = String(rec.text);
     }
     if (!txt && typeof BookStore !== 'undefined') {
-      txt = await BookStore.getPageText(ST.bookId, p).catch(function () { return ''; });
+      var bRec = await BookStore.getPageText(ST.bookId, p).catch(function () { return ''; });
+      if (typeof bRec === 'string') txt = bRec;
+      else if (bRec && bRec.text) txt = String(bRec.text);
     }
     if (!txt && ST.pdfBlob) {
       try {
@@ -133,14 +272,14 @@
   async function getRangeContextText(startP, endP, maxChars) {
     var s = Math.max(1, parseInt(startP, 10) || 1);
     var e = Math.min(ST.meta.totalPages || s, Math.max(s, parseInt(endP, 10) || s));
-    var cap = maxChars || 14000;
+    var cap = maxChars || 28000;
     var parts = [], used = 0;
     for (var p = s; p <= e; p++) {
       var t = await getPageText(p);
       if (!t) continue;
       var block = '[ص ' + p + ']\n' + t;
       if (used + block.length > cap) {
-        parts.push(block.slice(0, Math.max(200, cap - used)));
+        parts.push(block.slice(0, Math.max(400, cap - used)));
         break;
       }
       parts.push(block);
@@ -149,21 +288,25 @@
     return parts.join('\n\n');
   }
 
-  async function callTextFallbackAI(sys, userPrompt, jsonMode) {
+  /* --- استدعاء نصي مرن مع رفع سقف التوكنز والإكمال التلقائي عند البتر --- */
+  async function callTextFallbackAI(sys, userPrompt, jsonMode, opts) {
+    opts = opts || {};
     var gemKey = getLs('JMT_K_gemini');
     var groqKey = getLs('GROQ_API_KEY');
     var cerKey = getLs('JMT_K_cerebras');
     var orKey = getLs('JMT_K_openrouter');
+    var maxTok = Number(opts.maxOutputTokens) || (jsonMode ? 12288 : 16384);
     var errs = [];
 
     if (gemKey) {
-      var gModels = [getLs('JMT_M_gemini') || 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'].filter(function (m, i, a) { return m && a.indexOf(m) === i; });
+      var gModels = [getLs('JMT_M_gemini') || 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash']
+        .filter(function (m, i, a) { return m && a.indexOf(m) === i; });
       for (var i = 0; i < gModels.length; i++) {
         try {
           var payload = {
             system_instruction: { parts: [{ text: sys }] },
             contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-            generationConfig: { temperature: jsonMode ? 0.15 : 0.3 }
+            generationConfig: { temperature: jsonMode ? 0.15 : 0.3, maxOutputTokens: maxTok }
           };
           if (jsonMode) payload.generationConfig.responseMimeType = 'application/json';
           var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gModels[i]) + ':generateContent?key=' + encodeURIComponent(gemKey), {
@@ -171,7 +314,13 @@
           });
           var j = await r.json();
           if (r.ok && j.candidates && j.candidates[0] && j.candidates[0].content) {
-            return j.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join('\n').trim();
+            var cand = j.candidates[0];
+            var txt = cand.content.parts.map(function (p) { return p.text || ''; }).join('\n').trim();
+            if (!jsonMode && cand.finishReason === 'MAX_TOKENS' && !opts._isCont) {
+              var cont = await callTextFallbackAI(sys, 'أكمل مباشرة من حيث توقف النص التالي دون تكرار:\n\n' + txt.slice(-900), false, { maxOutputTokens: 8192, _isCont: true }).catch(function () { return ''; });
+              if (cont) txt += '\n' + cont;
+            }
+            return txt;
           }
           errs.push('Gemini: ' + ((j.error && j.error.message) || r.status));
         } catch (e) { errs.push('Gemini: ' + e.message); }
@@ -189,6 +338,7 @@
         var body = {
           model: pr.model,
           temperature: jsonMode ? 0.15 : 0.3,
+          max_tokens: Math.min(maxTok, 8192),
           messages: [{ role: 'system', content: sys }, { role: 'user', content: userPrompt }]
         };
         if (jsonMode) body.response_format = { type: 'json_object' };
@@ -199,7 +349,12 @@
         });
         var dj = await res.json();
         if (res.ok && dj.choices && dj.choices[0] && dj.choices[0].message) {
-          return String(dj.choices[0].message.content || '').trim();
+          var out = String(dj.choices[0].message.content || '').trim();
+          if (!jsonMode && dj.choices[0].finish_reason === 'length' && !opts._isCont) {
+            var cont2 = await callTextFallbackAI(sys, 'أكمل مباشرة من حيث توقف النص التالي دون تكرار:\n\n' + out.slice(-900), false, { maxOutputTokens: 4096, _isCont: true }).catch(function () { return ''; });
+            if (cont2) out += '\n' + cont2;
+          }
+          return out;
         }
         errs.push(pr.name + ': ' + ((dj.error && dj.error.message) || res.status));
       } catch (e) { errs.push(pr.name + ': ' + e.message); }
@@ -211,45 +366,54 @@
     throw new Error(errs.join(' | ') || 'فشل الاتصال بمحرك الذكاء الاصطناعي');
   }
 
+  /* محلل JSON محمي ضد تلف الشرطات المائلة وأوامر LaTeX */
   function parseJsonLoose(txt) {
-    var s = String(txt || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
-    try { return JSON.parse(s); } catch (e) {
-      var a = s.indexOf('{'), b = s.lastIndexOf('}');
-      if (a >= 0 && b > a) return JSON.parse(s.slice(a, b + 1));
-      throw e;
+    if (typeof BookAI !== 'undefined' && BookAI.safeParseJson) {
+      return BookAI.safeParseJson(txt);
+    }
+    var raw = String(txt || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+    var cleaned = (typeof MathRender !== 'undefined' && MathRender.sanitizeLatexJsonText) ? MathRender.sanitizeLatexJsonText(raw) : raw;
+    try { return JSON.parse(cleaned); } catch (e) {
+      try { return JSON.parse(raw); } catch (e2) {
+        var a = cleaned.indexOf('{'), b = cleaned.lastIndexOf('}');
+        if (a >= 0 && b > a) return JSON.parse(cleaned.slice(a, b + 1).replace(/,\s*([}\]])/g, '$1'));
+        throw e;
+      }
     }
   }
 
   async function ensureGeminiFileReady() {
     if (!ST.pdfBlob || typeof BookAI === 'undefined' || !BookAI.getGeminiKey || !BookAI.getGeminiKey()) return '';
     try {
-      var f = await BookAI.ensureUploaded(ST.pdfBlob, ST.meta.title, ST.meta.geminiFile);
-      if (f && f.uri) {
-        ST.meta.geminiFile = f;
-        if (typeof BookStore !== 'undefined') await BookStore.setMeta(ST.bookId, ST.meta);
-        return f.uri;
+      var fn = BookAI.ensureUploaded || BookAI.ensureFileUri;
+      if (BookAI.ensureUploaded) {
+        var f = await BookAI.ensureUploaded(ST.pdfBlob, ST.meta.title, ST.meta.geminiFile);
+        if (f && f.uri) {
+          ST.meta.geminiFile = f;
+          if (typeof BookStore !== 'undefined') await BookStore.setMeta(ST.bookId, ST.meta);
+          return f.uri;
+        }
+      } else if (fn) {
+        return await fn(ST.bookId, ST.pdfBlob, ST.meta, false);
       }
     } catch (e) {}
     return '';
   }
 
   function formatAcademicHtml(mdText) {
-    var s = escHtml(mdText || '');
-    s = s.replace(/```mermaid\s*\n([\s\S]*?)```/gi, function (_, code) {
-      return '<div class="jmt-mermaid">' + code.trim() + '</div>';
+    var src = repairLatex(mdText || '');
+    var s = formatInlineWithMath(src, true, function (t) {
+      var e = t;
+      e = e.replace(/```mermaid\s*\n([\s\S]*?)```/gi, function (_, code) {
+        return '<div class="jmt-mermaid">' + code.trim() + '</div>';
+      });
+      e = e.replace(/^### (.+)$/gm, '<h3>$1</h3>').replace(/^## (.+)$/gm, '<h2>$1</h2>').replace(/^# (.+)$/gm, '<h2>$1</h2>');
+      e = e.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      e = e.replace(/^\s*[-*]\s+(.+)$/gm, '<li>$1</li>').replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>').replace(/<\/ul>\s*<ul>/g, '');
+      e = e.replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>');
+      return e;
     });
-    s = s.replace(/^### (.+)$/gm, '<h3>$1</h3>').replace(/^## (.+)$/gm, '<h2>$1</h2>').replace(/^# (.+)$/gm, '<h2>$1</h2>');
-    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    s = s.replace(/^\s*[-*]\s+(.+)$/gm, '<li>$1</li>').replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>').replace(/<\/ul>\s*<ul>/g, '');
-    s = s.replace(/\[ص\.?\s*(\d+)\]/g, '<button type="button" class="bst-cite" onclick="BstJumpPage($1)">ص $1</button>');
-    s = s.replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>');
     return '<div class="bst-prose"><p>' + s + '</p></div>';
-  }
-
-  function applyMathNow(root) {
-    if (typeof MathRender !== 'undefined' && MathRender.renderIn) {
-      try { MathRender.renderIn(root || document.body); } catch (e) {}
-    }
   }
 
   function persistResume() {
@@ -281,7 +445,7 @@
     var rec = (typeof rfsList === 'function') ? rfsList().find(function (x) { return x.id === bookId; }) : null;
     if (!rec) return toast('الكتاب غير موجود');
     ST.bookId = bookId; ST.rec = rec; ST.pdfDoc = null; ST.pdfBlob = null;
-    stopPodcastNow(); ST.studyPage = 0; ST.pagesCache = {}; ST.wsData = null; ST.wsAnswers = {}; ST.wsGrades = {}; ST.selText = '';
+    stopPodcastNow(); ST.studyPage = 0; ST.pagesCache = {}; ST.wsData = null; ST.wsAnswers = {}; ST.wsGrades = {}; ST.selText = ''; ST.showLangOpts = false;
 
     var data = (rec.bookDataKey && typeof IDB !== 'undefined')
       ? await IDB.get(rec.bookDataKey, 'kv').catch(function () { return null; })
@@ -299,11 +463,19 @@
       id: bookId, title: rec.title, domain: rec.domain || (data && data.domain) || 'stem_math', totalPages: totalPages
     }, meta, { totalPages: totalPages });
 
-    ST.toc = (!staleCache && meta.toc && meta.toc.length) ? meta.toc : buildInitialToc(ST.data, totalPages);
+    /* تنظيف فوري لعناوين الفهرس حتى للكتب المفهرسة سابقاً */
+    var rawToc = (!staleCache && meta.toc && meta.toc.length) ? meta.toc : buildInitialToc(ST.data, totalPages);
+    ST.toc = cleanTocStructure(rawToc, totalPages);
     ST.meta.toc = ST.toc;
     if (staleCache && typeof BookStore !== 'undefined') {
       BookStore.setMeta(bookId, ST.meta);
     }
+
+    /* كشف تلقائي للغة ومنهجية التدريس (هجين للكتب الأجنبية وكتب تعلّم اللغات) */
+    var detected = detectLangFromLocalData(ST.data, rec);
+    ST.langInfo = meta.langInfo || detected;
+    if (!ST.meta.langInfo) ST.meta.langInfo = detected;
+    ST.langMode = ST.meta.studyLangMode || detected.defaultMode || 'ar';
 
     ST.flatLessons = flattenToc(ST.toc);
     ST.xray = ST.meta.xray || null;
@@ -315,6 +487,32 @@
 
     openOv('<div id="bst-root" class="bst-wrap"></div>');
     renderShell();
+  }
+
+  function renderLangModeBar() {
+    var info = ST.langInfo || { isForeign: false, isLanguageLearning: false };
+    var cur = ST.langMode || 'ar';
+    var isForeign = !!info.isForeign || cur !== 'ar';
+
+    if (!isForeign && !ST.showLangOpts) {
+      return '<div class="bsp-langbar">' +
+        '<span class="bsp-lang-badge">اللغة: عربي أصلي</span>' +
+        '<button type="button" class="bsp-chip" onclick="BstToggleLangOpts()">خيارات كتاب أجنبي / ترجمة</button>' +
+      '</div>';
+    }
+
+    var hybridId = info.isLanguageLearning ? 'hybrid_language' : 'hybrid_academic';
+    var hybridActive = cur === 'hybrid_academic' || cur === 'hybrid_language';
+    return '<div class="bsp-langbar">' +
+      '<span class="bsp-lang-badge">' + (info.isLanguageLearning ? 'كتاب تعلّم لغة' : (info.isForeign ? 'كتاب علمي أجنبي' : 'منهجية العرض')) + '</span>' +
+      '<div class="bsp-lang-pills">' +
+        '<button type="button" class="bsp-chip' + (hybridActive ? ' on' : '') + '" onclick="BstSetLangMode(\'' + hybridId + '\')">تدريس هجين (افتراضي)</button>' +
+        '<button type="button" class="bsp-chip' + (cur === 'bilingual' ? ' on' : '') + '" onclick="BstSetLangMode(\'bilingual\')">ترجمة مقابلة</button>' +
+        '<button type="button" class="bsp-chip' + (cur === 'translate' ? ' on' : '') + '" onclick="BstSetLangMode(\'translate\')">ترجمة عربية كاملة</button>' +
+        (hybridActive ? '<button type="button" class="bsp-chip" onclick="BstSetLangMode(\'' + (cur === 'hybrid_language' ? 'hybrid_academic' : 'hybrid_language') + '\')" title="تبديل نوع الهجين">' + (cur === 'hybrid_language' ? 'وضع: تعلّم لغة' : 'وضع: علمي') + '</button>' : '') +
+        (!info.isForeign ? '<button type="button" class="bsp-chip" onclick="BstSetLangMode(\'ar\')">عربي أصلي</button>' : '') +
+      '</div>' +
+    '</div>';
   }
 
   function renderShell() {
@@ -440,6 +638,16 @@
         var joined = pageStrings.join(' ').replace(/\s+/g, ' ').trim();
         ST.pagesCache[ST.page] = joined;
         if (typeof BookStore !== 'undefined') BookStore.setPageText(ST.bookId, ST.page, joined);
+        /* إعادة تقييم لغة الكتاب تلقائياً إذا كانت النصوص غير مستخرجة مسبقاً */
+        if (!ST.meta.studyLangMode && !ST.meta.langAutoChecked) {
+          ST.meta.langAutoChecked = true;
+          var info = detectLangFromLocalData({ pages: [{ text: joined }] }, ST.rec);
+          if (info.isForeign) {
+            ST.langInfo = info;
+            ST.meta.langInfo = info;
+            ST.langMode = info.defaultMode;
+          }
+        }
       }
     } catch (e) {
       var errTxt = await getPageText(ST.page);
@@ -454,7 +662,9 @@
 
   function renderLessonBarHtml() {
     var opts = ST.flatLessons.map(function (l, idx) {
-      return '<option value="' + idx + '"' + (idx === ST.lessonIdx ? ' selected' : '') + '>' + escHtml((idx + 1) + '. ' + l.title + ' (ص ' + l.startPage + '–' + l.endPage + ')') + '</option>';
+      var t = cleanDisplayTitle(l.title, l.startPage, l.endPage, 'القسم ' + (idx + 1));
+      var rngSuffix = /\(ص\s*\d+/.test(t) ? '' : (' (ص ' + l.startPage + '–' + l.endPage + ')');
+      return '<option value="' + idx + '"' + (idx === ST.lessonIdx ? ' selected' : '') + '>' + escHtml((idx + 1) + '. ' + t + rngSuffix) + '</option>';
     }).join('');
     return '<div class="bst-lbar">' +
       '<button type="button" onclick="BstStepLesson(-1)" aria-label="الدرس السابق">‹</button>' +
@@ -468,12 +678,14 @@
     if (!st) return;
     var flatIdx = 0;
     st.innerHTML = (ST.toc || []).map(function (u) {
-      return '<div class="bst-toc-u"><div class="bst-toc-uh">' + escHtml(u.unit || 'فهرس الكتاب') + ' (' + (u.lessons ? u.lessons.length : 0) + ')</div>' +
+      var uTitle = cleanDisplayTitle(u.unit, null, null, 'فهرس الكتاب');
+      return '<div class="bst-toc-u"><div class="bst-toc-uh">' + escHtml(uTitle) + ' (' + (u.lessons ? u.lessons.length : 0) + ')</div>' +
         (u.lessons || []).map(function (l) {
           var idx = flatIdx++;
           var isCur = idx === ST.lessonIdx;
+          var lTitle = cleanDisplayTitle(l.title, l.startPage, l.endPage, 'القسم ' + (idx + 1));
           return '<div class="bst-toc-l' + (isCur ? ' cur' : '') + '" onclick="BstOpenLesson(' + idx + ',\'study\')">' +
-            '<div style="flex:1;min-width:0"><b style="display:block;font-size:13px;color:#f8fafc">' + escHtml(l.title) + '</b>' +
+            '<div style="flex:1;min-width:0"><b style="display:block;font-size:13px;color:#f8fafc;white-space:normal;line-height:1.5">' + escHtml(lTitle) + '</b>' +
             '<small style="color:#94a3b8;font-size:11px">ص ' + l.startPage + ' – ' + l.endPage + '</small></div>' +
             '<button type="button" class="bst-cite" onclick="event.stopPropagation();BstJumpPage(' + l.startPage + ')">اقرأ</button>' +
             '<button type="button" class="bst-cite" onclick="event.stopPropagation();BstOpenLesson(' + idx + ',\'worksheet\')">أسئلة</button>' +
@@ -482,36 +694,53 @@
     }).join('');
   }
 
+  /* --- تقسيم صفحات الشرح بشكل ديناميكي دون فرض سقف 4 صفحات --- */
   function splitStudyIntoPages(rawText) {
     var txt = String(rawText || '').trim();
     if (!txt) return { pages: [], podcast: '' };
-    var pod = '';
-    var pm = /\[PODCAST\]([\s\S]*?)\[\/PODCAST\]/i.exec(txt);
-    if (pm) {
-      pod = pm[1].trim();
-      txt = txt.replace(pm[0], '').trim();
-    }
+    var podParts = [];
+    txt = txt.replace(/\[PODCAST\]([\s\S]*?)\[\/PODCAST\]/gi, function (_, inner) {
+      if (inner && inner.trim()) podParts.push(inner.trim());
+      return '';
+    }).trim();
+
     var rawPages = txt.split(/\n\s*-{3,}\s*PAGE[^\n]*-{0,3}\s*\n/i).map(function (x) { return x.trim(); }).filter(Boolean);
-    if (rawPages.length <= 1) {
+    var outPages = [];
+    if (rawPages.length >= 2) {
+      rawPages.forEach(function (pg) {
+        if (pg.length > 3600) {
+          var sub = pg.split(/(?=^##\s+)/m).map(function (x) { return x.trim(); }).filter(Boolean);
+          if (sub.length >= 2) {
+            var buf = '';
+            sub.forEach(function (sec) {
+              if (buf && (buf.length + sec.length) > 2200) { outPages.push(buf.trim()); buf = sec; }
+              else buf = buf ? (buf + '\n\n' + sec) : sec;
+            });
+            if (buf.trim()) outPages.push(buf.trim());
+            return;
+          }
+        }
+        outPages.push(pg);
+      });
+    } else {
       var byH2 = txt.split(/(?=^##\s+)/m).map(function (x) { return x.trim(); }).filter(Boolean);
       if (byH2.length >= 2) {
-        rawPages = [];
-        var buf = '';
+        var b = '';
         byH2.forEach(function (sec) {
-          if (buf && (buf.length + sec.length) > 1350) { rawPages.push(buf.trim()); buf = sec; }
-          else buf = buf ? (buf + '\n\n' + sec) : sec;
+          if (b && (b.length + sec.length) > 1900) { outPages.push(b.trim()); b = sec; }
+          else b = b ? (b + '\n\n' + sec) : sec;
         });
-        if (buf.trim()) rawPages.push(buf.trim());
+        if (b.trim()) outPages.push(b.trim());
       } else {
-        rawPages = [txt];
+        outPages = [txt];
       }
     }
-    return { pages: rawPages, podcast: pod };
+    return { pages: outPages, podcast: podParts.join('\n\n') };
   }
 
   function formatStudyPageHtml(mdText) {
     ST.studyNotes = [];
-    var src = String(mdText || '').trim();
+    var src = repairLatex(String(mdText || '').trim());
     var maths = [];
     src = src.replace(/\$\$([\s\S]*?)\$\$|\\\[([\s\S]*?)\\\]/g, function (m) {
       var id = maths.length;
@@ -530,20 +759,20 @@
     function closeUl() { if (inUl) { out.push('</ul>'); inUl = false; } }
 
     function inlineFmt(t) {
-      var e = escHtml(t);
-      e = e.replace(/==([^\n=]{2,160})==/g, '<mark class="bsp-hl-y">$1</mark>');
-      e = e.replace(/!!([^\n!]{2,200})!!/g, '<mark class="bsp-hl-r">$1</mark>');
-      e = e.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-      e = e.replace(/\[ص\.?\s*(\d+)\]/g, '<button type="button" class="bst-cite" onclick="BstJumpPage($1)">ص $1</button>');
-      e = e.replace(/@@BSPMATH_(\d+)@@/g, function (_, k) { return escHtml(maths[parseInt(k, 10)] || ''); });
-      return e;
+      var restored = String(t || '').replace(/@@BSPMATH_(\d+)@@/g, function (_, k) { return maths[parseInt(k, 10)] || ''; });
+      return formatInlineWithMath(restored, true, function (e) {
+        return e
+          .replace(/==([^\n=]{2,200})==/g, '<mark class="bsp-hl-y">$1</mark>')
+          .replace(/!!([^\n!]{2,220})!!/g, '<mark class="bsp-hl-r">$1</mark>')
+          .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      });
     }
 
     for (var i = 0; i < lines.length; i++) {
       var ln = lines[i].trim();
       if (!ln) { closeUl(); continue; }
       var mm = /^@@BSPMATH_(\d+)@@$/.exec(ln);
-      if (mm) { closeUl(); out.push('<div class="bp-math-box">' + escHtml(maths[parseInt(mm[1], 10)]) + '</div>'); continue; }
+      if (mm) { closeUl(); out.push('<div class="bp-math-box" dir="ltr">' + escHtml(maths[parseInt(mm[1], 10)]) + '</div>'); continue; }
       var bm = /^@@BSPBOX_(\d+)@@$/.exec(ln);
       if (bm) {
         closeUl();
@@ -579,12 +808,14 @@
     return '<div class="bsp-prose" style="--bsp-fs:' + (ST.studyFs || 15) + 'px">' + out.join('') + '</div>';
   }
 
+  /* ============================================================================
+     البودكاست الصوتي الحقيقي عبر GeminiTTS — منع التراجع الصامت لصوت المتصفح
+  ============================================================================ */
   function cleanTextForPodcast(t) {
-    return String(t || '')
-      .replace(/\$\$[\s\S]*?\$\$/g, ' معادلة ')
-      .replace(/\\\[[\s\S]*?\\\]/g, ' معادلة ')
-      .replace(/\$[^$\n]{1,200}\$/g, ' معادلة ')
-      .replace(/\\[a-zA-Z]+/g, ' ')
+    var base = (typeof MathRender !== 'undefined' && MathRender.stripLatexForSpeech)
+      ? MathRender.stripLatexForSpeech(t)
+      : String(t || '');
+    return base
       .replace(/-{3,}\s*PAGE[^\n]*-{0,3}/gi, ' . ننتقل الآن إلى الصفحة التالية . ')
       .replace(/\[\/?(انتبه|امتحاني|احفظ|سجل_سؤال|PODCAST)\]/gi, ' ')
       .replace(/\[ص\.?\s*(\d+)\]/g, ' في صفحة $1 ')
@@ -593,36 +824,359 @@
       .trim();
   }
 
+  function fmtPodSec(sec) {
+    var s = Math.max(0, Math.floor(Number(sec) || 0));
+    var m = Math.floor(s / 60);
+    return m + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
+  }
+
+  function getPodcastStatusHtml() {
+    var cfg = (typeof GeminiTTS !== 'undefined' && GeminiTTS.getConfig) ? GeminiTTS.getConfig() : { model: 'gemini-3.8-flash-lite-tts', voice: 'Charon' };
+    var info = (typeof GeminiTTS !== 'undefined' && GeminiTTS.statusInfo) ? GeminiTTS.statusInfo() : { ready: false, mode: 'fallback' };
+    var speeds = [0.8, 1.0, 1.25, 1.5];
+    var errHtml = ST.podError
+      ? '<div id="bsp-pod-err" class="bsp-pod-err">' +
+          '<div class="bsp-pod-err-txt"><b>⚠ تعذّر تشغيل GeminiTTS:</b> ' + escHtml(ST.podError) +
+          (ST.podErrorDetail ? '<div class="bsp-pod-err-det">' + escHtml(ST.podErrorDetail) + '</div>' : '') + '</div>' +
+          '<div class="bsp-pod-err-acts">' +
+            '<button type="button" class="bsp-chip prim" onclick="BstOpenVoiceSettings()">إعدادات الصوت والمفتاح</button>' +
+            '<button type="button" class="bsp-chip" onclick="BstTogglePodcast()">إعادة المحاولة</button>' +
+            '<button type="button" class="bsp-chip" onclick="BstPlayPodcastBrowserManual()">تشغيل بصوت المتصفح (أوفلاين)</button>' +
+          '</div>' +
+        '</div>'
+      : '';
+
+    var spinHtml = ST.podGenerating
+      ? '<span class="bsp-pod-spin" aria-hidden="true"></span>'
+      : ((ST.podPlaying && !ST.podPaused) ? '⏸' : '▶');
+
+    var subLine = ST.podStatusMsg || (
+      ST.podGenerating ? ('جارٍ توليد الصوت عبر GeminiTTS (' + cfg.voice + ')…')
+      : (ST.podPlaying && !ST.podPaused ? ((ST.podUsingBrowser ? 'صوت المتصفح (اختيار يدوي) · ' : 'GeminiTTS (' + (ST.podVoice || cfg.voice) + ') · ') + 'مقطع ' + Math.min(ST.podChunkIdx + 1, Math.max(1, ST.podChunks.length)) + '/' + Math.max(1, ST.podChunks.length))
+      : (ST.podPaused ? ('متوقف مؤقتاً عند ' + fmtPodSec(ST.podCurSec) + ' · مقطع ' + (ST.podChunkIdx + 1) + '/' + Math.max(1, ST.podChunks.length))
+      : (info.ready ? ('جاهز · GeminiTTS · ' + cfg.voice + ' (' + cfg.model.replace('gemini-', '') + ')') : 'GeminiTTS غير مُعدّ — أضف المفتاح من الإعدادات')))
+    );
+
+    return '<div id="bsp-pod-bar" class="bsp-pod' + (ST.podPlaying && !ST.podPaused ? ' playing' : '') + (ST.podGenerating ? ' loading' : '') + '">' +
+      '<div class="bsp-pod-top">' +
+        '<button id="bsp-pod-play" type="button" class="bsp-pod-btn" onclick="BstTogglePodcast()" aria-label="تشغيل البودكاست">' + spinHtml + '</button>' +
+        '<div class="bsp-pod-info">' +
+          '<b>🎙️ بودكاست الدرس الصوتي <span class="bsp-pod-eng">' + (ST.podUsingBrowser ? 'متصفح' : 'GeminiTTS') + '</span></b>' +
+          '<small id="bsp-pod-st">' + escHtml(subLine) + '</small>' +
+        '</div>' +
+        '<button type="button" class="bsp-chip" onclick="BstStopPodcast()">إيقاف</button>' +
+      '</div>' +
+      '<div class="bsp-pod-prog-row">' +
+        '<div class="bsp-pod-prog"><i id="bsp-pod-fill" style="width:' + Math.max(0, Math.min(100, ST.podProgPct || 0)) + '%"></i></div>' +
+        '<span id="bsp-pod-time" class="bsp-pod-time">' + fmtPodSec(ST.podCurSec) + (ST.podDurSec > 0 ? (' / ' + fmtPodSec(ST.podDurSec)) : '') + '</span>' +
+      '</div>' +
+      '<div class="bsp-pod-speeds">' +
+        speeds.map(function (sp) {
+          return '<button type="button" class="bsp-spd' + (Math.abs(ST.podRate - sp) < 0.01 ? ' on' : '') + '" onclick="BstSetPodRate(' + sp + ')">' + sp + 'x</button>';
+        }).join('') +
+        '<button type="button" class="bsp-spd bsp-spd-set" onclick="BstOpenVoiceSettings()">⚙ الصوت</button>' +
+      '</div>' +
+      errHtml +
+    '</div>';
+  }
+
   function updatePodUi() {
+    var wrap = document.getElementById('bsp-pod-slot');
+    if (wrap) {
+      wrap.innerHTML = getPodcastStatusHtml();
+      return;
+    }
     var bar = document.getElementById('bsp-pod-bar');
     var btn = document.getElementById('bsp-pod-play');
     var st = document.getElementById('bsp-pod-st');
-    if (bar) bar.classList.toggle('playing', !!(ST.podPlaying && !ST.podPaused));
-    if (btn) btn.textContent = (ST.podPlaying && !ST.podPaused) ? '⏸' : '▶';
-    if (st) {
-      if (ST.podPlaying && !ST.podPaused) {
-        st.textContent = 'جارٍ الشرح الصوتي (' + Math.min(ST.podChunkIdx + 1, Math.max(1, ST.podChunks.length)) + ' / ' + Math.max(1, ST.podChunks.length) + ')…';
-      } else if (ST.podPaused) {
-        st.textContent = 'متوقف مؤقتاً عند المقطع ' + (ST.podChunkIdx + 1) + ' من ' + Math.max(1, ST.podChunks.length);
-      } else {
-        st.textContent = 'استمع للشرح والملاحظات أثناء التصفح';
-      }
+    var fill = document.getElementById('bsp-pod-fill');
+    var tm = document.getElementById('bsp-pod-time');
+    if (bar) {
+      bar.classList.toggle('playing', !!(ST.podPlaying && !ST.podPaused));
+      bar.classList.toggle('loading', !!ST.podGenerating);
     }
+    if (btn) btn.innerHTML = ST.podGenerating ? '<span class="bsp-pod-spin"></span>' : ((ST.podPlaying && !ST.podPaused) ? '⏸' : '▶');
+    if (st && ST.podStatusMsg) st.textContent = ST.podStatusMsg;
+    if (fill) fill.style.width = Math.max(0, Math.min(100, ST.podProgPct || 0)) + '%';
+    if (tm) tm.textContent = fmtPodSec(ST.podCurSec) + (ST.podDurSec > 0 ? (' / ' + fmtPodSec(ST.podDurSec)) : '');
   }
 
-  function stopPodcastNow() {
+  function stopPodcastNow(keepError) {
     ST.podToken++;
     ST.podPlaying = false;
     ST.podPaused = false;
+    ST.podGenerating = false;
+    ST.podUsingBrowser = false;
     ST.podChunkIdx = 0;
+    ST.podProgPct = 0;
+    ST.podCurSec = 0;
+    ST.podDurSec = 0;
+    ST.podStatusMsg = '';
+    if (!keepError) { ST.podError = ''; ST.podErrorDetail = ''; }
+    try { if (typeof GeminiTTS !== 'undefined' && GeminiTTS.stop) GeminiTTS.stop(); } catch (e) {}
     try { if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); } catch (e) {}
     updatePodUi();
   }
 
-  async function callGeminiNativeStudy(fileUri, sysPrompt, userPrompt) {
+  function describeTtsError(err) {
+    var msg = String((err && err.message) || err || '').trim();
+    if (/NO_GEMINI_KEY|لا يوجد مفتاح|not-configured/i.test(msg)) {
+      return { title: 'مفتاح Gemini غير مضاف أو البوابة السحابية غير مفعّلة', detail: 'أضف مفتاح Gemini (Google AI Studio) في إعدادات الصوت أو فعّل ai-gateway.' };
+    }
+    if (/401|403|API_KEY_INVALID|permission/i.test(msg)) {
+      return { title: 'مفتاح Gemini مرفوض أو لا يملك صلاحية TTS', detail: msg };
+    }
+    if (/429|quota|rate/i.test(msg)) {
+      return { title: 'تجاوزت حصة الاستخدام المؤقتة في Gemini (429)', detail: 'انتظر دقيقة ثم أعد المحاولة أو جرّب نموذج Flash-Lite.' };
+    }
+    if (/abort|timeout|مهلة/i.test(msg)) {
+      return { title: 'انتهت مهلة توليد الصوت عبر GeminiTTS', detail: 'تحقق من استقرار الإنترنت أو VPN ثم أعد المحاولة.' };
+    }
+    if (/Failed to fetch|NetworkError|network/i.test(msg)) {
+      return { title: 'تعذّر الوصول إلى خادم Gemini', detail: 'تحقق من اتصال الإنترنت أو VPN أو فعّل بوابة ai-gateway.' };
+    }
+    return { title: msg || 'فشل توليد الصوت عبر GeminiTTS', detail: 'لم يتم التحويل تلقائياً لصوت المتصفح.' };
+  }
+
+  async function runGeminiPodcastFromChunk(startIdx) {
+    if (typeof GeminiTTS === 'undefined') {
+      ST.podError = 'محرك GeminiTTS غير محمّل في التطبيق';
+      ST.podErrorDetail = 'أعد تحميل التطبيق أو حدّث الكاش من الإعدادات.';
+      updatePodUi();
+      return;
+    }
+    var cfg = GeminiTTS.getConfig();
+    var tok = ++ST.podToken;
+    var hasLatin = /[A-Za-z]{3,}/.test(ST.podScript);
+    var stylePrompt = (typeof GEMINI_TTS_STYLES !== 'undefined' && GEMINI_TTS_STYLES[cfg.styleKey])
+      ? GEMINI_TTS_STYLES[cfg.styleKey].prompt
+      : 'Speak in clear, articulate Modern Standard Arabic like a calm university professor.';
+    if (hasLatin && stylePrompt) {
+      stylePrompt += ' Pronounce embedded foreign terms and sentences accurately in their original language.';
+    }
+
+    ST.podError = ''; ST.podErrorDetail = '';
+    ST.podUsingBrowser = false;
+    ST.podVoice = cfg.voice;
+    ST.podModel = cfg.model;
+    ST.podChunkIdx = Math.max(0, startIdx || 0);
+
+    async function playIdx(idx) {
+      if (tok !== ST.podToken) return;
+      if (idx >= ST.podChunks.length) {
+        stopPodcastNow();
+        ST.podStatusMsg = 'اكتمل تشغيل بودكاست الدرس ✓';
+        updatePodUi();
+        return;
+      }
+      ST.podChunkIdx = idx;
+      ST.podGenerating = true;
+      ST.podPlaying = true;
+      ST.podPaused = false;
+      ST.podStatusMsg = 'جارٍ توليد الصوت عبر GeminiTTS (مقطع ' + (idx + 1) + ' من ' + ST.podChunks.length + ' · صوت ' + cfg.voice + ')…';
+      ST.podProgPct = Math.round((idx / Math.max(1, ST.podChunks.length)) * 100);
+      updatePodUi();
+
+      try {
+        var res = await GeminiTTS.synthesizeToBlob(ST.podChunks[idx], {
+          model: cfg.model,
+          voice: cfg.voice,
+          voice2: cfg.voice2,
+          styleKey: cfg.styleKey,
+          stylePrompt: stylePrompt,
+          maxLen: Math.max(2200, ST.podChunks[idx].length + 40),
+          timeoutMs: 45000
+        });
+        if (tok !== ST.podToken) return;
+        ST.podGenerating = false;
+        ST.podModel = res.model || cfg.model;
+        ST.podStatusMsg = 'GeminiTTS · ' + cfg.voice + ' · مقطع ' + (idx + 1) + ' من ' + ST.podChunks.length + (res.cached ? ' (محفوظ)' : '');
+        updatePodUi();
+
+        GeminiTTS.playBlobAtTime(res.blob, {
+          rate: ST.podRate || 1.0,
+          onTimeUpdate: function (cur, dur) {
+            if (tok !== ST.podToken) return;
+            ST.podCurSec = cur;
+            ST.podDurSec = dur;
+            var frac = dur > 0 ? Math.min(1, cur / dur) : 0;
+            ST.podProgPct = Math.round(((idx + frac) / Math.max(1, ST.podChunks.length)) * 100);
+            var fill = document.getElementById('bsp-pod-fill');
+            var tm = document.getElementById('bsp-pod-time');
+            if (fill) fill.style.width = ST.podProgPct + '%';
+            if (tm) tm.textContent = fmtPodSec(cur) + (dur > 0 ? (' / ' + fmtPodSec(dur)) : '');
+          }
+        }, function (ok) {
+          if (tok !== ST.podToken) return;
+          if (!ok) {
+            stopPodcastNow(true);
+            ST.podError = 'تعذّر تشغيل المقطع الصوتي في هذا المتصفح';
+            ST.podErrorDetail = 'تأكد من عدم كتم الصوت ومن إذن التشغيل التلقائي ثم أعد المحاولة.';
+            updatePodUi();
+            return;
+          }
+          playIdx(idx + 1);
+        });
+      } catch (err) {
+        if (tok !== ST.podToken) return;
+        var desc = describeTtsError(err);
+        stopPodcastNow(true);
+        ST.podError = desc.title;
+        ST.podErrorDetail = desc.detail;
+        updatePodUi();
+      }
+    }
+
+    await playIdx(ST.podChunkIdx);
+  }
+
+  /* تشغيل يدوي بصوت المتصفح فقط عند نقر المستخدم الصريح */
+  function runManualBrowserPodcast() {
+    if (typeof speechSynthesis === 'undefined') return toast('المتصفح لا يدعم القراءة الصوتية');
+    var script = cleanTextForPodcast(ST.podScript);
+    if (!script) return toast('ولّد صفحات الشرح أولاً لتشغيل البودكاست');
+    stopPodcastNow();
+    ST.podChunks = (script.match(/[^.،؛!?\n]{1,200}[.،؛!?\n]?/g) || [script]).map(function (c) { return c.trim(); }).filter(Boolean);
+    ST.podChunkIdx = 0;
+    ST.podUsingBrowser = true;
+    ST.podPlaying = true;
+    ST.podPaused = false;
+    var tok = ++ST.podToken;
+    var voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
+    var arVoice = voices.find(function (v) { return /^ar/i.test(v.lang || ''); }) || null;
+    updatePodUi();
+
+    function speakNext() {
+      if (tok !== ST.podToken || !ST.podPlaying || !ST.podUsingBrowser) return;
+      if (ST.podChunkIdx >= ST.podChunks.length) { stopPodcastNow(); return; }
+      ST.podProgPct = Math.round((ST.podChunkIdx / Math.max(1, ST.podChunks.length)) * 100);
+      ST.podStatusMsg = 'صوت المتصفح (يدوي) · مقطع ' + (ST.podChunkIdx + 1) + ' من ' + ST.podChunks.length;
+      updatePodUi();
+      var u = new SpeechSynthesisUtterance(ST.podChunks[ST.podChunkIdx].trim());
+      u.lang = (arVoice && arVoice.lang) || 'ar-SA';
+      if (arVoice) u.voice = arVoice;
+      u.rate = ST.podRate || 1.0;
+      u.onend = function () { if (tok === ST.podToken) { ST.podChunkIdx++; speakNext(); } };
+      u.onerror = function () { if (tok === ST.podToken) stopPodcastNow(); };
+      speechSynthesis.speak(u);
+    }
+    speakNext();
+  }
+
+  global.BstPlayPodcastBrowserManual = function () {
+    runManualBrowserPodcast();
+  };
+
+  global.BstOpenVoiceSettings = function () {
+    stopPodcastNow();
+    persistResume();
+    forceCloseOv();
+    if (typeof global.JMT_SET_TAB !== 'undefined') global.JMT_SET_TAB = 'ai';
+    if (typeof go === 'function') go('set');
+    setTimeout(function () {
+      var el = document.getElementById('jm-gem-card') || document.getElementById('jm-tts-st');
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 180);
+  };
+
+  global.BstStopPodcast = function () { stopPodcastNow(); };
+
+  global.BstSetPodRate = function (rate) {
+    ST.podRate = Math.max(0.5, Math.min(2.0, Number(rate) || 1.0));
+    if (ST.podUsingBrowser && ST.podPlaying && !ST.podPaused) {
+      try { if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); } catch (e) {}
+      var idx = ST.podChunkIdx;
+      ST.podToken++;
+      var tok = ST.podToken;
+      ST.podChunkIdx = idx;
+      var voices = (typeof speechSynthesis !== 'undefined' && speechSynthesis.getVoices) ? speechSynthesis.getVoices() : [];
+      var arVoice = voices.find(function (v) { return /^ar/i.test(v.lang || ''); }) || null;
+      (function next() {
+        if (tok !== ST.podToken || !ST.podPlaying) return;
+        if (ST.podChunkIdx >= ST.podChunks.length) { stopPodcastNow(); return; }
+        var u = new SpeechSynthesisUtterance(ST.podChunks[ST.podChunkIdx].trim());
+        u.lang = (arVoice && arVoice.lang) || 'ar-SA';
+        if (arVoice) u.voice = arVoice;
+        u.rate = ST.podRate;
+        u.onend = function () { if (tok === ST.podToken) { ST.podChunkIdx++; next(); } };
+        u.onerror = function () { if (tok === ST.podToken) stopPodcastNow(); };
+        speechSynthesis.speak(u);
+      })();
+    } else if (typeof GeminiTTS !== 'undefined' && GeminiTTS.setPlaybackRate) {
+      GeminiTTS.setPlaybackRate(ST.podRate);
+    }
+    updatePodUi();
+  };
+
+  global.BstPodSpeed = function () {
+    var rates = [0.8, 1.0, 1.25, 1.5];
+    var i = rates.indexOf(ST.podRate);
+    global.BstSetPodRate(rates[(i + 1) % rates.length]);
+  };
+
+  global.BstTogglePodcast = function () {
+    if (ST.podGenerating) {
+      stopPodcastNow();
+      return;
+    }
+    /* إيقاف مؤقت / استئناف حقيقي دون إعادة من البداية */
+    if (ST.podPlaying && !ST.podPaused) {
+      if (ST.podUsingBrowser) {
+        ST.podToken++;
+        ST.podPaused = true;
+        try { if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); } catch (e) {}
+      } else if (typeof GeminiTTS !== 'undefined' && GeminiTTS.pause) {
+        var ps = GeminiTTS.pause();
+        ST.podCurSec = ps.currentTime || ST.podCurSec;
+        ST.podDurSec = ps.duration || ST.podDurSec;
+        ST.podPaused = true;
+      }
+      ST.podStatusMsg = 'متوقف مؤقتاً عند ' + fmtPodSec(ST.podCurSec);
+      updatePodUi();
+      return;
+    }
+    if (ST.podPlaying && ST.podPaused) {
+      if (ST.podUsingBrowser) {
+        ST.podPaused = false;
+        global.BstSetPodRate(ST.podRate);
+        return;
+      }
+      if (typeof GeminiTTS !== 'undefined' && GeminiTTS.resume && GeminiTTS.resume()) {
+        ST.podPaused = false;
+        ST.podStatusMsg = 'GeminiTTS · ' + (ST.podVoice || 'Charon') + ' · مقطع ' + (ST.podChunkIdx + 1) + ' من ' + Math.max(1, ST.podChunks.length);
+        updatePodUi();
+        return;
+      }
+      runGeminiPodcastFromChunk(ST.podChunkIdx);
+      return;
+    }
+
+    var script = cleanTextForPodcast(ST.podScript);
+    if (!script) return toast('ولّد صفحات الشرح أولاً لتشغيل البودكاست');
+
+    /* التحقق الصريح من GeminiTTS — منع التراجع الصامت لصوت المتصفح */
+    if (typeof GeminiTTS === 'undefined' || !GeminiTTS.isActive || !GeminiTTS.isActive()) {
+      var cfg = (typeof GeminiTTS !== 'undefined' && GeminiTTS.getConfig) ? GeminiTTS.getConfig() : { engine: 'gemini' };
+      ST.podError = cfg.engine === 'browser'
+        ? 'محرك الصوت مضبوط حالياً على «صوت المتصفح» في الإعدادات'
+        : 'مفتاح Gemini غير مضاف والبوابة السحابية (ai-gateway) غير مفعّلة';
+      ST.podErrorDetail = cfg.engine === 'browser'
+        ? 'اختر «أصوات Gemini الحديثة» في الإعدادات لتشغيل البودكاست بأصوات Gemini، أو اضغط الزر أدناه لتشغيل صوت المتصفح يدوياً.'
+        : 'أضف مفتاح Gemini (Google AI Studio) من زر الإعدادات أدناه، أو اضغط يدوياً للتشغيل بصوت المتصفح أوفلاين.';
+      updatePodUi();
+      return;
+    }
+
+    ST.podChunks = GeminiTTS.splitTextIntoChunks ? GeminiTTS.splitTextIntoChunks(script, 1400) : [script];
+    runGeminiPodcastFromChunk(0);
+  };
+
+  /* --- الشرح الأكاديمي الديناميكي متعدد الدفعات (بدون سقف 4 صفحات!) --- */
+  async function callGeminiNativeStudy(fileUri, sysPrompt, userPrompt, maxOut) {
     var gemKey = getLs('JMT_K_gemini');
     if (!gemKey || !fileUri) return '';
-    var gModels = [getLs('JMT_M_gemini') || 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'].filter(function (m, i, a) { return m && a.indexOf(m) === i; });
+    var gModels = [getLs('JMT_M_gemini') || 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash']
+      .filter(function (m, i, a) { return m && a.indexOf(m) === i; });
     for (var i = 0; i < gModels.length; i++) {
       try {
         var payload = {
@@ -631,34 +1185,97 @@
             { file_data: { mime_type: 'application/pdf', file_uri: fileUri } },
             { text: userPrompt }
           ]}],
-          generationConfig: { temperature: 0.3 }
+          generationConfig: { temperature: 0.28, maxOutputTokens: Number(maxOut) || 16384 }
         };
         var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gModels[i]) + ':generateContent?key=' + encodeURIComponent(gemKey), {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
         });
         var j = await r.json();
         if (r.ok && j.candidates && j.candidates[0] && j.candidates[0].content) {
-          return j.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join('\n').trim();
+          var cand = j.candidates[0];
+          var txt = cand.content.parts.map(function (p) { return p.text || ''; }).join('\n').trim();
+          if (cand.finishReason === 'MAX_TOKENS') {
+            var contPayload = {
+              system_instruction: { parts: [{ text: sysPrompt }] },
+              contents: [
+                { role: 'user', parts: [{ file_data: { mime_type: 'application/pdf', file_uri: fileUri } }, { text: userPrompt }] },
+                { role: 'model', parts: [{ text: txt }] },
+                { role: 'user', parts: [{ text: 'أكمل الشرح مباشرة من حيث توقف دون إعادة ما سبق ودون اختصار.' }] }
+              ],
+              generationConfig: { temperature: 0.25, maxOutputTokens: 12288 }
+            };
+            var cr = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gModels[i]) + ':generateContent?key=' + encodeURIComponent(gemKey), {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(contPayload)
+            });
+            var cj = await cr.json().catch(function () { return {}; });
+            if (cr.ok && cj.candidates && cj.candidates[0] && cj.candidates[0].content) {
+              txt += '\n' + cj.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join('\n').trim();
+            }
+          }
+          return txt;
         }
       } catch (e) {}
     }
     return '';
   }
 
+  function buildStudySysPrompt(langMode, chunkStart, chunkEnd, isLastChunk, totalChunks) {
+    var lm = getLangModeInfo(langMode);
+    var span = Math.max(1, chunkEnd - chunkStart + 1);
+    var minPages = Math.max(2, span);
+    return 'أنت محاضر جامعي ومصمم مذكرات أكاديمية شاملة. التزم بالصياغة العلمية المباشرة دون مقدمات ترحيبية أو تمثيل.\n' +
+      lm.promptRule + '\n' +
+      'قواعد التغطية والتنسيق الإلزامية:\n' +
+      '1. لا يوجد أي سقف ثابت من 4 صفحات! اشرح محتوى الصفحات ص ' + chunkStart + ' إلى ص ' + chunkEnd + ' شرحاً وافياً وعميقاً يتناسب طردياً مع كثافة المادة (على الأقل ' + minPages + ' صفحات شرح منظمة لهذه الدفعة إن كانت المادة غنية). غطِّ كل فقرة، تعريف، قانون، جدول، معادلة، مثال، وتصنيف دون إسقاط أي تفصيل علمي مهم.\n' +
+      '2. افصل بين كل صفحة شرح والتي تليها بسطر يحتوي فقط على: ---PAGE---\n' +
+      '3. ابدأ كل صفحة بعنوان رئيسي ## واشرح بتسلسل منطقي مع توثيق كل فكرة بـ [ص X].\n' +
+      '4. اكتب جميع المعادلات الرياضية داخل $...$ أو $$...$$ والتفاعلات والصيغ الكيميائية داخل $\\ce{...}$ أو $\\text{...}$.\n' +
+      '5. استخدم الوسوم الملونة بدقة:\n' +
+      '   - داخل السطر: المصطلحات الجوهرية للحفظ بين ==هكذا== والنقاط الامتحانية الحرجة بين !!هكذا!!\n' +
+      '   - صندوق ملاحظة عملية: [انتبه]...[/انتبه]\n' +
+      '   - صندوق فكرة امتحانية حرجة: [امتحاني]...[/امتحاني]\n' +
+      '   - صندوق تعريف/قانون للحفظ: [احفظ]...[/احفظ]\n' +
+      (isLastChunk
+        ? ('6. في آخر صفحة فقط ضع عنوان ## سجّل عندك في الدفتر (أهم الأسئلة والفقرات) ومعه صندوق [سجل_سؤال]...[/سجل_سؤال] يحتوي أسئلة امتحانية مركّزة وإجاباتها المختصرة للنقل الكتابي.\n' +
+           '7. في نهاية الرد بالكامل أضف نص بودكاست صوتي وافٍ (220–360 كلمة) يشرح خلاصة ' + (totalChunks > 1 ? 'الدرس كاملاً' : 'هذا النطاق') + ' شفهياً بوضوح محصوراً بين [PODCAST] و [/PODCAST].')
+        : '6. هذه دفعة وسطية من الشرح؛ لا تُدرج نص البودكاست الصوتي ولا قسم «سجّل عندك في الدفتر» هنا — أكمل تغطية الصفحات المطلوبة فقط بدقة وتفصيل.');
+  }
+
+  function makeLessonChunks(startP, endP, chunkSize) {
+    var sz = Math.max(2, chunkSize || 4);
+    var out = [];
+    for (var s = startP; s <= endP; s += sz) {
+      out.push({ start: s, end: Math.min(endP, s + sz - 1) });
+    }
+    return out;
+  }
+
   async function renderStudyView() {
     var st = document.getElementById('bst-stage');
     if (!st) return;
+    var tok = ++ST.renderToken;
     var les = ST.flatLessons[ST.lessonIdx] || { id: 'l_1', title: ST.meta.title, startPage: 1, endPage: ST.meta.totalPages };
-    var saved = (typeof BookStore !== 'undefined') ? await BookStore.getLessonExp(ST.bookId, les.id).catch(function () { return null; }) : null;
+    var cKey = expCacheKey(les.id, ST.langMode);
+    var saved = null;
+    if (typeof BookStore !== 'undefined') {
+      saved = await BookStore.getLessonExp(ST.bookId, cKey).catch(function () { return null; });
+      /* توافق خلفي مع الكتب العربية المخزّنة بالمفتاح القديم */
+      if (!saved && ST.langMode === 'ar') {
+        saved = await BookStore.getLessonExp(ST.bookId, les.id).catch(function () { return null; });
+      }
+    }
+    if (tok !== ST.renderToken) return;
     var parsed = (saved && saved.content) ? splitStudyIntoPages(saved.content) : { pages: [], podcast: '' };
     var pages = parsed.pages;
     if (ST.studyPage >= pages.length) ST.studyPage = Math.max(0, pages.length - 1);
     ST.podScript = parsed.podcast || (saved && saved.content ? saved.content : '');
 
+    var cleanTitle = cleanDisplayTitle(les.title, les.startPage, les.endPage, ST.meta.title);
+    var span = Math.max(1, (les.endPage || 1) - (les.startPage || 1) + 1);
     var topBar =
       '<div class="bsp-toolbar">' +
-        '<div><b style="font-size:13.5px;color:#f8fafc">' + escHtml(les.title) + '</b>' +
-        '<div style="font-size:11px;color:#94a3b8;margin-top:2px">النطاق: ص ' + les.startPage + ' – ' + les.endPage + (pages.length ? (' · ' + pages.length + ' صفحات شرح') : '') + '</div></div>' +
+        '<div style="min-width:0;flex:1"><b style="font-size:13.5px;color:#f8fafc;display:block;white-space:normal;line-height:1.45">' + escHtml(cleanTitle) + '</b>' +
+        '<div style="font-size:11px;color:#94a3b8;margin-top:2px">النطاق: ص ' + les.startPage + ' – ' + les.endPage + ' (' + span + ' ص)' + (pages.length ? (' · ' + pages.length + ' صفحات شرح') : '') + '</div></div>' +
         '<div class="bsp-toolbar-acts">' +
           '<button type="button" class="bsp-chip" onclick="BstStudyFont(-1)" aria-label="تصغير الخط">A−</button>' +
           '<button type="button" class="bsp-chip" onclick="BstStudyFont(1)" aria-label="تكبير الخط">A+</button>' +
@@ -669,16 +1286,16 @@
       '</div>';
 
     if (!pages.length) {
-      st.innerHTML = renderLessonBarHtml() + topBar +
+      st.innerHTML = renderLessonBarHtml() + renderLangModeBar() + topBar +
         '<div class="bsp-sheet' + (ST.studyTheme === 'paper' ? ' paper' : '') + '">' +
-          '<div class="bsp-sh-hd"><b>دفتر الشرح الأكاديمي</b><span>جاهز للتوليد</span></div>' +
+          '<div class="bsp-sh-hd"><b>دفتر الشرح الأكاديمي</b><span>' + escHtml(getLangModeInfo(ST.langMode).label) + '</span></div>' +
           '<div id="bst-study-bd" class="bsp-sh-bd" style="display:flex;flex-direction:column;justify-content:center;gap:10px;color:#94a3b8;font-size:13.5px;line-height:1.85">' +
-            '<p>اضغط <b>«توليد صفحات الشرح»</b> ليقوم الذكاء الاصطناعي بإعداد مذكرة مصمّمة على شكل <b>صفحات كتاب (PDF)</b> مريحة للعين تشمل:</p>' +
+            '<p>اضغط <b>«توليد صفحات الشرح»</b> لإعداد شرح <b>شامل وديناميكي بدون سقف صفحات</b> يتناسب مع حجم الدرس (' + span + ' ص أصلية)، ويشمل:</p>' +
             '<ul>' +
-              '<li>تحديد الفقرات الامتحانية والمهمة <b>بألوان مميزة</b> لنقلها كتابياً.</li>' +
-              '<li><b>ملاحظات ذكية</b> (انتبه هنا / ماذا تفعل في الامتحان).</li>' +
-              '<li>بطاقة <b>«سجّل عندك كأسئلة»</b> جاهزة للنسخ والكتابة في الدفتر.</li>' +
-              '<li><b>بودكاست صوتي تفاعلي</b> يشرح لك الدرس شفهياً أثناء الاستماع.</li>' +
+              '<li>تغطية كاملة لكل فقرة، تعريف، قانون، جدول، معادلة، ومثال في النطاق.</li>' +
+              '<li>تلوين ذكي للفقرات الامتحانية والتعاريف والنصائح والأسئلة.</li>' +
+              '<li><b>بودكاست صوتي عبر GeminiTTS</b> وفق إعداداتك المحفوظة مع تحكم بالسرعة.</li>' +
+              '<li>احترام كامل لوضع <b>التدريس الهجين / الترجمة المقابلة / الترجمة الكاملة</b>.</li>' +
             '</ul>' +
           '</div>' +
         '</div>';
@@ -686,19 +1303,6 @@
     }
 
     var curPgIdx = ST.studyPage;
-    var podBar =
-      '<div id="bsp-pod-bar" class="bsp-pod' + (ST.podPlaying && !ST.podPaused ? ' playing' : '') + '">' +
-        '<button id="bsp-pod-play" type="button" class="bsp-pod-btn" onclick="BstTogglePodcast()" aria-label="تشغيل البودكاست">' + (ST.podPlaying && !ST.podPaused ? '⏸' : '▶') + '</button>' +
-        '<div class="bsp-pod-info">' +
-          '<b>🎙️ بودكاست الدرس الصوتي</b>' +
-          '<small id="bsp-pod-st">استمع للشرح والملاحظات أثناء التصفح</small>' +
-        '</div>' +
-        '<div class="bsp-pod-ctrls">' +
-          '<button type="button" onclick="BstPodSpeed()">' + ST.podRate + 'x</button>' +
-          '<button type="button" onclick="BstStopPodcast()">إيقاف</button>' +
-        '</div>' +
-      '</div>';
-
     var legend =
       '<div class="bsp-legend">' +
         '<span><i style="background:#ef4444"></i>امتحاني مهم جداً</span>' +
@@ -710,12 +1314,12 @@
     var sheetHtml =
       '<article class="bsp-sheet' + (ST.studyTheme === 'paper' ? ' paper' : '') + '">' +
         '<div class="bsp-sh-hd">' +
-          '<b>' + escHtml(les.title) + '</b>' +
-          '<span>صفحة ' + (curPgIdx + 1) + ' من ' + pages.length + '</span>' +
+          '<b>' + escHtml(cleanTitle) + '</b>' +
+          '<span>صفحة ' + (curPgIdx + 1) + ' من ' + pages.length + ' · ' + escHtml(getLangModeInfo(ST.langMode).short) + '</span>' +
         '</div>' +
         '<div id="bst-study-bd" class="bsp-sh-bd">' + formatStudyPageHtml(pages[curPgIdx]) + '</div>' +
         '<div class="bsp-sh-ft">' +
-          '<span>جامعتي OS · مذكرة ذكية</span>' +
+          '<span>جامعتي OS · مذكرة ذكية شاملة</span>' +
           '<span>مرجع الكتاب: ص ' + les.startPage + '–' + les.endPage + '</span>' +
         '</div>' +
       '</article>';
@@ -729,64 +1333,226 @@
         '<button type="button" onclick="BstStudyPageStep(1)"' + (curPgIdx >= pages.length - 1 ? ' disabled' : '') + '>التالية ›</button>' +
       '</div>';
 
-    st.innerHTML = renderLessonBarHtml() + topBar + podBar + legend + sheetHtml + pageNav;
-    updatePodUi();
+    st.innerHTML = renderLessonBarHtml() + renderLangModeBar() + topBar + '<div id="bsp-pod-slot">' + getPodcastStatusHtml() + '</div>' + legend + sheetHtml + pageNav;
     applyMathNow(st);
   }
 
-  async function renderWorksheetView() {
+  /* ============================================================================
+     تدقيق الأسئلة + إعادة تصميم بطاقات الأسئلة الفاخرة (KaTeX + أ/ب/ج/د + تعليل)
+  ============================================================================ */
+  var TRIVIAL_META_RE = /(دار\s+النشر|سنة\s+الطباعة|رقم\s+الإيداع|ISBN|من\s+(الذي\s+)?طبع\s+الكتاب|غلاف\s+الكتاب|الوزارة\s+المنتجة|اسم\s+المطبعة|الطبعة\s+الأولى)/i;
+  var TRIVIAL_OPT_RE = /^(كل ما سبق|جميع ما سبق|لا شيء مما سبق|أ و ب معاً|أ وب معاً|كلاهما صحيح|all of the above|none of the above)$/i;
+  var AR_LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
+
+  function auditWorksheetQuestions(rawList, startPage, endPage) {
+    var sp = Math.max(1, parseInt(startPage, 10) || 1);
+    var ep = Math.max(sp, parseInt(endPage, 10) || sp);
+    var out = [];
+    (Array.isArray(rawList) ? rawList : []).forEach(function (q, idx) {
+      if (!q || typeof q !== 'object') return;
+      var prompt = repairLatex(q.prompt || q.q || '').trim();
+      if (!prompt || prompt.length < 10) return;
+      if (TRIVIAL_META_RE.test(prompt)) return;
+
+      var opts = Array.isArray(q.options) ? q.options.map(function (o) { return repairLatex(o).trim(); }).filter(Boolean) : [];
+      var ansIdx = (q.answerIndex !== undefined && q.answerIndex !== null && q.answerIndex !== '')
+        ? parseInt(q.answerIndex, 10)
+        : (q.correct !== undefined && q.correct !== null ? parseInt(q.correct, 10) : NaN);
+
+      var corrTxt = q.correctAnswer ? repairLatex(q.correctAnswer).trim() : '';
+      if (opts.length >= 2) {
+        /* إزالة الخيارات المكررة أو التافهة إن كان هناك بدائل كافية */
+        var uniq = [];
+        opts.forEach(function (o) {
+          if (uniq.indexOf(o) < 0) uniq.push(o);
+        });
+        if (uniq.length < 2) return;
+        opts = uniq;
+
+        /* مطابقة الإجابة الصحيحة بالنص إذا كان الفهرس غائباً أو غير متطابق */
+        if (corrTxt) {
+          var matchIdx = opts.findIndex(function (o) { return o === corrTxt; });
+          if (matchIdx === -1) {
+            var cLow = corrTxt.toLowerCase().replace(/\s+/g, '');
+            matchIdx = opts.findIndex(function (o) { return o.toLowerCase().replace(/\s+/g, '') === cLow; });
+          }
+          if (matchIdx >= 0) ansIdx = matchIdx;
+        }
+        if (isNaN(ansIdx) || ansIdx < 0 || ansIdx >= opts.length) return;
+        if (TRIVIAL_OPT_RE.test(opts[ansIdx])) return;
+      } else {
+        opts = [];
+        ansIdx = NaN;
+      }
+
+      var pg = parseInt(q.page || q.pg, 10);
+      if (isNaN(pg) || pg < sp) pg = sp;
+      else if (pg > ep) pg = ep;
+      var rub = Array.isArray(q.rubric)
+        ? q.rubric.map(function (r) { return repairLatex(typeof r === 'string' ? r : ((r && r.criterion) ? (r.criterion + (r.points ? ' (' + r.points + ')' : '')) : '')); }).filter(Boolean)
+        : [];
+
+      out.push({
+        id: q.id || ('q_' + (idx + 1)),
+        type: String(q.type || (opts.length ? 'اختيار من متعدد' : 'مقالي تحليلي')).trim(),
+        points: parseInt(q.points, 10) || (opts.length ? 2 : 5),
+        page: pg,
+        excerpt: repairLatex(q.excerpt || '').trim(),
+        prompt: prompt,
+        options: opts,
+        answerIndex: isNaN(ansIdx) ? undefined : ansIdx,
+        correctAnswer: corrTxt || (opts.length && !isNaN(ansIdx) ? opts[ansIdx] : ''),
+        modelAnswer: repairLatex(q.modelAnswer || q.e || '').trim(),
+        quote: repairLatex(q.quote || '').trim(),
+        rubric: rub
+      });
+    });
+    return out;
+  }
+
+  function buildGradeCardHtml(q, qi) {
+    var ans = ST.wsAnswers[qi];
+    var isMcq = Array.isArray(q.options) && q.options.length >= 2;
+    var pgBtn = q.page ? '<button type="button" class="bst-cite" onclick="BstJumpPage(' + parseInt(q.page, 10) + ')">ص ' + parseInt(q.page, 10) + ' ↗</button>' : '';
+    var quoteHtml = q.quote
+      ? '<div class="bsw-quote"><small>الاقتباس المرجعي من الكتاب:</small><div>«' + formatInlineWithMath(q.quote, true) + '»</div></div>'
+      : '';
+
+    if (isMcq) {
+      var okIdx = Number(q.answerIndex !== undefined ? q.answerIndex : (q.correct !== undefined ? q.correct : 0));
+      var answered = ans !== undefined && ans !== null && ans !== '';
+      var isOk = answered && Number(ans) === okIdx;
+      var statusCls = isOk ? 'ok' : 'bad';
+      var statusLbl = isOk ? '✓ إجابة صحيحة' : (answered ? '✕ إجابة غير دقيقة' : 'لم تُحدّد إجابة');
+      return '<div class="bsw-feedback ' + statusCls + '">' +
+        '<div class="bsw-fb-hd"><b>' + statusLbl + '</b>' + pgBtn + '</div>' +
+        (!isOk ? '<div class="bsw-fb-row"><span class="bsw-fb-lbl">الإجابة الصحيحة (' + (AR_LETTERS[okIdx] || (okIdx + 1)) + '):</span> <span>' + formatInlineWithMath(q.options[okIdx] || '', true) + '</span></div>' : '') +
+        (q.modelAnswer ? '<div class="bsw-fb-rat"><span class="bsw-fb-lbl">التعليل الأكاديمي:</span> ' + formatInlineWithMath(q.modelAnswer, true) + '</div>' : '') +
+        quoteHtml +
+      '</div>';
+    }
+    var rubHtml = (Array.isArray(q.rubric) && q.rubric.length)
+      ? '<div class="bsw-rubric"><span class="bsw-fb-lbl">سلم التقييم:</span><ul>' + q.rubric.map(function (r) { return '<li>' + formatInlineWithMath(r, true) + '</li>'; }).join('') + '</ul></div>'
+      : '';
+    return '<div class="bsw-feedback info">' +
+      '<div class="bsw-fb-hd"><b>الإجابة النموذجية والمعيارية</b>' + pgBtn + '</div>' +
+      '<div class="bsw-fb-rat">' + formatInlineWithMath(q.modelAnswer || 'راجع الصفحة الموثّقة في الكتاب الأصلي.', true) + '</div>' +
+      rubHtml + quoteHtml +
+    '</div>';
+  }
+
+  async function renderWorksheetView(preserveScroll) {
     var st = document.getElementById('bst-stage');
     if (!st) return;
+    var tok = ++ST.renderToken;
+    var prevScroll = preserveScroll ? st.scrollTop : 0;
     var les = ST.flatLessons[ST.lessonIdx] || { id: 'l_1', title: ST.meta.title, startPage: 1, endPage: ST.meta.totalPages };
-    var saved = (typeof BookStore !== 'undefined') ? await BookStore.getLessonWs(ST.bookId, les.id).catch(function () { return null; }) : null;
+    var wKey = wsCacheKey(les.id, ST.langMode);
+    var saved = null;
+    if (typeof BookStore !== 'undefined') {
+      saved = await BookStore.getLessonWs(ST.bookId, wKey).catch(function () { return null; });
+      if (!saved && ST.langMode === 'ar') {
+        saved = await BookStore.getLessonWs(ST.bookId, les.id).catch(function () { return null; });
+      }
+    }
+    if (tok !== ST.renderToken) return;
     ST.wsData = saved;
 
-    var bodyHtml = '<div style="color:#94a3b8;font-size:13px;line-height:1.7">اضغط «توليد الأسئلة» لإنشاء ورقة أسئلة امتحانية متنوعة (اختيار من متعدد + مقالي/تحليلي مع سلم تقييم) من صفحات هذا الدرس حصراً.</div>';
+    var cleanTitle = cleanDisplayTitle(les.title, les.startPage, les.endPage, ST.meta.title);
+    var bodyHtml = '<div class="bsw-empty">اضغط <b>«توليد الأسئلة»</b> لإنشاء ورقة أسئلة جامعية متنوعة وموثّقة حرفياً من صفحات هذا الدرس (فهم وتحليل، مقارنة، تعليل علمي، تمييز صيغ ومعادلات، صح/خطأ مع التصويب، وتطبيق/مقالي).</div>';
+    var summaryBar = '';
+
     if (saved && Array.isArray(saved.questions) && saved.questions.length) {
+      var qs = saved.questions;
       var syms = ['±', '×', '÷', '√', 'π', '≤', '≥', '≠', '→', '⇌', 'Δ', '°', '²', '³'];
-      bodyHtml = saved.questions.map(function (q, i) {
+      var gradedCount = 0, correctMcq = 0, totalMcq = 0;
+      qs.forEach(function (q, idx) {
+        var isMcq = Array.isArray(q.options) && q.options.length >= 2;
+        if (isMcq) totalMcq++;
+        if (ST.wsGrades[idx]) {
+          gradedCount++;
+          if (isMcq) {
+            var okI = Number(q.answerIndex !== undefined ? q.answerIndex : (q.correct !== undefined ? q.correct : 0));
+            if (Number(ST.wsAnswers[idx]) === okI) correctMcq++;
+          }
+        }
+      });
+
+      summaryBar = '<div class="bsw-summary">' +
+        '<div><b>' + qs.length + '</b><span>أسئلة</span></div>' +
+        '<div><b>' + gradedCount + ' / ' + qs.length + '</b><span>مُصحَّح</span></div>' +
+        (totalMcq ? '<div><b>' + correctMcq + ' / ' + totalMcq + '</b><span>صحيح (اختيار)</span></div>' : '') +
+        '<button type="button" class="bsp-chip prim" onclick="BstCheckAllQ()">تصحيح الكل</button>' +
+      '</div>';
+
+      bodyHtml = qs.map(function (q, i) {
         var isMcq = Array.isArray(q.options) && q.options.length >= 2;
         var chosen = ST.wsAnswers[i];
-        var gr = ST.wsGrades[i];
-        return '<div class="bst-card" style="background:#0b1220">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px">' +
-            '<span style="font-size:11px;font-weight:700;color:#93c5fd">سؤال ' + (i + 1) + (q.type ? (' · ' + escHtml(q.type)) : '') + '</span>' +
-            (q.page ? '<button type="button" class="bst-cite" onclick="BstJumpPage(' + parseInt(q.page, 10) + ')">ص ' + parseInt(q.page, 10) + '</button>' : '') +
+        var checked = !!ST.wsGrades[i];
+        var okIdx = isMcq ? Number(q.answerIndex !== undefined ? q.answerIndex : (q.correct !== undefined ? q.correct : 0)) : -1;
+
+        var optsHtml = isMcq
+          ? '<div class="bsw-opts">' + q.options.map(function (opt, oi) {
+              var cls = 'bsw-opt';
+              if (checked) {
+                if (oi === okIdx) cls += ' is-correct';
+                else if (chosen === oi && oi !== okIdx) cls += ' is-wrong';
+              } else if (chosen === oi) {
+                cls += ' is-selected';
+              }
+              return '<button type="button" class="' + cls + '" onclick="BstPickOpt(' + i + ',' + oi + ')">' +
+                '<span class="bsw-let">' + (AR_LETTERS[oi] || (oi + 1)) + '</span>' +
+                '<span class="bsw-opt-txt">' + formatInlineWithMath(opt, false) + '</span>' +
+              '</button>';
+            }).join('') + '</div>'
+          : '<div class="bst-symbar">' + syms.map(function (sy) {
+              return '<button type="button" onclick="BstInsSym(' + i + ',\'' + sy + '\')">' + sy + '</button>';
+            }).join('') + '</div>' +
+            '<textarea id="bst-ans-' + i + '" class="in bsw-textarea" rows="3" placeholder="اكتب إجابتك الأكاديمية هنا…" oninput="BstSetAns(' + i + ',this.value)">' + escHtml(chosen || '') + '</textarea>';
+
+        var excerptHtml = q.excerpt
+          ? '<div class="bsw-excerpt"><small>سياق من الكتاب:</small> ' + formatInlineWithMath(q.excerpt, true) + '</div>'
+          : '';
+
+        return '<article class="bsw-card" id="bsw-q-' + i + '">' +
+          '<div class="bsw-card-hd">' +
+            '<div class="bsw-badges">' +
+              '<span class="bsw-num">سؤال ' + (i + 1) + '</span>' +
+              (q.type ? '<span class="bsw-type">' + escHtml(q.type) + '</span>' : '') +
+              (q.points ? '<span class="bsw-pts">' + parseInt(q.points, 10) + ' درجات</span>' : '') +
+            '</div>' +
+            (q.page ? '<button type="button" class="bst-cite" onclick="BstJumpPage(' + parseInt(q.page, 10) + ')">ص ' + parseInt(q.page, 10) + ' ↗</button>' : '') +
           '</div>' +
-          '<div class="bst-prose" style="margin-bottom:10px"><strong>' + escHtml(q.prompt || q.q || '') + '</strong></div>' +
-          (isMcq
-            ? q.options.map(function (opt, oi) {
-                var on = chosen === oi;
-                return '<button type="button" class="bst-opt' + (on ? ' on' : '') + '" onclick="BstPickOpt(' + i + ',' + oi + ')">' + escHtml(opt) + '</button>';
-              }).join('')
-            : '<div class="bst-symbar">' + syms.map(function (sy) {
-                return '<button type="button" onclick="BstInsSym(' + i + ',\'' + sy + '\')">' + sy + '</button>';
-              }).join('') + '</div>' +
-              '<textarea id="bst-ans-' + i + '" class="in" rows="3" placeholder="اكتب إجابتك الأكاديمية هنا…" oninput="BstSetAns(' + i + ',this.value)">' + escHtml(chosen || '') + '</textarea>') +
-          '<div style="display:flex;justify-content:flex-end;margin-top:8px">' +
-            '<button type="button" class="bst-ai-pill" onclick="BstCheckQ(' + i + ')">تحقق وتصحيح</button>' +
+          excerptHtml +
+          '<div class="bsw-prompt">' + formatInlineWithMath(q.prompt || q.q || '', true) + '</div>' +
+          optsHtml +
+          '<div class="bsw-card-ft">' +
+            '<button type="button" class="bsw-check-btn" onclick="BstCheckQ(' + i + ')">' + (checked ? 'إعادة التحقق' : 'تحقق وتصحيح') + '</button>' +
           '</div>' +
-          (gr ? '<div style="margin-top:10px;padding:10px;border-radius:12px;background:rgba(37,99,235,.12);border:1px solid rgba(96,165,250,.28);font-size:12.5px;line-height:1.7">' + gr + '</div>' : '') +
-        '</div>';
+          (checked ? buildGradeCardHtml(q, i) : '') +
+        '</article>';
       }).join('');
     }
 
-    st.innerHTML = renderLessonBarHtml() +
-      '<div class="bst-card">' +
-        '<div class="bst-card-hd">' +
-          '<div><b style="font-size:14.5px;color:#f8fafc">أسئلة: ' + escHtml(les.title) + '</b>' +
-          '<div style="font-size:11.5px;color:#94a3b8;margin-top:2px">ص ' + les.startPage + ' – ' + les.endPage + '</div></div>' +
-          '<button type="button" class="btn sm" onclick="BstGenWorksheet()">' + (saved ? 'توليد مجموعة جديدة' : 'توليد الأسئلة') + '</button>' +
+    st.innerHTML = renderLessonBarHtml() + renderLangModeBar() +
+      '<div class="bsw-hdr-card">' +
+        '<div style="min-width:0;flex:1">' +
+          '<b style="font-size:15px;color:#f8fafc;display:block;white-space:normal;line-height:1.45">أسئلة: ' + escHtml(cleanTitle) + '</b>' +
+          '<div style="font-size:11.5px;color:#94a3b8;margin-top:3px">ص ' + les.startPage + ' – ' + les.endPage + ' · ' + escHtml(getLangModeInfo(ST.langMode).label) + '</div>' +
         '</div>' +
-        bodyHtml +
-      '</div>';
+        '<button type="button" class="bsp-chip prim" onclick="BstGenWorksheet()">' + (saved ? 'توليد مجموعة جديدة' : 'توليد الأسئلة') + '</button>' +
+      '</div>' +
+      summaryBar +
+      '<div class="bsw-list">' + bodyHtml + '</div>';
+
+    if (preserveScroll) st.scrollTop = prevScroll;
     applyMathNow(st);
   }
 
   function renderXRayView() {
     var st = document.getElementById('bst-stage');
     if (!st) return;
-    var xrayList = ST.xray && (ST.xray.terms || ST.xray.concepts);
+    var xrayList = ST.xray && (ST.xray.terms || ST.xray.concepts || ST.xray.definitions);
     var xrayHtml = (Array.isArray(xrayList) && xrayList.length)
       ? formatAcademicHtml(xrayList.map(function (t) {
           var lbl = typeof t === 'string' ? t : ('**' + (t.term || t.name || '') + '**' + (t.def ? ': ' + t.def : ''));
@@ -820,6 +1586,7 @@
     applyMathNow(bd);
   }
 
+  /* --- الواجهة العامة (Bst*) --- */
   global.BstClose = function () { stopPodcastNow(); persistResume(); forceCloseOv(); };
   global.BstCloseSheet = function () { var sh = document.getElementById('bst-sheet'); if (sh) sh.style.display = 'none'; };
   global.BstSetMode = function (m) { if (m !== 'study') stopPodcastNow(); ST.mode = m; persistResume(); renderShell(); };
@@ -843,7 +1610,7 @@
     renderReadView();
   };
   global.BstOpenLesson = function (idx, mode) {
-    stopPodcastNow(); ST.studyPage = 0;
+    stopPodcastNow(); ST.studyPage = 0; ST.wsAnswers = {}; ST.wsGrades = {};
     ST.lessonIdx = Math.max(0, Math.min(Math.max(0, ST.flatLessons.length - 1), parseInt(idx, 10) || 0));
     ST.mode = mode || 'study';
     persistResume();
@@ -859,24 +1626,47 @@
   };
   global.BstStepLesson = function (d) { global.BstPickLesson(ST.lessonIdx + d); };
 
+  global.BstToggleLangOpts = function () {
+    ST.showLangOpts = !ST.showLangOpts;
+    if (ST.mode === 'worksheet') renderWorksheetView();
+    else renderStudyView();
+  };
+
+  global.BstSetLangMode = async function (mode) {
+    stopPodcastNow();
+    ST.langMode = mode || 'ar';
+    ST.showLangOpts = (ST.langMode !== 'ar');
+    ST.studyPage = 0;
+    ST.wsAnswers = {}; ST.wsGrades = {};
+    if (ST.meta) {
+      ST.meta.studyLangMode = ST.langMode;
+      if (typeof BookStore !== 'undefined') await BookStore.setMeta(ST.bookId, ST.meta).catch(function () {});
+    }
+    toast('منهجية العرض: ' + getLangModeInfo(ST.langMode).label);
+    if (ST.mode === 'worksheet') renderWorksheetView();
+    else renderStudyView();
+  };
+
   global.BstPageAction = async function (act, customSel) {
     var label = act === 'summary' ? 'تلخيص' : (act === 'ask' ? 'إجابة' : 'شرح');
-    openSheet(label + ' ص ' + ST.page, '<div style="color:#94a3b8">جارٍ التحليل الأكاديمي…</div>');
+    openSheet(label + ' ص ' + ST.page, '<div class="bsp-inline-loader"><span class="bsp-pod-spin"></span><span>جارٍ التحليل الأكاديمي للصفحة ' + ST.page + '…</span></div>');
     try {
       var pgTxt = customSel || await getPageText(ST.page);
       var out = '';
+      var lm = getLangModeInfo(ST.langMode);
       var uri = await ensureGeminiFileReady();
       if (uri && typeof BookAI !== 'undefined' && BookAI.askSelection) {
         try {
-          out = await BookAI.askSelection(uri, ST.meta.domain, ST.page, customSel || ('اشرح الصفحة ' + ST.page + ' بالتفصيل'), act);
+          out = await BookAI.askSelection(uri, ST.meta.domain, ST.page, customSel || ('اشرح الصفحة ' + ST.page + ' بالتفصيل'), act, ST.langMode);
         } catch (e) { out = ''; }
       }
       if (!out) {
         if (!pgTxt) throw new Error('لم يُستخرج نص من الصفحة ' + ST.page + ' ولم يتوفر مفتاح Gemini لقراءتها كصورة.');
         out = await callTextFallbackAI(
-          'أنت أستاذ جامعي أكاديمي دقيق. أجب بالعربية الفصحى المباشرة دون مقدمات، والتزم حرفياً بنص الصفحة مع توثيق [ص ' + ST.page + '].',
+          'أنت أستاذ جامعي أكاديمي دقيق. ' + lm.promptRule + ' التزم حرفياً بنص الصفحة مع توثيق [ص ' + ST.page + '].',
           (act === 'summary' ? 'لخّص النص التالي بنقاط مركزة:\n\n' : 'اشرح النص التالي شرحاً أكاديمياً واضحاً ومفصلاً مع توضيح المفاهيم والأمثلة:\n\n') + pgTxt,
-          false
+          false,
+          { maxOutputTokens: 8192 }
         );
       }
       openSheet(label + ' ص ' + ST.page, formatAcademicHtml(out));
@@ -903,7 +1693,7 @@
     renderStudyView();
   };
   global.BstStudyFont = function (d) {
-    ST.studyFs = Math.max(12, Math.min(21, (ST.studyFs || 15) + d));
+    ST.studyFs = Math.max(12, Math.min(22, (ST.studyFs || 15) + d));
     renderStudyView();
   };
   global.BstStudyPageGo = function (idx) {
@@ -928,148 +1718,146 @@
     } catch (e2) { toast('حدّد النص لنسخه'); }
   };
 
-  function runPodcastFromCurrentChunk() {
-    if (typeof speechSynthesis === 'undefined') return;
-    var tok = ++ST.podToken;
-    var voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
-    var arVoice = voices.find(function (v) { return /^ar/i.test(v.lang || ''); }) || null;
-    ST.podPlaying = true;
-    ST.podPaused = false;
-    updatePodUi();
-
-    function speakNext() {
-      if (tok !== ST.podToken || !ST.podPlaying) return;
-      if (ST.podChunkIdx >= ST.podChunks.length) { stopPodcastNow(); return; }
-      updatePodUi();
-      var u = new SpeechSynthesisUtterance(ST.podChunks[ST.podChunkIdx].trim());
-      u.lang = (arVoice && arVoice.lang) || 'ar-SA';
-      if (arVoice) u.voice = arVoice;
-      u.rate = ST.podRate || 1.0;
-      u.onend = function () {
-        if (tok !== ST.podToken) return;
-        ST.podChunkIdx++;
-        speakNext();
-      };
-      u.onerror = function () {
-        if (tok !== ST.podToken) return;
-        stopPodcastNow();
-      };
-      speechSynthesis.speak(u);
-    }
-    speakNext();
-  }
-
-  global.BstStopPodcast = function () { stopPodcastNow(); };
-  global.BstPodSpeed = function () {
-    var rates = [0.9, 1.0, 1.15, 1.3];
-    var i = rates.indexOf(ST.podRate);
-    ST.podRate = rates[(i + 1) % rates.length];
-    if (ST.podPlaying && !ST.podPaused) {
-      try { speechSynthesis.cancel(); } catch (e) {}
-      runPodcastFromCurrentChunk();
-    } else {
-      renderStudyView();
-    }
-  };
-  global.BstTogglePodcast = function () {
-    if (typeof speechSynthesis === 'undefined') return toast('المتصفح لا يدعم القراءة الصوتية');
-    if (ST.podPlaying && !ST.podPaused) {
-      ST.podToken++;
-      ST.podPaused = true;
-      try { speechSynthesis.cancel(); } catch (e) {}
-      updatePodUi();
-      return;
-    }
-    if (ST.podPlaying && ST.podPaused && ST.podChunks.length) {
-      runPodcastFromCurrentChunk();
-      return;
-    }
-    var script = cleanTextForPodcast(ST.podScript);
-    if (!script) return toast('ولّد صفحات الشرح أولاً لتشغيل البودكاست');
-    try { speechSynthesis.cancel(); } catch (e) {}
-    ST.podChunks = (script.match(/[^.،؛!?\n]{1,200}[.،؛!?\n]?/g) || [script]).map(function (c) { return c.trim(); }).filter(Boolean);
-    ST.podChunkIdx = 0;
-    runPodcastFromCurrentChunk();
-  };
-
+  /* --- توليد الشرح الشامل الديناميكي بدفعات متتالية عند كبر الدرس --- */
   global.BstGenStudy = async function () {
     stopPodcastNow();
     var les = ST.flatLessons[ST.lessonIdx] || { id: 'l_1', title: ST.meta.title, startPage: 1, endPage: ST.meta.totalPages };
-    var bd = document.getElementById('bst-study-bd');
-    if (bd) bd.innerHTML = '<div style="color:#93c5fd;padding:12px 0">جارٍ تصميم صفحات الشرح الأكاديمي + التنبيهات الملونة + البودكاست للدرس (ص ' + les.startPage + '–' + les.endPage + ')…</div>';
+    var startP = Math.max(1, parseInt(les.startPage, 10) || 1);
+    var endP = Math.max(startP, parseInt(les.endPage, 10) || startP);
+    var span = endP - startP + 1;
+    var chunks = span > 4 ? makeLessonChunks(startP, endP, span >= 9 ? 3 : 4) : [{ start: startP, end: endP }];
+    var cleanTitle = cleanDisplayTitle(les.title, startP, endP, ST.meta.title);
+
+    setReaderLoader('إعداد الشرح الأكاديمي الشامل', 'جارٍ تحليل صفحات الدرس (ص ' + startP + '–' + endP + ')…', 6);
     try {
-      var sysPrompt =
-        'أنت أستاذ جامعي ومصمم مذكرات أكاديمية فاخرة. لا تكتب أبداً بأسلوب دردشة أو مقدمات ترحيبية.\n' +
-        'قواعد التنسيق الإلزامية:\n' +
-        '1. قسّم الشرح إلى 3 إلى 4 صفحات مستقلة ومنظمة كأنها صفحات كتاب PDF، وضع بين كل صفحة والتي تليها سطراً يحتوي فقط على: ---PAGE---\n' +
-        '2. ابدأ كل صفحة بعنوان رئيسي بـ ## واشرح بأسلوب أكاديمي منسّق وواضح مع توثيق كل فكرة بـ [ص X].\n' +
-        '3. استنتج الفقرات المهمة وحددها بالألوان باستخدام الوسوم التالية حرفياً:\n' +
-        '   - داخل السطر: ضع الكلمات المفتاحية المهمة للحفظ بين ==هكذا== والفقرات الامتحانية الخطيرة بين !!هكذا!!\n' +
-        '   - صندوق ملاحظة (انتبه هنا وماذا تفعل): [انتبه]...نصيحة عملية دقيقة للطالب...[/انتبه]\n' +
-        '   - صندوق فقرة امتحانية حرجة: [امتحاني]...الفكرة التي تأتي في الامتحان...[/امتحاني]\n' +
-        '   - صندوق تعريف/قاعدة للحفظ: [احفظ]...التعريف أو القانون...[/احفظ]\n' +
-        '4. خصّص الصفحة الأخيرة بعنوان ## سجّل عندك في الدفتر (أهم الأسئلة والفقرات)، وضع فيها صندوق [سجل_سؤال]...[/سجل_سؤال] يوجّه الطالب مباشرة (بصيغة مباشرة ومحايدة بلا مناداة أو مجاملة) مع قائمة أسئلة جاهزة للنقل الكتابي وإجاباتها المختصرة.\n' +
-        '5. في نهاية الرد بالكامل، أضف نص بودكاست صوتي مشوّق (150-220 كلمة) يشرح الدرس شفهياً للطالب وينصحه ماذا يكتب ويسجّل في دفتره، محصوراً بين [PODCAST] و [/PODCAST].';
+      var uri = '';
+      var hasGem = !!(typeof BookAI !== 'undefined' && BookAI.getGeminiKey && BookAI.getGeminiKey() && ST.pdfBlob);
+      if (hasGem) {
+        setReaderLoader('إعداد الشرح الأكاديمي الشامل', 'جارٍ تجهيز ملف الكتاب عبر Gemini…', 12);
+        uri = await ensureGeminiFileReady();
+      }
 
-      var ctxTxt = await getRangeContextText(les.startPage, les.endPage, 16000);
-      var content = '';
+      var mergedBodies = [];
+      var podcastCollected = '';
+      for (var ci = 0; ci < chunks.length; ci++) {
+        var ch = chunks[ci];
+        var isLast = ci === chunks.length - 1;
+        var basePct = 15 + Math.round((ci / chunks.length) * 75);
+        setReaderLoader(
+          'صياغة الشرح الأكاديمي',
+          'جارٍ شرح ص ' + ch.start + '–' + ch.end + (chunks.length > 1 ? (' (دفعة ' + (ci + 1) + ' من ' + chunks.length + ')') : '') + ' — ' + getLangModeInfo(ST.langMode).label + '…',
+          basePct
+        );
 
-      if (!ctxTxt || ctxTxt.length < 120) {
-        var uri = await ensureGeminiFileReady();
-        if (uri) {
-          content = await callGeminiNativeStudy(
+        var sysPrompt = buildStudySysPrompt(ST.langMode, ch.start, ch.end, isLast, chunks.length);
+        var chunkOut = '';
+        var ctxTxt = await getRangeContextText(ch.start, ch.end, 28000);
+
+        if (uri && (!ctxTxt || ctxTxt.length < 180 || hasGem)) {
+          chunkOut = await callGeminiNativeStudy(
             uri,
             sysPrompt,
-            'الكتاب: ' + ST.meta.title + '\nالدرس المطلوب فقط: ' + les.title + ' (من الصفحة ' + les.startPage + ' إلى الصفحة ' + les.endPage + ' في ملف PDF المرفق). التزم حرفياً بمحتوى هذه الصفحات فقط.'
+            'الكتاب: ' + ST.meta.title + '\nالدرس: ' + cleanTitle + '\nاشرح الصفحات ص ' + ch.start + ' إلى ص ' + ch.end + ' من ملف PDF المرفق شرحاً وافياً كاملاً دون اختصار.' + (ci > 0 ? '\n(تكملة مباشرة للشرح السابق — لا تُعد المقدمات.)' : ''),
+            16384
           );
         }
+        if (!chunkOut) {
+          if (!ctxTxt) throw new Error('لم يُعثر على نص مستخرج للصفحات ص ' + ch.start + '–' + ch.end + ' ولم يتوفر مفتاح Gemini لقراءتها كصور.');
+          var userPrompt = 'الكتاب: ' + ST.meta.title + '\nالدرس: ' + cleanTitle + ' (ص ' + ch.start + '–' + ch.end + ')\n' + (ci > 0 ? 'ملاحظة: هذه تكملة مباشرة للشرح السابق.\n' : '') + '\nالنص المستخرج من الكتاب:\n' + ctxTxt;
+          chunkOut = await callTextFallbackAI(sysPrompt, userPrompt, false, { maxOutputTokens: 16384 });
+        }
+
+        /* استخلاص مقطع البودكاست من الدفعة الأخيرة فقط ودمج الصفحات بانسجام */
+        var pm = /\[PODCAST\]([\s\S]*?)\[\/PODCAST\]/i.exec(chunkOut);
+        if (pm) {
+          podcastCollected = pm[1].trim();
+          chunkOut = chunkOut.replace(pm[0], '').trim();
+        }
+        if (chunkOut.trim()) mergedBodies.push(chunkOut.trim());
       }
-      if (!content) {
-        if (!ctxTxt) throw new Error('لم يُعثر على نص مستخرج لصفحات هذا الدرس ولم يتوفر مفتاح Gemini لقراءة الصفحات المصوّرة.');
-        var userPrompt = 'الكتاب: ' + ST.meta.title + '\nالدرس: ' + les.title + ' (ص ' + les.startPage + '–' + les.endPage + ')\n\nالنص المستخرج من الكتاب:\n' + ctxTxt;
-        content = await callTextFallbackAI(sysPrompt, userPrompt, false);
-      }
+
+      setReaderLoader('إعداد الشرح الأكاديمي الشامل', 'جارٍ تنسيق المعادلات والوسوم الملونة وحفظ الصفحات…', 94);
+      var finalContent = mergedBodies.join('\n\n---PAGE---\n\n');
+      if (podcastCollected) finalContent += '\n\n[PODCAST]\n' + podcastCollected + '\n[/PODCAST]';
+
       ST.studyPage = 0;
-      if (typeof BookStore !== 'undefined') await BookStore.setLessonExp(ST.bookId, les.id, { content: content, updatedAt: Date.now() });
+      var cKey = expCacheKey(les.id, ST.langMode);
+      if (typeof BookStore !== 'undefined') {
+        await BookStore.setLessonExp(ST.bookId, cKey, {
+          content: finalContent,
+          langMode: ST.langMode,
+          range: [startP, endP],
+          chunks: chunks.length,
+          updatedAt: Date.now()
+        });
+      }
+      hideReaderLoader();
       renderStudyView();
+      toast('تم إعداد الشرح الشامل ✓');
     } catch (e) {
-      if (bd) bd.innerHTML = '<div style="color:#fca5a5;line-height:1.7">تعذّر التوليد: ' + escHtml(e.message) + '</div>';
+      hideReaderLoader();
+      var bd = document.getElementById('bst-study-bd');
+      if (bd) bd.innerHTML = '<div style="color:#fca5a5;line-height:1.8;padding:12px 0">تعذّر التوليد: ' + escHtml(e.message) + '</div>';
+      toast('تعذّر توليد الشرح: ' + e.message);
     }
   };
 
+  /* --- توليد الأسئلة الجامعية الموثّقة وتنظيف LaTeX --- */
   global.BstGenWorksheet = async function () {
     var les = ST.flatLessons[ST.lessonIdx] || { id: 'l_1', title: ST.meta.title, startPage: 1, endPage: ST.meta.totalPages };
-    if (typeof ldShow === 'function') ldShow('توليد أسئلة الدرس');
+    var startP = Math.max(1, parseInt(les.startPage, 10) || 1);
+    var endP = Math.max(startP, parseInt(les.endPage, 10) || startP);
+    var cleanTitle = cleanDisplayTitle(les.title, startP, endP, ST.meta.title);
+
+    setReaderLoader('توليد أسئلة الدرس', 'جارٍ تحليل صفحات الدرس (ص ' + startP + '–' + endP + ')…', 15);
     try {
       var ws = null;
       var uri = await ensureGeminiFileReady();
-      if (uri && typeof BookAI !== 'undefined' && BookAI.generateWorksheet) {
+      if (uri && typeof BookAI !== 'undefined' && (BookAI.generateWorksheet || BookAI.generateLessonWorksheet)) {
+        setReaderLoader('توليد أسئلة الدرس', 'جارٍ صياغة أسئلة جامعية موثّقة عبر Gemini…', 45);
         try {
-          ws = await BookAI.generateWorksheet(uri, ST.meta.domain, les);
+          ws = BookAI.generateWorksheet
+            ? await BookAI.generateWorksheet(uri, ST.meta.domain, Object.assign({}, les, { title: cleanTitle }), ST.langMode)
+            : await BookAI.generateLessonWorksheet(ST.bookId, ST.pdfBlob, ST.meta, Object.assign({}, les, { title: cleanTitle }), ST.langMode);
         } catch (e) { ws = null; }
       }
       if (!ws || !Array.isArray(ws.questions) || !ws.questions.length) {
-        var ctxTxt = await getRangeContextText(les.startPage, les.endPage, 14000);
+        setReaderLoader('توليد أسئلة الدرس', 'جارٍ صياغة الأسئلة من النص المستخرج…', 55);
+        var ctxTxt = await getRangeContextText(startP, endP, 24000);
         if (!ctxTxt) throw new Error('لم يُعثر على نص لهذا الدرس. أضف مفتاح Gemini أو Groq في الإعدادات.');
+        var wsPrompt = (typeof BookAI !== 'undefined' && BookAI.buildWorksheetPrompt)
+          ? BookAI.buildWorksheetPrompt(ST.meta.domain, Object.assign({}, les, { title: cleanTitle }), ST.langMode)
+          : ('أنشئ 8 أسئلة جامعية متنوعة وموثّقة حرفياً من النص فقط بصيغة JSON. ضع كل صيغة/معادلة داخل $...$ وبـ double-escaped backslashes.');
         var raw = await callTextFallbackAI(
-          'أنت أستاذ جامعي تضع أسئلة امتحانية دقيقة من نص الدرس فقط. أرجع JSON صالحاً فقط بالشكل: {"questions":[{"type":"اختيار من متعدد","prompt":"...","options":["...","...","...","..."],"answerIndex":0,"modelAnswer":"...","rubric":["..."],"page":1}]} (3 اختيار من متعدد + 2 مقالي/تحليلي بدون options). ممنوع أي سؤال عن الغلاف أو الطباعة.',
-          'الدرس: ' + les.title + ' (ص ' + les.startPage + '–' + les.endPage + ')\n\nالنص:\n' + ctxTxt,
-          true
+          wsPrompt,
+          'الدرس: ' + cleanTitle + ' (ص ' + startP + '–' + endP + ')\n\nالنص المرجعي:\n' + ctxTxt,
+          true,
+          { maxOutputTokens: 12288 }
         );
         ws = parseJsonLoose(raw);
       }
-      if (!ws || !Array.isArray(ws.questions) || !ws.questions.length) throw new Error('الاستجابة لم تحتوِ على أسئلة صالحة');
+
+      setReaderLoader('توليد أسئلة الدرس', 'جارٍ تنسيق المعادلات وتدقيق الإجابات…', 88);
+      var audited = auditWorksheetQuestions(ws && ws.questions, startP, endP);
+      if (!audited.length) throw new Error('لم تُعتمد أسئلة صالحة بعد التدقيق العلمي — أعد المحاولة.');
+      ws = { lessonTitle: cleanTitle, langMode: ST.langMode, totalPoints: audited.reduce(function (s, q) { return s + (q.points || 2); }, 0), questions: audited };
+
       ST.wsAnswers = {}; ST.wsGrades = {};
-      if (typeof BookStore !== 'undefined') await BookStore.setLessonWs(ST.bookId, les.id, ws);
-      if (typeof ldHide === 'function') ldHide();
+      var wKey = wsCacheKey(les.id, ST.langMode);
+      if (typeof BookStore !== 'undefined') await BookStore.setLessonWs(ST.bookId, wKey, ws);
+      hideReaderLoader();
       renderWorksheetView();
+      toast('تم إعداد ' + audited.length + ' سؤالاً مدقّقاً ✓');
     } catch (e) {
-      if (typeof ldHide === 'function') ldHide();
+      hideReaderLoader();
       toast('تعذّر توليد الأسئلة: ' + e.message);
     }
   };
 
-  global.BstPickOpt = function (qi, oi) { ST.wsAnswers[qi] = oi; renderWorksheetView(); };
+  global.BstPickOpt = function (qi, oi) {
+    ST.wsAnswers[qi] = oi;
+    renderWorksheetView(true);
+  };
   global.BstSetAns = function (qi, val) { ST.wsAnswers[qi] = val; };
   global.BstInsSym = function (qi, sy) {
     var el = document.getElementById('bst-ans-' + qi);
@@ -1081,26 +1869,22 @@
   };
   global.BstCheckQ = function (qi) {
     if (!ST.wsData || !ST.wsData.questions || !ST.wsData.questions[qi]) return;
-    var q = ST.wsData.questions[qi];
-    var ans = ST.wsAnswers[qi];
-    if (Array.isArray(q.options) && q.options.length) {
-      var okIdx = Number(q.answerIndex !== undefined ? q.answerIndex : (q.correct !== undefined ? q.correct : 0));
-      var isOk = Number(ans) === okIdx;
-      ST.wsGrades[qi] = (isOk ? '<b style="color:#4ade80">✓ إجابة صحيحة</b>' : '<b style="color:#f87171">✕ غير دقيقة</b> — الإجابة الصحيحة: <b>' + escHtml(q.options[okIdx] || '') + '</b>') +
-        (q.modelAnswer ? '<div style="margin-top:4px;color:#cbd5e1">' + escHtml(q.modelAnswer) + '</div>' : '');
-    } else {
-      var rub = Array.isArray(q.rubric) && q.rubric.length ? ('<div><b>سلم التقييم:</b> ' + q.rubric.map(escHtml).join(' · ') + '</div>') : '';
-      ST.wsGrades[qi] = '<b style="color:#93c5fd">الإجابة النموذجية:</b><div>' + escHtml(q.modelAnswer || 'راجع الصفحة الموثّقة.') + '</div>' + rub;
-    }
-    renderWorksheetView();
+    ST.wsGrades[qi] = true;
+    renderWorksheetView(true);
+  };
+  global.BstCheckAllQ = function () {
+    if (!ST.wsData || !Array.isArray(ST.wsData.questions)) return;
+    ST.wsData.questions.forEach(function (_, i) { ST.wsGrades[i] = true; });
+    renderWorksheetView(true);
   };
 
+  /* --- البحث الأوفلاين BM25 --- */
   global.BstSearchBM25 = async function () {
     var inp = document.getElementById('bst-bm-q'), resEl = document.getElementById('bst-bm-res');
     if (!inp || !resEl) return;
     var q = inp.value.trim();
     if (!q) return;
-    resEl.innerHTML = '<div style="color:#94a3b8;font-size:12px">جارٍ البحث في صفحات الكتاب…</div>';
+    resEl.innerHTML = '<div class="bsp-inline-loader"><span class="bsp-pod-spin"></span><span>جارٍ البحث في صفحات الكتاب…</span></div>';
     var map = {};
     var N = Math.min(ST.meta.totalPages || 1, 600);
     for (var p = 1; p <= N; p++) {
@@ -1124,39 +1908,51 @@
     }).join('');
   };
 
+  /* --- فهرسة AI وتنظيف عناوين الجداول --- */
   global.BstReindexXRay = async function () {
-    if (typeof ldShow === 'function') ldShow('فهرسة ذكية واستخراج المفاهيم');
+    setReaderLoader('فهرسة ذكية واستخراج المفاهيم', 'جارٍ تحليل بنية الكتاب (ص 1–' + (ST.meta.totalPages || 1) + ')…', 18);
     try {
       var res = null;
       var uri = await ensureGeminiFileReady();
-      if (uri && typeof BookAI !== 'undefined' && BookAI.buildSmartTocAndXRay) {
-        try { res = await BookAI.buildSmartTocAndXRay(uri, ST.meta.title, ST.meta.totalPages); } catch (e) { res = null; }
+      if (uri && typeof BookAI !== 'undefined' && (BookAI.buildSmartTocAndXRay || BookAI.extractBookXRay)) {
+        setReaderLoader('فهرسة ذكية واستخراج المفاهيم', 'جارٍ بناء الفهرس النظيف وخريطة X-Ray عبر Gemini…', 50);
+        try {
+          res = BookAI.buildSmartTocAndXRay
+            ? await BookAI.buildSmartTocAndXRay(uri, ST.meta.title, ST.meta.totalPages)
+            : await BookAI.extractBookXRay(ST.bookId, ST.pdfBlob, ST.meta);
+        } catch (e) { res = null; }
       }
       if (!res) {
-        var sample = await getRangeContextText(1, Math.min(12, ST.meta.totalPages), 12000);
+        setReaderLoader('فهرسة ذكية واستخراج المفاهيم', 'جارٍ استخراج المفاهيم من النص المستخرج…', 60);
+        var sample = await getRangeContextText(1, Math.min(12, ST.meta.totalPages), 14000);
         if (!sample) throw new Error('أضف مفتاح Gemini أو Groq في الإعدادات لتشغيل الفهرسة الذكية.');
         var raw = await callTextFallbackAI(
-          'أرجع JSON فقط بالشكل: {"xray":{"terms":[{"term":"...","def":"...","page":1}]}} يستخرج أهم 12 مصطلحاً ومفهوماً علمياً من الكتاب.',
+          'أعد JSON فقط بالشكل: {"xray":{"terms":[{"term":"...","def":"...","page":1}]}} يستخرج أهم 14 مصطلحاً ومفهوماً علمياً من الكتاب. يمنع استخدام رؤوس جداول تحتوي | كعناوين.',
           'الكتاب: ' + ST.meta.title + ' (' + ST.meta.totalPages + ' صفحة)\nالعينة:\n' + sample,
-          true
+          true,
+          { maxOutputTokens: 8192 }
         );
         res = parseJsonLoose(raw);
       }
-      if (res && Array.isArray(res.toc) && res.toc.length && typeof BookStore !== 'undefined') {
-        ST.toc = BookStore.normalizeToc(res.toc, ST.meta.totalPages);
+      setReaderLoader('فهرسة ذكية واستخراج المفاهيم', 'جارٍ تنظيف عناوين الفهرس وحفظ البيانات…', 90);
+      if (res && Array.isArray(res.toc) && res.toc.length) {
+        ST.toc = cleanTocStructure(res.toc, ST.meta.totalPages);
         ST.flatLessons = flattenToc(ST.toc);
         ST.meta.toc = ST.toc;
       }
-      if (res && res.xray) {
-        ST.xray = res.xray;
-        ST.meta.xray = res.xray;
+      if (res && (res.xray || res.terms || res.definitions)) {
+        ST.xray = res.xray || { terms: res.terms || res.definitions || [] };
+        ST.meta.xray = ST.xray;
+      }
+      if (res && res.domain && typeof BookAI !== 'undefined' && BookAI.DOMAINS && BookAI.DOMAINS[res.domain]) {
+        ST.meta.domain = res.domain;
       }
       if (typeof BookStore !== 'undefined') await BookStore.setMeta(ST.bookId, ST.meta);
-      if (typeof ldHide === 'function') ldHide();
-      toast('تم تحديث الفهرسة والمفاهيم ✓');
+      hideReaderLoader();
+      toast('تم تحديث الفهرسة النظيفة والمفاهيم ✓');
       renderShell();
     } catch (e) {
-      if (typeof ldHide === 'function') ldHide();
+      hideReaderLoader();
       toast('تعذّرت الفهرسة الذكية: ' + e.message);
     }
   };
@@ -1175,7 +1971,17 @@
   global.BookReaderV71 = {
     open: openBookStudioV71,
     formatAcademicHtml: formatAcademicHtml,
-    renderFirstPageCover: renderFirstPageCover
+    formatStudyPageHtml: formatStudyPageHtml,
+    splitStudyIntoPages: splitStudyIntoPages,
+    makeLessonChunks: makeLessonChunks,
+    buildStudySysPrompt: buildStudySysPrompt,
+    auditWorksheetQuestions: auditWorksheetQuestions,
+    cleanDisplayTitle: cleanDisplayTitle,
+    cleanTocStructure: cleanTocStructure,
+    renderFirstPageCover: renderFirstPageCover,
+    expCacheKey: expCacheKey,
+    wsCacheKey: wsCacheKey,
+    describeTtsError: describeTtsError
   };
   global.openBookStudio = openBookStudioV71;
 })(typeof window !== 'undefined' ? window : globalThis);
