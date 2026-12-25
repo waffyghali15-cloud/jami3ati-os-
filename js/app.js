@@ -43,33 +43,147 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 /* تطبيق الثيم وألوان الأعلى/الأسفل فوراً قبل الرسم */
 applyTheme();
 
-/* إدارة شاشة الإقلاع ثلاثية الأبعاد دون تعطيل التشغيل أبداً */
+/* إدارة شاشة الإقلاع ثلاثية الأبعاد (Genesis Splash + Canvas Particles + Burst Zoom) */
 var _splashT0 = Date.now();
 var _splashClosed = false;
+var _splashRaf = null;
+var _splashBurst = false;
+var _splashPct = 0;
+var _splashTarget = 18;
+var _spParticles = [];
+var _spStages = [
+  'جارٍ استدعاء المعمارية الأكاديمية…',
+  'جارٍ تهيئة خوارزميات الذاكرة السحابية…',
+  'جارٍ ضبط محرك Gemini & FSRS…',
+  'جاهز للإقلاع'
+];
+var _spStageIdx = 0;
+
 function _splashStatus(msg) {
   var el = $('sp-status');
   if (el && msg) el.textContent = msg;
 }
+
+function _initSplashCanvas() {
+  var cv = $('sp-particles');
+  if (!cv || !cv.getContext) return;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var w = window.innerWidth || 390;
+  var h = window.innerHeight || 844;
+  cv.width = Math.floor(w * dpr);
+  cv.height = Math.floor(h * dpr);
+  cv.style.width = w + 'px';
+  cv.style.height = h + 'px';
+  var ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  var count = w >= 1024 ? 68 : 42;
+  _spParticles = [];
+  for (var i = 0; i < count; i++) {
+    var gold = Math.random() > 0.42;
+    _spParticles.push({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      r: 0.9 + Math.random() * 2.1,
+      vx: (Math.random() - 0.5) * 0.28,
+      vy: -0.15 - Math.random() * 0.42,
+      a: 0.25 + Math.random() * 0.6,
+      gold: gold,
+      tw: Math.random() * Math.PI * 2
+    });
+  }
+
+  function frame() {
+    var sp = $('jmt-splash');
+    if (!sp || !sp.parentNode) { _splashRaf = null; return; }
+    ctx.clearRect(0, 0, w, h);
+    var cx = w / 2, cy = h * 0.4;
+    for (var i = 0; i < _spParticles.length; i++) {
+      var p = _spParticles[i];
+      p.tw += 0.04;
+      if (_splashBurst) {
+        var dx = p.x - cx, dy = p.y - cy;
+        var dist = Math.max(12, Math.hypot(dx, dy));
+        p.x += (dx / dist) * (10 + p.r * 2.2);
+        p.y += (dy / dist) * (10 + p.r * 2.2);
+        p.a *= 0.94;
+      } else {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.y < -10) { p.y = h + 8; p.x = Math.random() * w; }
+        if (p.x < -10) p.x = w + 8;
+        if (p.x > w + 10) p.x = -8;
+      }
+      var alpha = Math.max(0, Math.min(1, p.a * (0.7 + 0.3 * Math.sin(p.tw))));
+      ctx.beginPath();
+      ctx.fillStyle = p.gold ? ('rgba(231,190,107,' + alpha.toFixed(3) + ')') : ('rgba(138,192,248,' + alpha.toFixed(3) + ')');
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    _splashRaf = window.requestAnimationFrame(frame);
+  }
+  if (window.requestAnimationFrame) _splashRaf = window.requestAnimationFrame(frame);
+}
+
+var _splashTick = setInterval(function () {
+  if (_splashClosed && _splashPct >= 100) { clearInterval(_splashTick); return; }
+  var elapsed = Date.now() - _splashT0;
+  var pace = Math.min(92, Math.round((elapsed / 1850) * 92));
+  if (_splashTarget < pace) _splashTarget = pace;
+  _splashPct += (_splashTarget - _splashPct) * 0.28 + 0.6;
+  if (_splashPct > _splashTarget) _splashPct = _splashTarget;
+  if (_splashPct > 100) _splashPct = 100;
+  var rounded = Math.round(_splashPct);
+  var pEl = $('sp-pct');
+  var arcEl = $('sp-arc');
+  if (pEl) pEl.textContent = rounded + '%';
+  if (arcEl) arcEl.setAttribute('stroke-dashoffset', (220 * (1 - rounded / 100)).toFixed(1));
+  var nextStage = rounded >= 95 ? 3 : (rounded >= 62 ? 2 : (rounded >= 30 ? 1 : 0));
+  if (nextStage !== _spStageIdx) {
+    _spStageIdx = nextStage;
+    _splashStatus(_spStages[nextStage]);
+  }
+}, 45);
+
 function hideSplashScreen() {
   if (_splashClosed) return;
   _splashClosed = true;
   var sp = $('jmt-splash');
   if (!sp) return;
-  var wait = Math.max(0, 1400 - (Date.now() - _splashT0));
+  var wait = Math.max(0, 1900 - (Date.now() - _splashT0));
   setTimeout(function () {
-    sp.classList.add('is-done');
-    setTimeout(function () { if (sp && sp.parentNode) sp.remove(); }, 720);
+    _splashTarget = 100;
+    _splashPct = 100;
+    var pEl = $('sp-pct');
+    var arcEl = $('sp-arc');
+    if (pEl) pEl.textContent = '100%';
+    if (arcEl) arcEl.setAttribute('stroke-dashoffset', '0');
+    _splashStatus(_spStages[3]);
+    setTimeout(function () {
+      _splashBurst = true;
+      sp.classList.add('is-launching');
+      sp.classList.add('is-done');
+      setTimeout(function () {
+        clearInterval(_splashTick);
+        if (_splashRaf && window.cancelAnimationFrame) window.cancelAnimationFrame(_splashRaf);
+        if (sp && sp.parentNode) sp.remove();
+      }, 780);
+    }, 180);
   }, wait);
 }
-setTimeout(hideSplashScreen, 4200);
+_initSplashCanvas();
+setTimeout(hideSplashScreen, 4400);
 
 /* الإقلاع */
-_splashStatus('جارٍ فتح التخزين المحلي الآمن…');
+_splashStatus(_spStages[0]);
 IDB.init().then(function () {
+  _splashTarget = Math.max(_splashTarget, 45);
   var cachedUser = lsGet('jmt_user_cache', null);
-  _splashStatus('جارٍ استعادة جلستك الدراسية…');
+  _splashStatus(_spStages[1]);
   if (sb) {
     return sb.auth.getSession().then(function (res) {
+      _splashTarget = Math.max(_splashTarget, 78);
+      _splashStatus(_spStages[2]);
       var s = res.data && res.data.session;
       if (s && s.user) {
         var u = s.user, meta = u.user_metadata || {};

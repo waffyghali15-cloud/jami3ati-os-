@@ -25,47 +25,75 @@
 </head>
 <body>
   <div class="app-shell" id="app-shell">
-    <!-- شاشة الإقلاع ثلاثية الأبعاد الفاخرة -->
+    <!-- شاشة الإقلاع ثلاثية الأبعاد السينمائية (3D Genesis Splash) -->
     <div id="jmt-splash" role="status" aria-live="polite">
+      <canvas id="sp-particles" aria-hidden="true"></canvas>
+      <div class="sp-nebula" aria-hidden="true"></div>
       <div class="sp-motes" aria-hidden="true"></div>
-      <div class="sp-crest-stage" aria-hidden="true">
+
+      <div class="sp-crest-stage sp-hub" id="sp-hub" aria-hidden="true">
         <div class="sp-crest-halo"></div>
-        <div class="sp-crest-plate">
-          <svg viewBox="0 0 64 64" width="54" height="54" fill="none">
+        <div class="sp-beam"></div>
+        <div class="sp-astro-ring sp-astro-1"></div>
+        <div class="sp-astro-ring sp-astro-2"></div>
+        <div class="sp-astro-ring sp-astro-3"></div>
+        <div class="sp-crest-plate sp-book-core">
+          <svg viewBox="0 0 84 84" width="70" height="70" fill="none">
             <defs>
               <linearGradient id="sp-gold" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#fff4cf"/>
-                <stop offset="50%" stop-color="#e7be6b"/>
-                <stop offset="100%" stop-color="#b8842a"/>
+                <stop offset="0%" stop-color="#fff6d6"/>
+                <stop offset="48%" stop-color="#e7be6b"/>
+                <stop offset="100%" stop-color="#9e6d1c"/>
               </linearGradient>
               <linearGradient id="sp-sapph" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#7eb8f0" stop-opacity="0.45"/>
-                <stop offset="100%" stop-color="#163f6b" stop-opacity="0.15"/>
+                <stop offset="0%" stop-color="#8ec5ff" stop-opacity="0.72"/>
+                <stop offset="100%" stop-color="#163f6b" stop-opacity="0.28"/>
+              </linearGradient>
+              <linearGradient id="sp-page-l" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#e0f0ff" stop-opacity="0.92"/>
+                <stop offset="100%" stop-color="#6da8e4" stop-opacity="0.34"/>
+              </linearGradient>
+              <linearGradient id="sp-page-r" x1="100%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#fff4cf" stop-opacity="0.92"/>
+                <stop offset="100%" stop-color="#d4af37" stop-opacity="0.28"/>
               </linearGradient>
             </defs>
-            <path d="M12 24L32 13L52 24L32 35L12 24Z" fill="url(#sp-sapph)" stroke="url(#sp-gold)" stroke-width="2.4" stroke-linejoin="round"/>
-            <path d="M18 28.5V41C18 41 24 46 32 46C40 46 46 41 46 41V28.5" stroke="url(#sp-gold)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M52 24V40" stroke="url(#sp-gold)" stroke-width="2.2" stroke-linecap="round"/>
-            <circle cx="52" cy="42.5" r="2.6" fill="#f5d896"/>
-            <circle cx="32" cy="24" r="3" fill="#fff4cf" opacity="0.9"/>
+            <!-- جناحا الكتاب البلوري المفتوح -->
+            <path d="M42 36C34 29 21 26 11 28V57C21 55 34 57 42 64V36Z" fill="url(#sp-page-l)" stroke="url(#sp-gold)" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M42 36C50 29 63 26 73 28V57C63 55 50 57 42 64V36Z" fill="url(#sp-page-r)" stroke="url(#sp-gold)" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M16 36C24 35 32 37 37 41M16 44C24 43 32 45 37 49M68 36C60 35 52 37 47 41M68 44C60 43 52 45 47 49" stroke="rgba(255,248,224,0.65)" stroke-width="1.2" stroke-linecap="round"/>
+            <!-- كعب وقاعدة الصرح الأكاديمي -->
+            <path d="M42 34L42 67M26 67L42 63L58 67" stroke="url(#sp-gold)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- قبعة/نجمة المعرفة المتصاعدة -->
+            <path d="M31 19L42 12L53 19L42 26L31 19Z" fill="url(#sp-sapph)" stroke="url(#sp-gold)" stroke-width="1.7" stroke-linejoin="round"/>
+            <circle cx="42" cy="19" r="2.6" fill="#fff7da"/>
           </svg>
         </div>
       </div>
+
       <h1 class="sp-title">جامعتي OS</h1>
-      <p class="sp-sub">رفيقك الأكاديمي الذكي</p>
-      <div class="sp-ring-wrap" aria-hidden="true">
-        <svg viewBox="0 0 52 52">
-          <defs>
-            <linearGradient id="sp-ring-g" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#e7be6b"/>
-              <stop offset="100%" stop-color="#6da8e4"/>
-            </linearGradient>
-          </defs>
-          <circle cx="26" cy="26" r="21" stroke="rgba(255,255,255,0.12)" stroke-width="3.5" fill="none"/>
-          <circle cx="26" cy="26" r="21" stroke="url(#sp-ring-g)" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-dasharray="48 92"/>
-        </svg>
+      <p class="sp-sub">المعمارية الأكاديمية الذكية · Spatial Edition</p>
+
+      <div class="sp-loader-tier" aria-hidden="true">
+        <div class="sp-orb sp-orb-outer"></div>
+        <div class="sp-orb sp-orb-mid"></div>
+        <div class="sp-ring-wrap">
+          <svg viewBox="0 0 84 84">
+            <defs>
+              <linearGradient id="sp-ring-g" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fff0bd"/>
+                <stop offset="48%" stop-color="#e7be6b"/>
+                <stop offset="100%" stop-color="#6da8e4"/>
+              </linearGradient>
+            </defs>
+            <circle cx="42" cy="42" r="35" stroke="rgba(212,175,55,0.16)" stroke-width="2.5" fill="none" stroke-dasharray="3 5"/>
+            <circle id="sp-arc" cx="42" cy="42" r="35" stroke="url(#sp-ring-g)" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-dasharray="220" stroke-dashoffset="220" transform="rotate(-90 42 42)"/>
+          </svg>
+        </div>
+        <span class="sp-pct" id="sp-pct">0%</span>
       </div>
-      <div class="sp-status" id="sp-status">جارٍ تهيئة مساحتك الدراسية…</div>
+
+      <div class="sp-status" id="sp-status">جارٍ استدعاء المعمارية الأكاديمية…</div>
     </div>
 
     <!-- تنبيهات فورية -->

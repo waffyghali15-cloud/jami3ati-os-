@@ -3110,7 +3110,7 @@
 
 /* Podcast Player Bar */
 .bsp-pod{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:16px;margin-bottom:10px;background:linear-gradient(135deg,#0B111B 0%,#101c38 100%);border:1px solid rgba(231,190,107,.35);box-shadow:0 8px 22px rgba(0,0,0,.28)}
-.bsp-pod-btn{width:38px;height:38px;border-radius:50%;border:0;background:linear-gradient(135deg,#C99A3B,#2563eb);color:#fff;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;box-shadow:0 4px 14px rgba(124,58,237,.4)}
+.bsp-pod-btn{width:42px;height:42px;border-radius:50%;border:0;background:linear-gradient(135deg,#e7be6b,#bd8c38);color:#070e1b;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;box-shadow:0 4px 16px rgba(231,190,107,.38)}
 .bsp-pod-info{flex:1;min-width:130px}
 .bsp-pod-info b{display:block;font-size:12.5px;color:#f8fafc}
 .bsp-pod-info small{display:block;font-size:11px;color:#E7BE6B;margin-top:2px}

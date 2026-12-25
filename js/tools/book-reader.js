@@ -696,12 +696,14 @@
     var hybridActive = cur === 'hybrid_academic' || cur === 'hybrid_language';
     return '<div class="bsp-langbar">' +
       '<span class="bsp-lang-badge">' + (info.isLanguageLearning ? 'كتاب تعلّم لغة' : (info.isForeign ? 'كتاب علمي أجنبي' : 'منهجية العرض')) + '</span>' +
+      '<select id="bsp-lang-select" class="bsp-lang-select" aria-label="وضع لغة التدريس" onchange="BstSetLangMode(this.value)">' +
+        '<option value="' + hybridId + '"' + (hybridActive ? ' selected' : '') + '>تدريس هجين (افتراضي)</option>' +
+        '<option value="bilingual"' + (cur === 'bilingual' ? ' selected' : '') + '>ترجمة مقابلة (الأصل + العربي)</option>' +
+        '<option value="translate"' + (cur === 'translate' ? ' selected' : '') + '>ترجمة عربية كاملة</option>' +
+        (!info.isForeign ? '<option value="ar"' + (cur === 'ar' ? ' selected' : '') + '>عربي أصلي</option>' : '') +
+      '</select>' +
       '<div class="bsp-lang-pills">' +
-        '<button type="button" class="bsp-chip' + (hybridActive ? ' on' : '') + '" onclick="BstSetLangMode(\'' + hybridId + '\')">تدريس هجين (افتراضي)</button>' +
-        '<button type="button" class="bsp-chip' + (cur === 'bilingual' ? ' on' : '') + '" onclick="BstSetLangMode(\'bilingual\')">ترجمة مقابلة</button>' +
-        '<button type="button" class="bsp-chip' + (cur === 'translate' ? ' on' : '') + '" onclick="BstSetLangMode(\'translate\')">ترجمة عربية كاملة</button>' +
-        (hybridActive ? '<button type="button" class="bsp-chip" onclick="BstSetLangMode(\'' + (cur === 'hybrid_language' ? 'hybrid_academic' : 'hybrid_language') + '\')" title="تبديل نوع الهجين">' + (cur === 'hybrid_language' ? 'وضع: تعلّم لغة' : 'وضع: علمي') + '</button>' : '') +
-        (!info.isForeign ? '<button type="button" class="bsp-chip" onclick="BstSetLangMode(\'ar\')">عربي أصلي</button>' : '') +
+        (hybridActive ? '<button type="button" class="bsp-chip" onclick="BstSetLangMode(\'' + (cur === 'hybrid_language' ? 'hybrid_academic' : 'hybrid_language') + '\')" title="تبديل نوع الهجين">' + (cur === 'hybrid_language' ? 'النمط: تعلّم لغة' : 'النمط: علمي هجين') + '</button>' : '') +
       '</div>' +
     '</div>';
   }
@@ -718,7 +720,11 @@
     ];
     root.innerHTML =
       '<div class="bst-hdr">' +
-        '<button type="button" class="bst-back" onclick="BstClose()" aria-label="رجوع">→</button>' +
+        '<button type="button" class="bst-back" onclick="BstClose()" aria-label="إغلاق الغرفة الأكاديمية">' +
+          '<span class="bst-back-arr" aria-hidden="true">→</span>' +
+          '<span class="bst-back-lbl bst-back-lbl-long">إغلاق الغرفة الأكاديمية</span>' +
+          '<span class="bst-back-lbl bst-back-lbl-short">إغلاق</span>' +
+        '</button>' +
         '<div class="bst-ttl">' +
           '<b>' + escHtml(ST.meta.title) + '</b>' +
           '<small id="bst-hdr-pg">ص ' + ST.page + ' / ' + (ST.meta.totalPages || 1) + '</small>' +
@@ -1057,6 +1063,7 @@
         '</div>' +
         '<button type="button" class="bsp-chip" onclick="BstStopPodcast()">إيقاف</button>' +
       '</div>' +
+      '<div class="bsp-pod-wave-wrap" aria-hidden="true"><canvas id="bsp-pod-wave" width="360" height="46"></canvas></div>' +
       '<div class="bsp-pod-prog-row">' +
         '<div class="bsp-pod-prog"><i id="bsp-pod-fill" style="width:' + Math.max(0, Math.min(100, ST.podProgPct || 0)) + '%"></i></div>' +
         '<span id="bsp-pod-time" class="bsp-pod-time">' + fmtPodSec(ST.podCurSec) + (ST.podDurSec > 0 ? (' / ' + fmtPodSec(ST.podDurSec)) : '') + '</span>' +
@@ -1071,10 +1078,75 @@
     '</div>';
   }
 
+  var _podWaveRaf = null;
+  var _podWavePhase = 0;
+
+  function stopPodWave() {
+    if (_podWaveRaf && typeof window !== 'undefined' && window.cancelAnimationFrame) {
+      window.cancelAnimationFrame(_podWaveRaf);
+    }
+    _podWaveRaf = null;
+  }
+
+  function startPodWave() {
+    stopPodWave();
+    var cv = document.getElementById('bsp-pod-wave');
+    if (!cv || !cv.getContext) return;
+    var ctx = cv.getContext('2d');
+    var rectW = (cv.clientWidth || 320);
+    var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+    cv.width = Math.floor(rectW * dpr);
+    cv.height = Math.floor(46 * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    function drawFrame() {
+      var liveCv = document.getElementById('bsp-pod-wave');
+      if (!liveCv || liveCv !== cv) { _podWaveRaf = null; return; }
+      var w = rectW, h = 46, mid = h / 2;
+      ctx.clearRect(0, 0, w, h);
+      var active = !!(ST.podPlaying && !ST.podPaused);
+      var busy = !!ST.podGenerating;
+      _podWavePhase += active ? 0.14 : (busy ? 0.09 : 0.025);
+
+      var bars = Math.max(24, Math.min(54, Math.floor(w / 7)));
+      var gap = w / bars;
+      for (var i = 0; i < bars; i++) {
+        var norm = i / bars;
+        var env = Math.sin(norm * Math.PI);
+        var amp = active
+          ? (4 + env * 14 * Math.abs(Math.sin(_podWavePhase + i * 0.42)) + 3 * Math.sin(_podWavePhase * 1.7 - i * 0.25))
+          : (busy
+            ? (3 + env * 8 * (0.5 + 0.5 * Math.sin(_podWavePhase + i * 0.5)))
+            : (2.5 + env * 3.5 * (0.6 + 0.4 * Math.sin(_podWavePhase + i * 0.35))));
+        amp = Math.max(2, Math.min(mid - 3, amp));
+        var x = i * gap + gap * 0.28;
+        var bw = Math.max(2.2, gap * 0.46);
+        var g = ctx.createLinearGradient(0, mid - amp, 0, mid + amp);
+        if (active) {
+          g.addColorStop(0, '#fff2c2');
+          g.addColorStop(0.5, '#e7be6b');
+          g.addColorStop(1, '#6da8e4');
+        } else {
+          g.addColorStop(0, 'rgba(231,190,107,0.72)');
+          g.addColorStop(1, 'rgba(109,168,228,0.48)');
+        }
+        ctx.fillStyle = g;
+        ctx.fillRect(x, mid - amp, bw, amp * 2);
+      }
+      if (typeof window !== 'undefined' && window.requestAnimationFrame && (active || busy || ST.mode === 'study')) {
+        _podWaveRaf = window.requestAnimationFrame(drawFrame);
+      } else {
+        _podWaveRaf = null;
+      }
+    }
+    drawFrame();
+  }
+
   function updatePodUi() {
     var wrap = document.getElementById('bsp-pod-slot');
     if (wrap) {
       wrap.innerHTML = getPodcastStatusHtml();
+      startPodWave();
       return;
     }
     var bar = document.getElementById('bsp-pod-bar');
@@ -1090,9 +1162,11 @@
     if (st && ST.podStatusMsg) st.textContent = ST.podStatusMsg;
     if (fill) fill.style.width = Math.max(0, Math.min(100, ST.podProgPct || 0)) + '%';
     if (tm) tm.textContent = fmtPodSec(ST.podCurSec) + (ST.podDurSec > 0 ? (' / ' + fmtPodSec(ST.podDurSec)) : '');
+    startPodWave();
   }
 
   function stopPodcastNow(keepError) {
+    stopPodWave();
     ST.podToken++;
     ST.podPlaying = false;
     ST.podPaused = false;
@@ -1535,6 +1609,7 @@
 
     st.innerHTML = renderLessonBarHtml() + renderLangModeBar() + topBar + '<div id="bsp-pod-slot">' + getPodcastStatusHtml() + '</div>' + legend + sheetHtml + pageNav;
     applyMathNow(st);
+    startPodWave();
   }
 
   /* ============================================================================
@@ -1623,11 +1698,11 @@
       var answered = ans !== undefined && ans !== null && ans !== '';
       var isOk = answered && Number(ans) === okIdx;
       var statusCls = isOk ? 'ok' : 'bad';
-      var statusLbl = isOk ? '✓ إجابة صحيحة' : (answered ? '✕ إجابة غير دقيقة' : 'لم تُحدّد إجابة');
+      var statusLbl = isOk ? '✓ إجابة نموذجية' : (answered ? '✕ إجابة غير دقيقة' : 'لم تُحدّد إجابة');
       return '<div class="bsw-feedback ' + statusCls + '">' +
         '<div class="bsw-fb-hd"><b>' + statusLbl + '</b>' + pgBtn + '</div>' +
         (!isOk ? '<div class="bsw-fb-row"><span class="bsw-fb-lbl">الإجابة الصحيحة (' + (AR_LETTERS[okIdx] || (okIdx + 1)) + '):</span> <span>' + formatInlineWithMath(q.options[okIdx] || '', true) + '</span></div>' : '') +
-        (q.modelAnswer ? '<div class="bsw-fb-rat"><span class="bsw-fb-lbl">التعليل الأكاديمي:</span> ' + formatInlineWithMath(q.modelAnswer, true) + '</div>' : '') +
+        (q.modelAnswer ? '<div class="bsw-fb-rat"><span class="bsw-fb-lbl">التعليل الأكاديمي والتوثيق:</span> ' + formatInlineWithMath(q.modelAnswer, true) + '</div>' : '') +
         quoteHtml +
       '</div>';
     }
@@ -1694,15 +1769,22 @@
         var optsHtml = isMcq
           ? '<div class="bsw-opts">' + q.options.map(function (opt, oi) {
               var cls = 'bsw-opt';
+              var badge = '';
               if (checked) {
-                if (oi === okIdx) cls += ' is-correct';
-                else if (chosen === oi && oi !== okIdx) cls += ' is-wrong';
+                if (oi === okIdx) {
+                  cls += ' is-correct';
+                  badge = '<span class="bsw-opt-badge ok">✓ إجابة نموذجية</span>';
+                } else if (chosen === oi && oi !== okIdx) {
+                  cls += ' is-wrong';
+                  badge = '<span class="bsw-opt-badge bad">✕ خاطئة</span>';
+                }
               } else if (chosen === oi) {
                 cls += ' is-selected';
               }
               return '<button type="button" class="' + cls + '" onclick="BstPickOpt(' + i + ',' + oi + ')">' +
                 '<span class="bsw-let">' + (AR_LETTERS[oi] || (oi + 1)) + '</span>' +
                 '<span class="bsw-opt-txt">' + formatInlineWithMath(opt, false) + '</span>' +
+                badge +
               '</button>';
             }).join('') + '</div>'
           : '<div class="bst-symbar">' + syms.map(function (sy) {
@@ -2113,6 +2195,7 @@
 
   global.BstPickOpt = function (qi, oi) {
     ST.wsAnswers[qi] = oi;
+    ST.wsGrades[qi] = true;
     renderWorksheetView(true);
   };
   global.BstSetAns = function (qi, val) { ST.wsAnswers[qi] = val; };

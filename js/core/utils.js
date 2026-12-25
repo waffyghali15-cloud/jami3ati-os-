@@ -154,30 +154,33 @@ function hasOpenModal() {
   return !!(root && root.innerHTML.trim());
 }
 
-/* --- مؤشر التحميل الدائري الحي الموحّد (#ld / #jmt-live-loader) --- */
+/* --- مؤشر التحميل الأوربيتالي ثلاثي الأبعاد الحي الموحّد (#ld / #jmt-live-loader) --- */
 function ldShow(title, subtitle) {
   ldHide();
   var e = document.createElement('div');
   e.id = 'ld';
-  e.className = 'is-indeterminate';
+  e.className = 'is-indeterminate ld-spatial';
   e.setAttribute('data-loader', 'jmt-live-loader');
   e.setAttribute('role', 'status');
   e.setAttribute('aria-live', 'polite');
   e.innerHTML =
     '<div class="ld-in" id="jmt-live-loader">' +
-      '<div class="ld-ring">' +
+      '<div class="ld-ring ld-orbital-stage">' +
+        '<div class="ld-orb ld-orb-1" aria-hidden="true"></div>' +
+        '<div class="ld-orb ld-orb-2" aria-hidden="true"></div>' +
+        '<div class="ld-orb ld-orb-3" aria-hidden="true"></div>' +
         '<svg viewBox="0 0 120 120" aria-hidden="true">' +
           '<defs><linearGradient id="lg" x1="0%" y1="0%" x2="100%" y2="100%">' +
-            '<stop offset="0%" stop-color="#e7be6b"/>' +
-            '<stop offset="55%" stop-color="#6da8e4"/>' +
-            '<stop offset="100%" stop-color="#163f6b"/>' +
+            '<stop offset="0%" stop-color="#fff0bc"/>' +
+            '<stop offset="45%" stop-color="#e7be6b"/>' +
+            '<stop offset="100%" stop-color="#6da8e4"/>' +
           '</linearGradient></defs>' +
           '<circle cx="60" cy="60" r="52" class="ld-tr"/>' +
           '<circle id="ld-c" cx="60" cy="60" r="52" class="ld-pr" stroke="url(#lg)"/>' +
         '</svg>' +
         '<div class="ld-pc" id="ld-p"><span class="ld-dot-core" aria-hidden="true"></span></div>' +
       '</div>' +
-      '<h3 id="ld-t">' + esc(title || 'جارٍ التحميل') + '</h3>' +
+      '<h3 id="ld-t">' + esc(title || 'جارٍ استدعاء المعمارية…') + '</h3>' +
       '<p class="m" id="ld-m">' + esc(subtitle || 'يرجى الانتظار…') + '</p>' +
       '<div class="bar"><i id="ld-b" style="width:0"></i></div>' +
       '<button type="button" class="btn g sm" id="ld-x" style="display:none;margin-top:14px">إلغاء / تخطّي</button>' +
