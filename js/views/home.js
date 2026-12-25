@@ -127,61 +127,67 @@ function vHome() {
       '<button type="button" class="btn g sm" onclick="go(\'ai\');newChat()">' + uiIcon('assistant', 15) + 'محادثة</button>' +
     '</div>' +
 
-    '<div class="ui-hero-art">' +
-      '<img src="./assets/art/hero-sanctuary.jpg" alt="" decoding="async" onerror="this.style.display=\'none\'">' +
-      '<div class="ui-hero-scrim">' +
-        '<div>' +
-          '<span class="ui-hero-kicker">' + heroKicker + '</span>' +
-          '<div class="ui-hero-title">' + heroTitle + '</div>' +
-          '<div class="ui-hero-sub">' + heroSub + '</div>' +
-          heroProg +
+    '<div class="home-desk-grid">' +
+      '<div class="home-col-main">' +
+        '<div class="ui-hero-art">' +
+          '<img src="./assets/art/hero-sanctuary.jpg" alt="" decoding="async" onerror="this.style.display=\'none\'">' +
+          '<div class="ui-hero-scrim">' +
+            '<div>' +
+              '<span class="ui-hero-kicker">' + heroKicker + '</span>' +
+              '<div class="ui-hero-title">' + heroTitle + '</div>' +
+              '<div class="ui-hero-sub">' + heroSub + '</div>' +
+              heroProg +
+            '</div>' +
+            '<div class="ui-hero-acts">' + heroActs + '</div>' +
+          '</div>' +
         '</div>' +
-        '<div class="ui-hero-acts">' + heroActs + '</div>' +
-      '</div>' +
-    '</div>' +
 
-    '<div class="ui-pulse">' +
-      '<div class="ui-pulse-top">' +
-        uiProgressRing(pctXp, 64, 6) +
-        '<div class="ui-pulse-info">' +
-          '<b>هدف اليوم · المستوى ' + xpLevel(d.xp) + '</b>' +
-          '<small>' + dx + ' / ' + goalXp + ' XP · الإجمالي ' + d.xp + ' XP</small>' +
+        attWarnHtml +
+        radarHtml +
+
+        '<div class="sec-lbl"><span>مسار اليوم</span>' +
+          (hasLife ? '<button type="button" class="pill" style="padding:2px 10px;font-size:11px" onclick="openTool(\'life\')">الجدول</button>' : '') +
         '</div>' +
-        '<button type="button" class="pill" onclick="openTool(\'prog\')">إنجازاتي</button>' +
+        (hasLife
+          ? (todayEv.length
+              ? '<div class="ui-timeline">' + todayEv.map(evRow).join('') + '</div>'
+              : '<div class="ui-row-group"><button type="button" class="ui-row" onclick="openTool(\'life\')"><span class="tile-ic sage">' + _homeSvg('test', 20) + '</span><span class="grow"><b>لا مهام متبقية اليوم</b><small>وقت مثالي لمراجعة خفيفة أو راحة هادئة</small></span>' + uiChevronSvg() + '</button></div>')
+          : '<div class="ui-row-group"><button type="button" class="ui-row" onclick="openTool(\'life\')"><span class="tile-ic bronze">' + _homeSvg('hw', 20) + '</span><span class="grow"><b>رتّب يومك الدراسي</b><small>إعداد سريع للمواعيد والواجبات والتذكيرات</small></span>' + uiChevronSvg() + '</button></div>') +
       '</div>' +
-      '<div class="kpi-strip">' +
-        '<div><b>' + sk + '</b>يوم متواصل</div>' +
-        '<div><b>' + d.lectures.length + '</b>محاضرة</div>' +
-        '<div><b>' + (avg === null ? '—' : avg + '%') + '</b>متوسط النتائج</div>' +
+
+      '<div class="home-col-side">' +
+        '<div class="ui-pulse">' +
+          '<div class="ui-pulse-top">' +
+            uiProgressRing(pctXp, 64, 6) +
+            '<div class="ui-pulse-info">' +
+              '<b>هدف اليوم · المستوى ' + xpLevel(d.xp) + '</b>' +
+              '<small>' + dx + ' / ' + goalXp + ' XP · الإجمالي ' + d.xp + ' XP</small>' +
+            '</div>' +
+            '<button type="button" class="pill" onclick="openTool(\'prog\')">إنجازاتي</button>' +
+          '</div>' +
+          '<div class="kpi-strip">' +
+            '<div><b>' + sk + '</b>يوم متواصل</div>' +
+            '<div><b>' + d.lectures.length + '</b>محاضرة</div>' +
+            '<div><b>' + (avg === null ? '—' : avg + '%') + '</b>متوسط النتائج</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="ui-strip qa-grid">' +
+          '<button type="button" class="ui-strip-btn" onclick="openTool(\'cards\')">' +
+            (due ? '<span class="ui-strip-badge">' + due + '</span>' : '') +
+            '<span class="tile-ic">' + _homeSvg('cards', 20) + '</span><b>بطاقاتي</b></button>' +
+          '<button type="button" class="ui-strip-btn" onclick="openTool(\'tests\')">' +
+            '<span class="tile-ic sage">' + _homeSvg('test', 20) + '</span><b>اختبار</b></button>' +
+          '<button type="button" class="ui-strip-btn" onclick="openTool(\'timer\')">' +
+            '<span class="tile-ic bronze">' + _homeSvg('timer', 20) + '</span><b>تركيز</b></button>' +
+          '<button type="button" class="ui-strip-btn" onclick="lecForm()">' +
+            '<span class="tile-ic slate">' + _homeSvg('plus', 20) + '</span><b>محاضرة</b></button>' +
+        '</div>' +
+
+        '<div class="ui-spark-card">' +
+          '<div class="ui-spark-hd"><b>إيقاع آخر 7 أيام</b><small>' + weekTotal + ' نشاط</small></div>' +
+          uiAreaSparkline(days.map(function (x) { return x.v; }), days.map(function (x) { return x.n; }), 6) +
+        '</div>' +
       '</div>' +
-    '</div>' +
-
-    '<div class="ui-strip qa-grid">' +
-      '<button type="button" class="ui-strip-btn" onclick="openTool(\'cards\')">' +
-        (due ? '<span class="ui-strip-badge">' + due + '</span>' : '') +
-        '<span class="tile-ic">' + _homeSvg('cards', 20) + '</span><b>بطاقاتي</b></button>' +
-      '<button type="button" class="ui-strip-btn" onclick="openTool(\'tests\')">' +
-        '<span class="tile-ic sage">' + _homeSvg('test', 20) + '</span><b>اختبار</b></button>' +
-      '<button type="button" class="ui-strip-btn" onclick="openTool(\'timer\')">' +
-        '<span class="tile-ic bronze">' + _homeSvg('timer', 20) + '</span><b>تركيز</b></button>' +
-      '<button type="button" class="ui-strip-btn" onclick="lecForm()">' +
-        '<span class="tile-ic slate">' + _homeSvg('plus', 20) + '</span><b>محاضرة</b></button>' +
-    '</div>' +
-
-    attWarnHtml +
-    radarHtml +
-
-    '<div class="sec-lbl"><span>مسار اليوم</span>' +
-      (hasLife ? '<button type="button" class="pill" style="padding:2px 10px;font-size:11px" onclick="openTool(\'life\')">الجدول</button>' : '') +
-    '</div>' +
-    (hasLife
-      ? (todayEv.length
-          ? '<div class="ui-timeline">' + todayEv.map(evRow).join('') + '</div>'
-          : '<div class="ui-row-group"><button type="button" class="ui-row" onclick="openTool(\'life\')"><span class="tile-ic sage">' + _homeSvg('test', 20) + '</span><span class="grow"><b>لا مهام متبقية اليوم</b><small>وقت مثالي لمراجعة خفيفة أو راحة هادئة</small></span>' + uiChevronSvg() + '</button></div>')
-      : '<div class="ui-row-group"><button type="button" class="ui-row" onclick="openTool(\'life\')"><span class="tile-ic bronze">' + _homeSvg('hw', 20) + '</span><span class="grow"><b>رتّب يومك الدراسي</b><small>إعداد سريع للمواعيد والواجبات والتذكيرات</small></span>' + uiChevronSvg() + '</button></div>') +
-
-    '<div class="ui-spark-card">' +
-      '<div class="ui-spark-hd"><b>إيقاع آخر 7 أيام</b><small>' + weekTotal + ' نشاط</small></div>' +
-      uiAreaSparkline(days.map(function (x) { return x.v; }), days.map(function (x) { return x.n; }), 6) +
     '</div>';
 }

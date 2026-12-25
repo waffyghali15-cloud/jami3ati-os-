@@ -154,32 +154,42 @@ function hasOpenModal() {
   return !!(root && root.innerHTML.trim());
 }
 
-/* --- مؤشر التحميل الكبير --- */
-function ldShow(title) {
+/* --- مؤشر التحميل الدائري الحي الموحّد (#ld / #jmt-live-loader) --- */
+function ldShow(title, subtitle) {
   ldHide();
   var e = document.createElement('div');
   e.id = 'ld';
+  e.className = 'is-indeterminate';
+  e.setAttribute('data-loader', 'jmt-live-loader');
+  e.setAttribute('role', 'status');
+  e.setAttribute('aria-live', 'polite');
   e.innerHTML =
-    '<div class="ld-in">' +
+    '<div class="ld-in" id="jmt-live-loader">' +
       '<div class="ld-ring">' +
-        '<svg viewBox="0 0 120 120">' +
-          '<defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#f0b393"/><stop offset="1" stop-color="#c6613f"/></linearGradient></defs>' +
+        '<svg viewBox="0 0 120 120" aria-hidden="true">' +
+          '<defs><linearGradient id="lg" x1="0%" y1="0%" x2="100%" y2="100%">' +
+            '<stop offset="0%" stop-color="#e7be6b"/>' +
+            '<stop offset="55%" stop-color="#6da8e4"/>' +
+            '<stop offset="100%" stop-color="#163f6b"/>' +
+          '</linearGradient></defs>' +
           '<circle cx="60" cy="60" r="52" class="ld-tr"/>' +
           '<circle id="ld-c" cx="60" cy="60" r="52" class="ld-pr" stroke="url(#lg)"/>' +
         '</svg>' +
-        '<div class="ld-pc" id="ld-p">0%</div>' +
+        '<div class="ld-pc" id="ld-p"><span class="ld-dot-core" aria-hidden="true"></span></div>' +
       '</div>' +
-      '<h3 id="ld-t" style="margin:0 0 6px">' + esc(title || 'جارٍ التحميل') + '</h3>' +
-      '<p class="m" id="ld-m">يرجى الانتظار…</p>' +
+      '<h3 id="ld-t">' + esc(title || 'جارٍ التحميل') + '</h3>' +
+      '<p class="m" id="ld-m">' + esc(subtitle || 'يرجى الانتظار…') + '</p>' +
       '<div class="bar"><i id="ld-b" style="width:0"></i></div>' +
-      '<button class="btn g sm" id="ld-x" style="display:none;margin-top:14px">إلغاء / تخطّي</button>' +
+      '<button type="button" class="btn g sm" id="ld-x" style="display:none;margin-top:14px">إلغاء / تخطّي</button>' +
     '</div>';
   ($('app-shell') || document.body).appendChild(e);
 }
 
 function ldSet(p, msg) {
-  if (p != null) {
-    p = Math.max(0, Math.min(100, p));
+  var wrap = $('ld');
+  if (p != null && !isNaN(p)) {
+    p = Math.max(0, Math.min(100, Number(p)));
+    if (wrap) wrap.classList.remove('is-indeterminate');
     var c = $('ld-c');
     if (c) c.style.strokeDashoffset = 327 * (1 - p / 100);
     if ($('ld-p')) $('ld-p').textContent = Math.round(p) + '%';

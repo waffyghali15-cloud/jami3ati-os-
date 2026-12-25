@@ -1,0 +1,617 @@
+/* ============================================================================
+   جامعتي OS v78 — طبقة المؤثرات البصرية، العمق ثلاثي الأبعاد، والإضاءة المحيطية
+   - إضاءة مخفية ياقوتية وذهبية هادئة ومريحة للعين (صفر نيون / صفر أرجواني)
+   - حركة Ken Burns ناعمة للوحات المعمارية ثلاثية الأبعاد
+   - عمق 3D حقيقي للبطاقات وأغلفة الكتب + انعكاس ضوئي يرافق اللمس والمؤشر
+   - شاشة إقلاع 3D فاخرة + مؤشر تحميل دائري حي موحّد (#jmt-live-loader)
+   - أزرار رجوع وتبويبات زجاجية مريحة (44px–48px) + شبكات سطح مكتب متعددة الأعمدة
+   - دعم كامل لتقليل الحركة (prefers-reduced-motion)
+============================================================================ */
+
+/* --- 1. إضاءة محيطية مخفية خلف المساحة الدراسية (GPU-composited) --- */
+.app-shell::after {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(42% 38% at 18% 12%, var(--fx-glow-a), transparent 70%),
+    radial-gradient(36% 32% at 84% 8%, var(--fx-glow-gold), transparent 72%),
+    radial-gradient(38% 36% at 80% 88%, var(--fx-glow-a), transparent 74%);
+  opacity: 0.72;
+  animation: fxAmbientDrift 22s ease-in-out infinite alternate;
+  will-change: transform;
+}
+[data-theme="dark"] .app-shell::after { opacity: 0.9; }
+@keyframes fxAmbientDrift {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(-1.5%, 1.2%, 0) scale(1.03); }
+  100% { transform: translate3d(1.2%, -1%, 0) scale(1.015); }
+}
+
+/* --- 2. شاشة الإقلاع ثلاثية الأبعاد الفاخرة (#jmt-splash) --- */
+#jmt-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  background:
+    radial-gradient(60% 48% at 22% 20%, rgba(36, 92, 145, 0.34), transparent 72%),
+    radial-gradient(50% 44% at 78% 76%, rgba(231, 190, 107, 0.2), transparent 70%),
+    linear-gradient(155deg, #070c14 0%, #0b1424 52%, #11223c 100%);
+  color: #f6f8fc;
+  perspective: 1100px;
+  overflow: hidden;
+  transition: opacity 0.65s var(--ease), transform 0.65s var(--ease), visibility 0.65s;
+}
+#jmt-splash.is-done {
+  opacity: 0;
+  transform: scale(1.045);
+  pointer-events: none;
+  visibility: hidden;
+}
+.sp-motes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(2px 2px at 18% 28%, rgba(231, 190, 107, 0.55), transparent 60%),
+    radial-gradient(1.6px 1.6px at 74% 22%, rgba(168, 206, 245, 0.55), transparent 60%),
+    radial-gradient(2.2px 2.2px at 82% 68%, rgba(231, 190, 107, 0.45), transparent 60%),
+    radial-gradient(1.4px 1.4px at 30% 76%, rgba(255, 255, 255, 0.4), transparent 60%),
+    radial-gradient(1.8px 1.8px at 56% 44%, rgba(231, 190, 107, 0.38), transparent 60%),
+    radial-gradient(1.5px 1.5px at 12% 62%, rgba(120, 179, 238, 0.42), transparent 60%);
+  animation: fxMotes 14s ease-in-out infinite alternate;
+}
+@keyframes fxMotes {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0.7; }
+  100% { transform: translate3d(0, -14px, 0); opacity: 1; }
+}
+.sp-crest-stage {
+  position: relative;
+  width: 118px;
+  height: 118px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 22px;
+  transform-style: preserve-3d;
+  animation: fxCrestFloat 4.8s ease-in-out infinite;
+}
+.sp-crest-halo {
+  position: absolute;
+  inset: -18px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(231, 190, 107, 0.32), rgba(75, 135, 196, 0.14) 52%, transparent 72%);
+  filter: blur(8px);
+  animation: fxHaloPulse 3.6s ease-in-out infinite;
+}
+.sp-crest-plate {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 28px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, rgba(28, 56, 94, 0.92), rgba(11, 17, 27, 0.96));
+  border: 1px solid rgba(231, 190, 107, 0.48);
+  box-shadow:
+    0 24px 48px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 245, 214, 0.36),
+    inset 0 -10px 24px rgba(231, 190, 107, 0.08);
+  overflow: hidden;
+  transform: rotateX(10deg) rotateY(-12deg);
+}
+.sp-crest-plate::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 28%, rgba(255, 242, 204, 0.32) 50%, transparent 72%);
+  transform: translateX(-140%);
+  animation: fxSheen 3.2s var(--ease) infinite;
+}
+@keyframes fxCrestFloat {
+  0%, 100% { transform: translateY(0) rotateY(-8deg) rotateX(6deg); }
+  50%      { transform: translateY(-7px) rotateY(10deg) rotateX(-3deg); }
+}
+@keyframes fxHaloPulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.72; }
+  50%      { transform: scale(1.1); opacity: 1; }
+}
+@keyframes fxSheen {
+  0%   { transform: translateX(-140%); }
+  60%, 100% { transform: translateX(140%); }
+}
+.sp-title {
+  margin: 0;
+  font-family: 'Noto Naskh Arabic', Georgia, serif;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  background: linear-gradient(120deg, #fffdf8 20%, #f5d896 55%, #b8d7f5 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.sp-sub {
+  margin: 6px 0 26px;
+  font-size: 14px;
+  color: rgba(219, 231, 247, 0.78);
+  font-weight: 500;
+}
+.sp-ring-wrap {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 12px;
+}
+.sp-ring-wrap svg {
+  width: 52px;
+  height: 52px;
+  animation: fxSpin 1.35s linear infinite;
+}
+.sp-status {
+  font-size: 12.5px;
+  color: rgba(231, 190, 107, 0.9);
+  min-height: 20px;
+}
+@keyframes fxSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* --- 3. نظام التحميل الدائري الحي الموحّد (#ld / #jmt-live-loader) --- */
+#ld {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 9500 !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 20px !important;
+  background: rgba(7, 12, 20, 0.56) !important;
+  backdrop-filter: blur(14px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+  animation: fxFadeIn 0.22s var(--ease);
+}
+#ld .ld-in {
+  width: min(320px, 90vw);
+  background: color-mix(in srgb, var(--card) 90%, transparent) !important;
+  backdrop-filter: blur(24px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
+  border: 1px solid color-mix(in srgb, var(--gold) 36%, var(--line-strong)) !important;
+  border-radius: 26px !important;
+  padding: 26px 22px 22px !important;
+  text-align: center;
+  box-shadow:
+    0 26px 60px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 var(--rim-top),
+    0 0 0 1px rgba(231, 190, 107, 0.08) !important;
+  color: var(--ink);
+  animation: fxCardIn 0.28s var(--ease-spring);
+}
+#ld .ld-ring {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  margin: 0 auto 14px;
+}
+#ld .ld-ring::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--fx-glow-gold), transparent 70%);
+  filter: blur(6px);
+}
+#ld .ld-ring svg {
+  width: 112px;
+  height: 112px;
+  transform: rotate(-90deg);
+  filter: drop-shadow(0 6px 14px rgba(36, 92, 145, 0.24));
+}
+#ld.is-indeterminate .ld-ring svg {
+  animation: fxSpin 1.4s linear infinite;
+}
+#ld .ld-tr {
+  fill: none;
+  stroke: var(--c3);
+  stroke-width: 8;
+}
+#ld .ld-pr {
+  fill: none;
+  stroke-width: 8.5;
+  stroke-linecap: round;
+  stroke-dasharray: 327;
+  stroke-dashoffset: 327;
+  transition: stroke-dashoffset 0.35s var(--ease);
+}
+#ld.is-indeterminate .ld-pr {
+  stroke-dasharray: 92 235;
+  stroke-dashoffset: 0;
+}
+#ld .ld-pc {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+#ld .ld-pc .ld-dot-core {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #e7be6b, #4b87c4);
+  box-shadow: 0 0 18px rgba(231, 190, 107, 0.65);
+  animation: fxHaloPulse 1.4s ease-in-out infinite;
+}
+#ld #ld-t {
+  display: block !important;
+  text-align: center !important;
+  margin: 0 0 6px !important;
+  font-family: 'Noto Naskh Arabic', Georgia, serif;
+  font-size: 17px;
+  color: var(--ink);
+}
+#ld #ld-m {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  color: var(--mut);
+  line-height: 1.55;
+}
+#ld.is-indeterminate .bar { opacity: 0.45; }
+#ld.is-indeterminate #ld-b {
+  width: 42% !important;
+  animation: fxIndBar 1.5s ease-in-out infinite;
+}
+@keyframes fxIndBar {
+  0%   { transform: translateX(150%); }
+  100% { transform: translateX(-160%); }
+}
+@keyframes fxFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* --- 4. حركة تنفّس هادئة (Ken Burns) وإضاءة تتبّع على اللوحات المعمارية 3D --- */
+.ui-hero-art,
+.ui-portal-banner,
+.ui-atelier,
+.sj-pod-hero,
+.ui-cat-card,
+.ui-auth-arch {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--gold) 24%, var(--line));
+  box-shadow: var(--shadow-3d), inset 0 1px 0 var(--rim-top);
+  transform-style: preserve-3d;
+}
+.ui-hero-art img,
+.ui-portal-banner img,
+.ui-atelier img,
+.ui-auth-arch img,
+.sj-pod-art {
+  animation: fxKenBurns 26s ease-in-out infinite alternate;
+  will-change: transform;
+  transform-origin: center center;
+}
+@keyframes fxKenBurns {
+  0%   { transform: scale(1) translate3d(0, 0, 0); }
+  100% { transform: scale(1.06) translate3d(-0.8%, -0.6%, 0); }
+}
+
+/* طبقة انعكاس ضوئي حريرية تتبع المؤشر/اللمس */
+.ui-hero-art::before,
+.ui-portal-banner::before,
+.ui-cat-card::before,
+.rf-book-tile::before,
+.lib-card::before,
+.sj-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  background: radial-gradient(240px circle at var(--fx-x, 50%) var(--fx-y, 50%), rgba(255, 244, 214, 0.24), transparent 62%);
+  transition: opacity 0.28s var(--ease);
+}
+.ui-hero-art:hover::before,
+.ui-portal-banner:hover::before,
+.ui-cat-card:hover::before,
+.rf-book-tile:hover::before,
+.lib-card:hover::before,
+.sj-card:hover::before { opacity: 1; }
+
+/* --- 5. عمق 3D حقيقي للبطاقات وأغلفة الكتب --- */
+.sj-grid, .ui-cat-grid, .rf-shelf-grid, .lib-grid, .ui-strip.qa-grid { perspective: 1000px; }
+.sj-card,
+.ui-cat-card,
+.ui-strip-btn,
+.rf-book-tile,
+.lib-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.28s var(--ease), box-shadow 0.28s var(--ease), border-color 0.25s;
+}
+@media (hover: hover) {
+  .sj-card:hover {
+    transform: translateY(-4px) rotateX(2deg) rotateY(-2deg);
+    box-shadow: var(--shadow-3d), 0 0 0 1px color-mix(in srgb, var(--gold) 30%, transparent);
+  }
+  .ui-cat-card:hover {
+    transform: translateY(-4px) scale(1.012);
+    box-shadow: var(--shadow-3d);
+  }
+  .ui-strip-btn:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
+    border-color: color-mix(in srgb, var(--gold) 42%, var(--line-strong));
+  }
+  .rf-book-tile:hover,
+  .lib-card:hover {
+    transform: translateY(-5px) rotateY(-4deg);
+    box-shadow: -8px 18px 34px rgba(11, 17, 27, 0.24), 0 2px 8px rgba(11, 17, 27, 0.1);
+    border-color: var(--gold);
+  }
+}
+
+/* تأثير كعب الكتاب ثلاثي الأبعاد (3D Book Spine & Shadow) */
+.rf-book-cover::after,
+.lib-cover::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 14px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.28) 55%, rgba(255, 255, 255, 0.14) 85%, rgba(0, 0, 0, 0.35));
+  z-index: 4;
+}
+
+/* --- 6. دخول متدرّج ناعم للبطاقات --- */
+@keyframes fxCardIn {
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.985); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+.home-desk-grid > *,
+.sj-grid > .sj-card,
+.rf-shelf-grid > .rf-book-tile,
+.lib-grid > .lib-card,
+.ui-cat-grid > .ui-cat-card,
+.ui-strip.qa-grid > .ui-strip-btn {
+  animation: fxCardIn 0.38s var(--ease) backwards;
+}
+.sj-grid > .sj-card:nth-child(2), .rf-shelf-grid > .rf-book-tile:nth-child(2), .lib-grid > .lib-card:nth-child(2), .ui-strip-btn:nth-child(2) { animation-delay: 0.04s; }
+.sj-grid > .sj-card:nth-child(3), .rf-shelf-grid > .rf-book-tile:nth-child(3), .lib-grid > .lib-card:nth-child(3), .ui-strip-btn:nth-child(3) { animation-delay: 0.08s; }
+.sj-grid > .sj-card:nth-child(4), .rf-shelf-grid > .rf-book-tile:nth-child(4), .lib-grid > .lib-card:nth-child(4), .ui-strip-btn:nth-child(4) { animation-delay: 0.12s; }
+.sj-grid > .sj-card:nth-child(n+5), .rf-shelf-grid > .rf-book-tile:nth-child(n+5), .lib-grid > .lib-card:nth-child(n+5) { animation-delay: 0.16s; }
+
+/* --- 7. ترقية الأزرار المريحة وأزرار الرجوع والتبويبات الزجاجية --- */
+.btn:not(.g):not(.soft):not(.d),
+.rf-upload-cta,
+.bk-brass-cta,
+.sj-pod-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 46px;
+}
+.btn:not(.g):not(.soft):not(.d)::after,
+.rf-upload-cta::after,
+.bk-brass-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 32%, rgba(255, 255, 255, 0.24) 50%, transparent 68%);
+  transform: translateX(-130%);
+  transition: transform 0.55s var(--ease);
+  pointer-events: none;
+}
+.btn:not(.g):not(.soft):not(.d):hover::after,
+.rf-upload-cta:hover::after,
+.bk-brass-cta:hover::after { transform: translateX(130%); }
+
+/* توحيد أزرار الرجوع والإغلاق كأقراص زجاجية بارزة ومريحة */
+.tb-btn, .x-btn {
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 999px !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--line-strong) 88%, var(--gold) 12%) !important;
+  box-shadow: 0 3px 10px rgba(15, 29, 51, 0.06), inset 0 1px 0 var(--rim-top);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.tb-btn:active, .x-btn:active { transform: scale(0.94); }
+
+/* ترقية محوّل التبويبات الزجاجي (.seg) */
+.seg {
+  background: color-mix(in srgb, var(--c2) 86%, transparent) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--line-strong);
+  box-shadow: inset 0 1px 3px rgba(15, 29, 51, 0.05);
+}
+.seg button {
+  min-height: 40px;
+  transition: background 0.22s var(--ease), color 0.22s var(--ease), box-shadow 0.22s var(--ease), transform 0.14s;
+}
+.seg button.on {
+  box-shadow: 0 4px 14px rgba(15, 29, 51, 0.12), inset 0 1px 0 var(--rim-top) !important;
+}
+
+/* أشرطة التقدّم المضيئة (Shimmering Progress Bars) */
+.bar i, .sj-bar i, .bk-prog i, .ui-hero-prog i {
+  position: relative;
+  overflow: hidden;
+}
+.bar i::after, .sj-bar i::after, .bk-prog i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  animation: fxBarShimmer 2.8s ease-in-out infinite;
+}
+@keyframes fxBarShimmer {
+  0%   { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
+}
+
+/* هالة نابضة لطيفة لزر المساعد العائم */
+#ai-fab {
+  box-shadow:
+    0 12px 28px var(--brand-glow),
+    0 0 0 0 rgba(231, 190, 107, 0.4),
+    inset 0 1px 0 rgba(255, 248, 230, 0.34);
+  animation: fxFabGlow 4.2s ease-in-out infinite;
+}
+@keyframes fxFabGlow {
+  0%, 100% { box-shadow: 0 12px 28px var(--brand-glow), 0 0 0 0 rgba(231, 190, 107, 0.32), inset 0 1px 0 rgba(255, 248, 230, 0.34); }
+  50%      { box-shadow: 0 16px 34px var(--brand-glow), 0 0 0 8px rgba(231, 190, 107, 0), inset 0 1px 0 rgba(255, 248, 230, 0.34); }
+}
+
+/* --- 8. حركة الرسوم البيانية SVG والحالة الفارغة العائمة --- */
+.ui-ring-arc {
+  transition: stroke-dashoffset 0.9s var(--ease);
+  animation: fxRingDraw 1s var(--ease) backwards;
+}
+@keyframes fxRingDraw {
+  from { stroke-dashoffset: var(--ring-circ, 200); }
+}
+.ui-spark-line {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  animation: fxLineDraw 1.15s var(--ease) backwards;
+}
+@keyframes fxLineDraw {
+  from { stroke-dashoffset: 100; }
+  to   { stroke-dashoffset: 0; }
+}
+.ui-spark-area { animation: fxFadeIn 0.9s var(--ease) backwards; }
+.ui-spark-beacon {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fxBeacon 2.6s ease-out infinite;
+}
+@keyframes fxBeacon {
+  0%   { transform: scale(0.7); opacity: 0.7; }
+  70%  { transform: scale(1.65); opacity: 0; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+.ui-empty-frame {
+  box-shadow: var(--shadow-3d), 0 0 0 1px color-mix(in srgb, var(--gold) 24%, transparent);
+  animation: fxFloat 5.2s ease-in-out infinite;
+}
+@keyframes fxFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+.ui-avatar {
+  box-shadow: 0 10px 24px var(--brand-glow), 0 0 0 3px color-mix(in srgb, var(--gold) 36%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+/* موجة البودكاست المضيئة داخل بطاقة المادة */
+.sj-pod-hero .sj-pod-wave i {
+  background: linear-gradient(180deg, #f8e0a3, #e7be6b);
+  box-shadow: 0 0 8px rgba(231, 190, 107, 0.55);
+}
+
+/* --- 9. تخطيط سطح المكتب متعدد الأعمدة وتقسيم شاشة الدخول (50/50) --- */
+.home-desk-grid { display: flex; flex-direction: column; gap: 0; }
+.home-col-main, .home-col-side { display: flex; flex-direction: column; min-width: 0; }
+
+@media (min-width: 1024px) {
+  /* شاشة الدخول المقسّمة 50/50 الفخمة */
+  .ui-auth-shell {
+    display: grid !important;
+    grid-template-columns: 1.08fr 0.92fr;
+    grid-template-rows: 1fr auto;
+    min-height: 100dvh;
+    width: 100vw;
+    background: var(--bg);
+    align-items: stretch;
+  }
+  .ui-auth-arch {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    width: 100% !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    border-radius: 0 !important;
+    border: 0 !important;
+    margin: 0 !important;
+    position: relative;
+  }
+  .ui-auth-arch img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .ui-auth-scrim {
+    position: absolute;
+    inset: 0;
+    padding: 44px 48px !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    background: linear-gradient(180deg, rgba(11, 17, 27, 0.08) 0%, rgba(11, 17, 27, 0.36) 55%, rgba(11, 17, 27, 0.88) 100%) !important;
+  }
+  .ui-auth-sheet {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    width: min(460px, 88%) !important;
+    margin: 32px auto 0 !important;
+    border-radius: 26px !important;
+    padding: 30px 28px !important;
+    box-shadow: var(--shadow-3d) !important;
+    border: 1px solid color-mix(in srgb, var(--gold) 22%, var(--line-strong)) !important;
+  }
+  .ui-auth-foot {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: end;
+    text-align: center;
+    padding: 12px 24px 22px;
+    margin: 0;
+  }
+
+  /* لوحة قيادة «اليوم» بعمودين منسّقين */
+  .home-desk-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .ui-hero-art { min-height: 230px; }
+
+  /* شبكات متعددة الأعمدة للمواد والأدوات */
+  .sj-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 16px !important; }
+  .ui-cat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 16px !important; }
+  .ui-tool-grid, .tools-list-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1360px) {
+  .sj-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+}
+
+/* تناسق شريط البحث في المكتبة مع الوضع الفاتح */
+[data-theme="light"] .lib-search {
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--line-strong) !important;
+  box-shadow: var(--shadow-sm);
+}
+
+/* احترام كامل لتقليل الحركة لراحة العين */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jami3ati-v77';
+const CACHE_NAME = 'jami3ati-v78';
 const ASSETS = [
   './',
   './index.html',
@@ -21,6 +21,7 @@ const ASSETS = [
   './css/layout.css',
   './css/components.css',
   './css/views.css',
+  './css/fx.css',
   './js/core/config.js',
   './js/core/utils.js',
   './js/core/ui-icons.js',

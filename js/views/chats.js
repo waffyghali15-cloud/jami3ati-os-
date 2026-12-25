@@ -175,7 +175,7 @@ function drawCh() {
       '<button type="button" class="btn g" onclick="chSend(\'ساعدني أضع خطة دراسة لهذا الأسبوع\')">خطة دراسة للأسبوع</button>' +
       '<button type="button" class="btn g" onclick="chSend(\'كيف أتغلب على التشتت وأركّز أثناء المذاكرة؟\')">كيف أركّز أثناء المذاكرة؟</button>' +
       '<button type="button" class="btn g" onclick="chSend(\'اشرح لي طريقة فعالة لحفظ المواد الطويلة\')">طريقة فعالة للحفظ</button>' +
-    '</div>') + (AI_BUSY ? '<div class="typing"><i></i><i></i><i></i></div>' : '');
+    '</div>') + (AI_BUSY ? '<div class="typing" style="display:inline-flex;align-items:center;gap:10px;padding:10px 14px"><svg viewBox="0 0 28 28" width="22" height="22" style="animation:fxSpin 1.1s linear infinite;flex:none"><circle cx="14" cy="14" r="10" stroke="var(--c3)" stroke-width="3" fill="none"/><circle cx="14" cy="14" r="10" stroke="var(--gold)" stroke-width="3" fill="none" stroke-linecap="round" stroke-dasharray="22 44"/></svg><small style="color:var(--ink-2);font-weight:600">جارٍ قراءة سياق محاضراتك وصياغة الإجابة…</small></div>' : '');
   b.scrollTop = b.scrollHeight;
   if (typeof MathRender !== 'undefined') MathRender.renderIn(b);
 }
