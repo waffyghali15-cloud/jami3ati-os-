@@ -317,3 +317,11 @@ img, svg, canvas, video { max-width: 100%; }
 /* v73 6-tab nav */
 .bottom-nav button{padding:6px 2px;font-size:10.5px;min-width:0}
 .bottom-nav button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+/* === Desktop Responsive Shell === */
+@media (min-width: 1024px) {
+  .app-shell {
+    max-width: 1220px;
+    width: 96vw;
+  }
+}

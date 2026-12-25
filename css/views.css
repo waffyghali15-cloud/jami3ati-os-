@@ -3168,3 +3168,9 @@
 .bsp-dot.on{background:#E7BE6B;border-color:#C99A3B;color:#0B111B}
 .bsp-chip.prim,.bsp-pod-btn{background:linear-gradient(135deg,#E7BE6B,#C99A3B)!important;color:#0B111B!important;border-color:transparent!important}
 .bsp-chip.on{background:rgba(231,190,107,.2);border-color:rgba(231,190,107,.55)}
+
+/* === Desktop Responsive Views === */
+@media (min-width: 1024px) {
+  .lib-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  .bst-prose { max-width: 100%; }
+}
