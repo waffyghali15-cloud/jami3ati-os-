@@ -142,15 +142,37 @@
     };
   }
 
+  async function fetchWithTimeout(url, options, timeoutMs) {
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var tm = ctl ? setTimeout(function () { ctl.abort(); }, timeoutMs || 30000) : null;
+    try {
+      var opts = Object.assign({}, options || {});
+      if (ctl) opts.signal = ctl.signal;
+      return await fetch(url, opts);
+    } catch (e) {
+      if (e && e.name === 'AbortError') {
+        var te = new Error('TIMEOUT_' + Math.round((timeoutMs || 30000) / 1000) + 'S');
+        te.isNetwork = true;
+        te.isTimeout = true;
+        throw te;
+      }
+      e.isNetwork = true;
+      throw e;
+    } finally {
+      if (tm) clearTimeout(tm);
+    }
+  }
+
   async function uploadPdfResumable(pdfBlob, displayName) {
     var key = getGeminiKey();
     if (!key) throw new Error('NO_GEMINI_KEY');
     if (!pdfBlob || !pdfBlob.size) throw new Error('EMPTY_PDF_BLOB');
     if (pdfBlob.size > MAX_PDF_BYTES) throw new Error('PDF_TOO_LARGE');
 
-    var initRes = await fetch(UPLOAD_URL + '?key=' + encodeURIComponent(key), {
+    var initRes = await fetchWithTimeout(UPLOAD_URL, {
       method: 'POST',
       headers: {
+        'x-goog-api-key': key,
         'X-Goog-Upload-Protocol': 'resumable',
         'X-Goog-Upload-Command': 'start',
         'X-Goog-Upload-Header-Content-Length': String(pdfBlob.size),
@@ -158,16 +180,16 @@
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({ file: { display_name: (displayName || 'book.pdf').slice(0, 120) } })
-    });
+    }, 18000);
     if (!initRes.ok) throw new Error('UPLOAD_INIT_FAILED_' + initRes.status);
     var uploadUrl = initRes.headers.get('X-Goog-Upload-URL') || initRes.headers.get('x-goog-upload-url');
     if (!uploadUrl) throw new Error('MISSING_UPLOAD_URL');
 
-    var upRes = await fetch(uploadUrl, {
+    var upRes = await fetchWithTimeout(uploadUrl, {
       method: 'POST',
       headers: { 'Content-Length': String(pdfBlob.size), 'X-Goog-Upload-Offset': '0', 'X-Goog-Upload-Command': 'upload, finalize' },
       body: pdfBlob
-    });
+    }, 45000);
     if (!upRes.ok) throw new Error('UPLOAD_FINALIZE_FAILED_' + upRes.status);
     var data = await upRes.json();
     if (!data || !data.file || !data.file.uri) throw new Error('MISSING_FILE_URI');
@@ -189,13 +211,17 @@
     return await uploadPdfResumable(pdfBlob, displayName || 'book.pdf');
   }
 
-  async function callGenerateContent(payload, model) {
+  async function callGenerateContent(payload, model, timeoutMs) {
     var key = getGeminiKey();
     if (!key) throw new Error('NO_GEMINI_KEY');
     var target = model || DEFAULT_MODEL;
-    var url = API_BASE + '/v1beta/models/' + encodeURIComponent(target) + ':generateContent?key=' + encodeURIComponent(key);
-    var res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-    if (res.status === 404 && target !== FALLBACK_MODEL) return callGenerateContent(payload, FALLBACK_MODEL);
+    var url = API_BASE + '/v1beta/models/' + encodeURIComponent(target) + ':generateContent';
+    var res = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify(payload)
+    }, timeoutMs || 45000);
+    if (res.status === 404 && target !== FALLBACK_MODEL) return callGenerateContent(payload, FALLBACK_MODEL, timeoutMs);
     if (!res.ok) { var err = new Error('GEMINI_HTTP_' + res.status); err.status = res.status; throw err; }
     var json = await res.json();
     var cand = json && json.candidates && json.candidates[0];

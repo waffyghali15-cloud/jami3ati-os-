@@ -1,6 +1,7 @@
 /* ============================================================================
-   BookReader v79 — Academic PDF Reader, Dynamic Study Studio, GeminiTTS Podcast,
-   LaTeX-Safe Worksheets, Hybrid Foreign/Language Teaching & Clean TOC
+   BookReader v80 — Academic PDF Reader, Dynamic Study Studio, GeminiTTS Podcast,
+   LaTeX-Safe Worksheets, Hybrid Foreign/Language Teaching, Clean TOC,
+   Text-First Fast Path, AbortController Timeouts & ai-gateway Fallback
    Replaces openBookStudio (loaded after book-studio.js in index.html)
 ============================================================================ */
 (function (global) {
@@ -11,13 +12,123 @@
     mode: 'read', page: 1, zoom: 1.0, lessonIdx: 0, toc: [], flatLessons: [],
     pagesCache: null, wsData: null, wsAnswers: {}, wsGrades: {}, xray: null,
     selText: '', renderToken: 0, studyPage: 0, studyTheme: 'dark', studyFs: 15, studyNotes: [],
-    langMode: 'ar', langInfo: null, showLangOpts: false,
+    langMode: 'ar', langInfo: null, showLangOpts: false, opCancelled: false,
     /* GeminiTTS Podcast Player State (No silent fallback to speechSynthesis) */
     podPlaying: false, podPaused: false, podGenerating: false, podUsingBrowser: false,
     podRate: 1.0, podScript: '', podChunks: [], podChunkIdx: 0, podToken: 0,
     podError: '', podErrorDetail: '', podStatusMsg: '', podProgPct: 0,
     podCurSec: 0, podDurSec: 0, podModel: '', podVoice: ''
   };
+
+  var _activeCtls = [];
+
+  function resetOpCancel() {
+    ST.opCancelled = false;
+  }
+
+  function cancelActiveOp() {
+    ST.opCancelled = true;
+    while (_activeCtls.length) {
+      try { _activeCtls.pop().abort(); } catch (e) {}
+    }
+    hideReaderLoader();
+    if (typeof toast === 'function') toast('تم إلغاء العملية');
+  }
+
+  function checkCancelled() {
+    if (ST.opCancelled) {
+      var ce = new Error('USER_CANCELLED');
+      ce.isCancel = true;
+      throw ce;
+    }
+  }
+
+  function isReaderNetErr(err) {
+    if (!err) return false;
+    if (err.isNetwork || err.isTimeout) return true;
+    return /failed to fetch|networkerror|load failed|cors|err_connection|err_name|timeout_/i.test(String(err.message || err));
+  }
+
+  function formatReaderNetErr(err) {
+    if (err && err.isTimeout) {
+      return 'انتهت مهلة الاتصال بالخادم (شبكة/VPN بطيء). جرّب تفعيل بوابة السيرفر (ai-gateway) من الإعدادات أو أضف مفتاح Groq/Cerebras كبديل.';
+    }
+    if (isReaderNetErr(err)) {
+      return 'تعذّر الوصول إلى خادم Gemini (شبكة/VPN بطيء أو محجوب أو مشكلة CORS). جرّب تفعيل بوابة السيرفر (ai-gateway) من الإعدادات أو أضف مفتاح Groq/Cerebras كبديل.';
+    }
+    return String((err && err.message) || err || 'خطأ غير معروف');
+  }
+
+  async function readerFetch(url, options, timeoutMs) {
+    checkCancelled();
+    var ms = timeoutMs || 40000;
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timedOut = false;
+    if (ctl) _activeCtls.push(ctl);
+    var tm = ctl ? setTimeout(function () { timedOut = true; ctl.abort(); }, ms) : null;
+    try {
+      var opts = Object.assign({}, options || {});
+      if (ctl) opts.signal = ctl.signal;
+      return await fetch(url, opts);
+    } catch (e) {
+      if (ST.opCancelled) {
+        var ce = new Error('USER_CANCELLED');
+        ce.isCancel = true;
+        throw ce;
+      }
+      if (timedOut || (e && e.name === 'AbortError')) {
+        var te = new Error('TIMEOUT_' + Math.round(ms / 1000) + 'S');
+        te.isNetwork = true;
+        te.isTimeout = true;
+        throw te;
+      }
+      if (e) e.isNetwork = true;
+      throw e;
+    } finally {
+      if (tm) clearTimeout(tm);
+      if (ctl) {
+        var idx = _activeCtls.indexOf(ctl);
+        if (idx >= 0) _activeCtls.splice(idx, 1);
+      }
+    }
+  }
+
+  async function withAbortRace(promise, timeoutMs) {
+    checkCancelled();
+    var ms = timeoutMs || 40000;
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    if (ctl) _activeCtls.push(ctl);
+    var tm = null;
+    var onAbort = null;
+    try {
+      var raceP = new Promise(function (_, reject) {
+        tm = setTimeout(function () {
+          var te = new Error('TIMEOUT_' + Math.round(ms / 1000) + 'S');
+          te.isNetwork = true;
+          te.isTimeout = true;
+          reject(te);
+        }, ms);
+        if (ctl) {
+          onAbort = function () {
+            var ce = new Error('USER_CANCELLED');
+            ce.isCancel = true;
+            reject(ce);
+          };
+          ctl.signal.addEventListener('abort', onAbort, { once: true });
+        }
+      });
+      return await Promise.race([promise, raceP]);
+    } finally {
+      if (tm) clearTimeout(tm);
+      if (ctl) {
+        if (onAbort && ctl.signal && ctl.signal.removeEventListener) {
+          try { ctl.signal.removeEventListener('abort', onAbort); } catch (e) {}
+        }
+        var idx = _activeCtls.indexOf(ctl);
+        if (idx >= 0) _activeCtls.splice(idx, 1);
+      }
+    }
+  }
 
   function escHtml(s) {
     return String(s == null ? '' : s)
@@ -31,7 +142,7 @@
     } catch (e) { return ''; }
   }
 
-  /* --- مؤشر التحميل الدائري الحي الموحّد مع نص المرحلة الحالية --- */
+  /* --- مؤشر التحميل الدائري الحي الموحّد مع نص المرحلة الحالية وزر إلغاء --- */
   function setReaderLoader(title, stageMsg, pct) {
     var existing = document.getElementById('ld');
     if (!existing && typeof ldShow === 'function') {
@@ -41,6 +152,12 @@
       var mEl = document.getElementById('ld-m');
       if (tEl && title) tEl.textContent = title;
       if (mEl && stageMsg) mEl.textContent = stageMsg;
+    }
+    var xBtn = document.getElementById('ld-x');
+    if (xBtn) {
+      xBtn.style.display = 'inline-flex';
+      xBtn.textContent = 'إلغاء / تخطّي';
+      xBtn.onclick = function () { cancelActiveOp(); };
     }
     if (pct != null && typeof ldSet === 'function') ldSet(pct, stageMsg);
   }
@@ -288,20 +405,59 @@
     return parts.join('\n\n');
   }
 
-  /* --- استدعاء نصي مرن مع رفع سقف التوكنز والإكمال التلقائي عند البتر --- */
+  /* --- استدعاء نصي مرن مع بوابة السيرفر + مهلة AbortController + منع التكرار --- */
+  function pushUniqueErr(arr, msg) {
+    var m = String(msg || '').trim();
+    if (m && arr.indexOf(m) === -1) arr.push(m);
+  }
+
   async function callTextFallbackAI(sys, userPrompt, jsonMode, opts) {
     opts = opts || {};
+    checkCancelled();
+    var useGw = getLs('JMT_USE_GATEWAY') === '1';
+    var canGw = useGw && typeof sb !== 'undefined' && sb && typeof STATE !== 'undefined' && STATE && STATE.user && !STATE.user.localOnly;
     var gemKey = getLs('JMT_K_gemini');
     var groqKey = getLs('GROQ_API_KEY');
     var cerKey = getLs('JMT_K_cerebras');
     var orKey = getLs('JMT_K_openrouter');
     var maxTok = Number(opts.maxOutputTokens) || (jsonMode ? 12288 : 16384);
     var errs = [];
+    var sawNetworkErr = false;
 
-    if (gemKey) {
+    /* 1) بوابة السيرفر ai-gateway أولاً عند تفعيلها (تتجاوز حجب/بطء VPN وCORS) */
+    if (canGw && !opts.skipGateway) {
+      try {
+        var gwRes = await withAbortRace(sb.functions.invoke('ai-gateway', {
+          body: {
+            task: jsonMode ? 'quiz' : 'chat',
+            messages: [{ role: 'system', content: sys }, { role: 'user', content: userPrompt }],
+            temperature: jsonMode ? 0.15 : 0.3,
+            max_tokens: Math.min(maxTok, 4096)
+          }
+        }), 40000);
+        if (gwRes && !gwRes.error && gwRes.data && gwRes.data.content) {
+          var gwOut = String(gwRes.data.content).replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+          if (!jsonMode && gwRes.data.finish_reason === 'length' && !opts._isCont && !ST.opCancelled) {
+            var gwCont = await callTextFallbackAI(sys, 'أكمل مباشرة من حيث توقف النص التالي دون تكرار:\n\n' + gwOut.slice(-900), false, { maxOutputTokens: 4096, _isCont: true }).catch(function () { return ''; });
+            if (gwCont) gwOut += '\n' + gwCont;
+          }
+          return gwOut;
+        }
+        var gwErr = gwRes && gwRes.error && (gwRes.error.message || gwRes.error);
+        pushUniqueErr(errs, 'ai-gateway: ' + (gwErr || 'استجابة فارغة'));
+      } catch (ge) {
+        if (ge && ge.isCancel) throw ge;
+        if (isReaderNetErr(ge)) sawNetworkErr = true;
+        pushUniqueErr(errs, 'ai-gateway: ' + (ge && ge.isTimeout ? 'انتهت المهلة' : (ge && ge.message || 'خطأ اتصال')));
+      }
+    }
+
+    /* 2) Gemini مباشرة (ترويسة x-goog-api-key + قطع فوري عند خطأ شبكة/CORS/صلاحية) */
+    if (gemKey && !opts.skipGeminiDirect) {
       var gModels = [getLs('JMT_M_gemini') || 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash']
         .filter(function (m, i, a) { return m && a.indexOf(m) === i; });
       for (var i = 0; i < gModels.length; i++) {
+        checkCancelled();
         try {
           var payload = {
             system_instruction: { parts: [{ text: sys }] },
@@ -309,24 +465,36 @@
             generationConfig: { temperature: jsonMode ? 0.15 : 0.3, maxOutputTokens: maxTok }
           };
           if (jsonMode) payload.generationConfig.responseMimeType = 'application/json';
-          var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gModels[i]) + ':generateContent?key=' + encodeURIComponent(gemKey), {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
-          });
-          var j = await r.json();
+          var r = await readerFetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gModels[i]) + ':generateContent', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': gemKey },
+            body: JSON.stringify(payload)
+          }, 40000);
+          var j = await r.json().catch(function () { return {}; });
           if (r.ok && j.candidates && j.candidates[0] && j.candidates[0].content) {
             var cand = j.candidates[0];
             var txt = cand.content.parts.map(function (p) { return p.text || ''; }).join('\n').trim();
-            if (!jsonMode && cand.finishReason === 'MAX_TOKENS' && !opts._isCont) {
-              var cont = await callTextFallbackAI(sys, 'أكمل مباشرة من حيث توقف النص التالي دون تكرار:\n\n' + txt.slice(-900), false, { maxOutputTokens: 8192, _isCont: true }).catch(function () { return ''; });
+            if (!jsonMode && cand.finishReason === 'MAX_TOKENS' && !opts._isCont && !ST.opCancelled) {
+              var cont = await callTextFallbackAI(sys, 'أكمل مباشرة من حيث توقف النص التالي دون تكرار:\n\n' + txt.slice(-900), false, { maxOutputTokens: 8192, _isCont: true, skipGateway: true }).catch(function () { return ''; });
               if (cont) txt += '\n' + cont;
             }
             return txt;
           }
-          errs.push('Gemini: ' + ((j.error && j.error.message) || r.status));
-        } catch (e) { errs.push('Gemini: ' + e.message); }
+          pushUniqueErr(errs, 'Gemini: ' + ((j.error && j.error.message) || r.status));
+          if (r.status === 401 || r.status === 403) break;
+        } catch (e) {
+          if (e && e.isCancel) throw e;
+          if (isReaderNetErr(e)) {
+            sawNetworkErr = true;
+            pushUniqueErr(errs, formatReaderNetErr(e));
+            break;
+          }
+          pushUniqueErr(errs, 'Gemini: ' + (e && e.message || 'خطأ غير معروف'));
+        }
       }
     }
 
+    /* 3) المزودات المتوافقة مع OpenAI كبديل سريع */
     var oaiProviders = [];
     if (groqKey) oaiProviders.push({ name: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', key: groqKey, model: getLs('GROQ_MODEL') || 'llama-3.3-70b-versatile' });
     if (cerKey) oaiProviders.push({ name: 'Cerebras', url: 'https://api.cerebras.ai/v1/chat/completions', key: cerKey, model: getLs('JMT_M_cerebras') || 'llama-3.3-70b' });
@@ -334,6 +502,7 @@
 
     for (var k = 0; k < oaiProviders.length; k++) {
       var pr = oaiProviders[k];
+      checkCancelled();
       try {
         var body = {
           model: pr.model,
@@ -342,28 +511,32 @@
           messages: [{ role: 'system', content: sys }, { role: 'user', content: userPrompt }]
         };
         if (jsonMode) body.response_format = { type: 'json_object' };
-        var res = await fetch(pr.url, {
+        var res = await readerFetch(pr.url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + pr.key },
           body: JSON.stringify(body)
-        });
-        var dj = await res.json();
+        }, 35000);
+        var dj = await res.json().catch(function () { return {}; });
         if (res.ok && dj.choices && dj.choices[0] && dj.choices[0].message) {
           var out = String(dj.choices[0].message.content || '').trim();
-          if (!jsonMode && dj.choices[0].finish_reason === 'length' && !opts._isCont) {
-            var cont2 = await callTextFallbackAI(sys, 'أكمل مباشرة من حيث توقف النص التالي دون تكرار:\n\n' + out.slice(-900), false, { maxOutputTokens: 4096, _isCont: true }).catch(function () { return ''; });
+          if (!jsonMode && dj.choices[0].finish_reason === 'length' && !opts._isCont && !ST.opCancelled) {
+            var cont2 = await callTextFallbackAI(sys, 'أكمل مباشرة من حيث توقف النص التالي دون تكرار:\n\n' + out.slice(-900), false, { maxOutputTokens: 4096, _isCont: true, skipGeminiDirect: sawNetworkErr }).catch(function () { return ''; });
             if (cont2) out += '\n' + cont2;
           }
           return out;
         }
-        errs.push(pr.name + ': ' + ((dj.error && dj.error.message) || res.status));
-      } catch (e) { errs.push(pr.name + ': ' + e.message); }
+        pushUniqueErr(errs, pr.name + ': ' + ((dj.error && dj.error.message) || res.status));
+      } catch (e) {
+        if (e && e.isCancel) throw e;
+        if (isReaderNetErr(e)) sawNetworkErr = true;
+        pushUniqueErr(errs, pr.name + ': ' + (e && e.isTimeout ? 'انتهت المهلة' : (e && e.message || 'خطأ شبكة')));
+      }
     }
 
-    if (!gemKey && !groqKey && !cerKey && !orKey) {
-      throw new Error('أضف مفتاح Gemini أو Groq في تبويب «حسابي ← الإعدادات» أولاً');
+    if (!canGw && !gemKey && !groqKey && !cerKey && !orKey) {
+      throw new Error('أضف مفتاح Gemini أو Groq في تبويب «حسابي ← الإعدادات» أو فعّل بوابة السيرفر (ai-gateway) أولاً.');
     }
-    throw new Error(errs.join(' | ') || 'فشل الاتصال بمحرك الذكاء الاصطناعي');
+    throw new Error(errs.join(' | ') || (sawNetworkErr ? formatReaderNetErr({ isNetwork: true }) : 'فشل الاتصال بمحرك الذكاء الاصطناعي'));
   }
 
   /* محلل JSON محمي ضد تلف الشرطات المائلة وأوامر LaTeX */
@@ -382,21 +555,39 @@
     }
   }
 
-  async function ensureGeminiFileReady() {
+  function hasValidCachedGeminiFile() {
+    return !!(ST.meta && ST.meta.geminiFile && ST.meta.geminiFile.uri &&
+      typeof BookAI !== 'undefined' && BookAI.needsReupload && !BookAI.needsReupload(ST.meta.geminiFile));
+  }
+
+  async function ensureGeminiFileReady(allowUpload) {
+    ST.lastUploadNetErr = false;
+    if (ST.opCancelled) return '';
+    if (hasValidCachedGeminiFile()) return ST.meta.geminiFile.uri;
+    if (allowUpload === false) return '';
+    if (getLs('JMT_USE_GATEWAY') === '1') return '';
     if (!ST.pdfBlob || typeof BookAI === 'undefined' || !BookAI.getGeminiKey || !BookAI.getGeminiKey()) return '';
     try {
-      var fn = BookAI.ensureUploaded || BookAI.ensureFileUri;
       if (BookAI.ensureUploaded) {
         var f = await BookAI.ensureUploaded(ST.pdfBlob, ST.meta.title, ST.meta.geminiFile);
+        if (ST.opCancelled) return '';
         if (f && f.uri) {
           ST.meta.geminiFile = f;
-          if (typeof BookStore !== 'undefined') await BookStore.setMeta(ST.bookId, ST.meta);
+          if (typeof BookStore !== 'undefined') await BookStore.setMeta(ST.bookId, ST.meta).catch(function () {});
           return f.uri;
         }
-      } else if (fn) {
-        return await fn(ST.bookId, ST.pdfBlob, ST.meta, false);
+      } else if (BookAI.ensureFileUri) {
+        var uri = await BookAI.ensureFileUri(ST.bookId, ST.pdfBlob, ST.meta, false);
+        return ST.opCancelled ? '' : (uri || '');
       }
-    } catch (e) {}
+    } catch (e) {
+      if (isReaderNetErr(e)) {
+        ST.lastUploadNetErr = true;
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[BookReader] PDF upload skipped:', e.message);
+        }
+      }
+    }
     return '';
   }
 
@@ -1178,6 +1369,7 @@
     var gModels = [getLs('JMT_M_gemini') || 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash']
       .filter(function (m, i, a) { return m && a.indexOf(m) === i; });
     for (var i = 0; i < gModels.length; i++) {
+      checkCancelled();
       try {
         var payload = {
           system_instruction: { parts: [{ text: sysPrompt }] },
@@ -1187,14 +1379,17 @@
           ]}],
           generationConfig: { temperature: 0.28, maxOutputTokens: Number(maxOut) || 16384 }
         };
-        var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gModels[i]) + ':generateContent?key=' + encodeURIComponent(gemKey), {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
-        });
-        var j = await r.json();
+        var baseEndpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gModels[i]) + ':generateContent';
+        var r = await readerFetch(baseEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': gemKey },
+          body: JSON.stringify(payload)
+        }, 45000);
+        var j = await r.json().catch(function () { return {}; });
         if (r.ok && j.candidates && j.candidates[0] && j.candidates[0].content) {
           var cand = j.candidates[0];
           var txt = cand.content.parts.map(function (p) { return p.text || ''; }).join('\n').trim();
-          if (cand.finishReason === 'MAX_TOKENS') {
+          if (cand.finishReason === 'MAX_TOKENS' && !ST.opCancelled) {
             var contPayload = {
               system_instruction: { parts: [{ text: sysPrompt }] },
               contents: [
@@ -1204,9 +1399,11 @@
               ],
               generationConfig: { temperature: 0.25, maxOutputTokens: 12288 }
             };
-            var cr = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gModels[i]) + ':generateContent?key=' + encodeURIComponent(gemKey), {
-              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(contPayload)
-            });
+            var cr = await readerFetch(baseEndpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': gemKey },
+              body: JSON.stringify(contPayload)
+            }, 45000);
             var cj = await cr.json().catch(function () { return {}; });
             if (cr.ok && cj.candidates && cj.candidates[0] && cj.candidates[0].content) {
               txt += '\n' + cj.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join('\n').trim();
@@ -1214,7 +1411,10 @@
           }
           return txt;
         }
-      } catch (e) {}
+        if (r.status === 401 || r.status === 403) break;
+      } catch (e) {
+        if (e && (e.isCancel || isReaderNetErr(e))) throw e;
+      }
     }
     return '';
   }
@@ -1648,29 +1848,40 @@
   };
 
   global.BstPageAction = async function (act, customSel) {
+    resetOpCancel();
     var label = act === 'summary' ? 'تلخيص' : (act === 'ask' ? 'إجابة' : 'شرح');
     openSheet(label + ' ص ' + ST.page, '<div class="bsp-inline-loader"><span class="bsp-pod-spin"></span><span>جارٍ التحليل الأكاديمي للصفحة ' + ST.page + '…</span></div>');
     try {
       var pgTxt = customSel || await getPageText(ST.page);
       var out = '';
+      var gemNetFailed = false;
       var lm = getLangModeInfo(ST.langMode);
-      var uri = await ensureGeminiFileReady();
+      var needsPdfVision = (!pgTxt || pgTxt.trim().length < 20);
+      var uri = await ensureGeminiFileReady(needsPdfVision);
+      if (ST.lastUploadNetErr) gemNetFailed = true;
       if (uri && typeof BookAI !== 'undefined' && BookAI.askSelection) {
         try {
           out = await BookAI.askSelection(uri, ST.meta.domain, ST.page, customSel || ('اشرح الصفحة ' + ST.page + ' بالتفصيل'), act, ST.langMode);
-        } catch (e) { out = ''; }
+        } catch (e) {
+          if (isReaderNetErr(e)) gemNetFailed = true;
+          out = '';
+        }
       }
       if (!out) {
-        if (!pgTxt) throw new Error('لم يُستخرج نص من الصفحة ' + ST.page + ' ولم يتوفر مفتاح Gemini لقراءتها كصورة.');
+        checkCancelled();
+        if (!pgTxt) {
+          throw new Error(gemNetFailed ? formatReaderNetErr({ isNetwork: true }) : ('لم يُستخرج نص من الصفحة ' + ST.page + ' ولم يتوفر مفتاح Gemini لقراءتها كصورة.'));
+        }
         out = await callTextFallbackAI(
           'أنت أستاذ جامعي أكاديمي دقيق. ' + lm.promptRule + ' التزم حرفياً بنص الصفحة مع توثيق [ص ' + ST.page + '].',
           (act === 'summary' ? 'لخّص النص التالي بنقاط مركزة:\n\n' : 'اشرح النص التالي شرحاً أكاديمياً واضحاً ومفصلاً مع توضيح المفاهيم والأمثلة:\n\n') + pgTxt,
           false,
-          { maxOutputTokens: 8192 }
+          { maxOutputTokens: 8192, skipGeminiDirect: gemNetFailed }
         );
       }
       openSheet(label + ' ص ' + ST.page, formatAcademicHtml(out));
     } catch (e) {
+      if (e && e.isCancel) { global.BstCloseSheet(); return; }
       openSheet('تنبيه', '<div style="color:#fca5a5;line-height:1.7">' + escHtml(e.message) + '</div>');
     }
   };
@@ -1718,9 +1929,10 @@
     } catch (e2) { toast('حدّد النص لنسخه'); }
   };
 
-  /* --- توليد الشرح الشامل الديناميكي بدفعات متتالية عند كبر الدرس --- */
+  /* --- توليد الشرح الشامل الديناميكي بدفعات متتالية (نص أولاً دون تعليق رفع PDF!) --- */
   global.BstGenStudy = async function () {
     stopPodcastNow();
+    resetOpCancel();
     var les = ST.flatLessons[ST.lessonIdx] || { id: 'l_1', title: ST.meta.title, startPage: 1, endPage: ST.meta.totalPages };
     var startP = Math.max(1, parseInt(les.startPage, 10) || 1);
     var endP = Math.max(startP, parseInt(les.endPage, 10) || startP);
@@ -1728,21 +1940,30 @@
     var chunks = span > 4 ? makeLessonChunks(startP, endP, span >= 9 ? 3 : 4) : [{ start: startP, end: endP }];
     var cleanTitle = cleanDisplayTitle(les.title, startP, endP, ST.meta.title);
 
-    setReaderLoader('إعداد الشرح الأكاديمي الشامل', 'جارٍ تحليل صفحات الدرس (ص ' + startP + '–' + endP + ')…', 6);
+    setReaderLoader('إعداد الشرح الأكاديمي الشامل', 'جارٍ تحليل صفحات الدرس (ص ' + startP + '–' + endP + ')…', 8);
     try {
-      var uri = '';
       var hasGem = !!(typeof BookAI !== 'undefined' && BookAI.getGeminiKey && BookAI.getGeminiKey() && ST.pdfBlob);
-      if (hasGem) {
-        setReaderLoader('إعداد الشرح الأكاديمي الشامل', 'جارٍ تجهيز ملف الكتاب عبر Gemini…', 12);
-        uri = await ensureGeminiFileReady();
-      }
+      var useGw = getLs('JMT_USE_GATEWAY') === '1';
+      var uri = hasValidCachedGeminiFile() && !useGw ? ST.meta.geminiFile.uri : '';
+      var gemNetFailed = false;
 
       var mergedBodies = [];
       var podcastCollected = '';
       for (var ci = 0; ci < chunks.length; ci++) {
+        checkCancelled();
         var ch = chunks[ci];
         var isLast = ci === chunks.length - 1;
         var basePct = 15 + Math.round((ci / chunks.length) * 75);
+        var ctxTxt = await getRangeContextText(ch.start, ch.end, 28000);
+        var needsPdfUpload = (!ctxTxt || ctxTxt.length < 120) && hasGem && !useGw && !gemNetFailed;
+
+        if (!uri && needsPdfUpload) {
+          setReaderLoader('إعداد الشرح الأكاديمي الشامل', 'صفحات مصوّرة: جارٍ رفع ملف الكتاب عبر Gemini…', Math.max(10, basePct - 3));
+          uri = await ensureGeminiFileReady(true);
+          if (ST.lastUploadNetErr) gemNetFailed = true;
+          checkCancelled();
+        }
+
         setReaderLoader(
           'صياغة الشرح الأكاديمي',
           'جارٍ شرح ص ' + ch.start + '–' + ch.end + (chunks.length > 1 ? (' (دفعة ' + (ci + 1) + ' من ' + chunks.length + ')') : '') + ' — ' + getLangModeInfo(ST.langMode).label + '…',
@@ -1751,20 +1972,30 @@
 
         var sysPrompt = buildStudySysPrompt(ST.langMode, ch.start, ch.end, isLast, chunks.length);
         var chunkOut = '';
-        var ctxTxt = await getRangeContextText(ch.start, ch.end, 28000);
 
-        if (uri && (!ctxTxt || ctxTxt.length < 180 || hasGem)) {
-          chunkOut = await callGeminiNativeStudy(
-            uri,
-            sysPrompt,
-            'الكتاب: ' + ST.meta.title + '\nالدرس: ' + cleanTitle + '\nاشرح الصفحات ص ' + ch.start + ' إلى ص ' + ch.end + ' من ملف PDF المرفق شرحاً وافياً كاملاً دون اختصار.' + (ci > 0 ? '\n(تكملة مباشرة للشرح السابق — لا تُعد المقدمات.)' : ''),
-            16384
-          );
+        /* نستخدم ملف Gemini فقط إذا كان جاهزاً مسبقاً (كاش صالح) أو عند غياب النص المستخرج */
+        if (uri && !gemNetFailed && !useGw) {
+          try {
+            chunkOut = await callGeminiNativeStudy(
+              uri,
+              sysPrompt,
+              'الكتاب: ' + ST.meta.title + '\nالدرس: ' + cleanTitle + '\nاشرح الصفحات ص ' + ch.start + ' إلى ص ' + ch.end + ' من ملف PDF المرفق شرحاً وافياً كاملاً دون اختصار.' + (ci > 0 ? '\n(تكملة مباشرة للشرح السابق — لا تُعد المقدمات.)' : ''),
+              16384
+            );
+          } catch (ne) {
+            if (ne && ne.isCancel) throw ne;
+            if (isReaderNetErr(ne)) gemNetFailed = true;
+            chunkOut = '';
+          }
         }
+
         if (!chunkOut) {
-          if (!ctxTxt) throw new Error('لم يُعثر على نص مستخرج للصفحات ص ' + ch.start + '–' + ch.end + ' ولم يتوفر مفتاح Gemini لقراءتها كصور.');
+          checkCancelled();
+          if (!ctxTxt) {
+            throw new Error(gemNetFailed ? formatReaderNetErr({ isNetwork: true }) : ('لم يُعثر على نص مستخرج للصفحات ص ' + ch.start + '–' + ch.end + ' ولم يتوفر مفتاح Gemini لقراءتها كصور.'));
+          }
           var userPrompt = 'الكتاب: ' + ST.meta.title + '\nالدرس: ' + cleanTitle + ' (ص ' + ch.start + '–' + ch.end + ')\n' + (ci > 0 ? 'ملاحظة: هذه تكملة مباشرة للشرح السابق.\n' : '') + '\nالنص المستخرج من الكتاب:\n' + ctxTxt;
-          chunkOut = await callTextFallbackAI(sysPrompt, userPrompt, false, { maxOutputTokens: 16384 });
+          chunkOut = await callTextFallbackAI(sysPrompt, userPrompt, false, { maxOutputTokens: 16384, skipGeminiDirect: gemNetFailed });
         }
 
         /* استخلاص مقطع البودكاست من الدفعة الأخيرة فقط ودمج الصفحات بانسجام */
@@ -1796,14 +2027,26 @@
       toast('تم إعداد الشرح الشامل ✓');
     } catch (e) {
       hideReaderLoader();
+      if (e && e.isCancel) return;
       var bd = document.getElementById('bst-study-bd');
-      if (bd) bd.innerHTML = '<div style="color:#fca5a5;line-height:1.8;padding:12px 0">تعذّر التوليد: ' + escHtml(e.message) + '</div>';
+      if (bd) {
+        bd.innerHTML =
+          '<div class="bsp-pod-err" style="margin:6px 0">' +
+            '<b>تعذّر التوليد</b>' +
+            '<p style="margin:6px 0 10px;line-height:1.75">' + escHtml(e.message) + '</p>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+              '<button type="button" class="btn sm" onclick="BstOpenVoiceSettings()">إعدادات المفتاح وبوابة ai-gateway</button>' +
+              '<button type="button" class="btn g sm" onclick="BstGenStudy()">إعادة المحاولة</button>' +
+            '</div>' +
+          '</div>';
+      }
       toast('تعذّر توليد الشرح: ' + e.message);
     }
   };
 
-  /* --- توليد الأسئلة الجامعية الموثّقة وتنظيف LaTeX --- */
+  /* --- توليد الأسئلة الجامعية الموثّقة وتنظيف LaTeX (نص أولاً دون تعليق!) --- */
   global.BstGenWorksheet = async function () {
+    resetOpCancel();
     var les = ST.flatLessons[ST.lessonIdx] || { id: 'l_1', title: ST.meta.title, startPage: 1, endPage: ST.meta.totalPages };
     var startP = Math.max(1, parseInt(les.startPage, 10) || 1);
     var endP = Math.max(startP, parseInt(les.endPage, 10) || startP);
@@ -1812,19 +2055,32 @@
     setReaderLoader('توليد أسئلة الدرس', 'جارٍ تحليل صفحات الدرس (ص ' + startP + '–' + endP + ')…', 15);
     try {
       var ws = null;
-      var uri = await ensureGeminiFileReady();
-      if (uri && typeof BookAI !== 'undefined' && (BookAI.generateWorksheet || BookAI.generateLessonWorksheet)) {
+      var gemNetFailed = false;
+      var useGw = getLs('JMT_USE_GATEWAY') === '1';
+      var ctxTxt = await getRangeContextText(startP, endP, 24000);
+      var needsPdfUpload = (!ctxTxt || ctxTxt.length < 120) && !useGw;
+      var uri = await ensureGeminiFileReady(needsPdfUpload);
+      if (ST.lastUploadNetErr) gemNetFailed = true;
+      checkCancelled();
+
+      if (uri && !useGw && typeof BookAI !== 'undefined' && (BookAI.generateWorksheet || BookAI.generateLessonWorksheet)) {
         setReaderLoader('توليد أسئلة الدرس', 'جارٍ صياغة أسئلة جامعية موثّقة عبر Gemini…', 45);
         try {
           ws = BookAI.generateWorksheet
             ? await BookAI.generateWorksheet(uri, ST.meta.domain, Object.assign({}, les, { title: cleanTitle }), ST.langMode)
             : await BookAI.generateLessonWorksheet(ST.bookId, ST.pdfBlob, ST.meta, Object.assign({}, les, { title: cleanTitle }), ST.langMode);
-        } catch (e) { ws = null; }
+        } catch (e) {
+          if (e && e.isCancel) throw e;
+          if (isReaderNetErr(e)) gemNetFailed = true;
+          ws = null;
+        }
       }
       if (!ws || !Array.isArray(ws.questions) || !ws.questions.length) {
+        checkCancelled();
         setReaderLoader('توليد أسئلة الدرس', 'جارٍ صياغة الأسئلة من النص المستخرج…', 55);
-        var ctxTxt = await getRangeContextText(startP, endP, 24000);
-        if (!ctxTxt) throw new Error('لم يُعثر على نص لهذا الدرس. أضف مفتاح Gemini أو Groq في الإعدادات.');
+        if (!ctxTxt) {
+          throw new Error(gemNetFailed ? formatReaderNetErr({ isNetwork: true }) : 'لم يُعثر على نص لهذا الدرس. أضف مفتاح Gemini أو Groq في الإعدادات أو فعّل بوابة السيرفر (ai-gateway).');
+        }
         var wsPrompt = (typeof BookAI !== 'undefined' && BookAI.buildWorksheetPrompt)
           ? BookAI.buildWorksheetPrompt(ST.meta.domain, Object.assign({}, les, { title: cleanTitle }), ST.langMode)
           : ('أنشئ 8 أسئلة جامعية متنوعة وموثّقة حرفياً من النص فقط بصيغة JSON. ضع كل صيغة/معادلة داخل $...$ وبـ double-escaped backslashes.');
@@ -1832,7 +2088,7 @@
           wsPrompt,
           'الدرس: ' + cleanTitle + ' (ص ' + startP + '–' + endP + ')\n\nالنص المرجعي:\n' + ctxTxt,
           true,
-          { maxOutputTokens: 12288 }
+          { maxOutputTokens: 12288, skipGeminiDirect: gemNetFailed }
         );
         ws = parseJsonLoose(raw);
       }
@@ -1850,6 +2106,7 @@
       toast('تم إعداد ' + audited.length + ' سؤالاً مدقّقاً ✓');
     } catch (e) {
       hideReaderLoader();
+      if (e && e.isCancel) return;
       toast('تعذّر توليد الأسئلة: ' + e.message);
     }
   };
@@ -1908,29 +2165,43 @@
     }).join('');
   };
 
-  /* --- فهرسة AI وتنظيف عناوين الجداول --- */
+  /* --- فهرسة AI وتنظيف عناوين الجداول (نص أولاً دون تعليق!) --- */
   global.BstReindexXRay = async function () {
+    resetOpCancel();
     setReaderLoader('فهرسة ذكية واستخراج المفاهيم', 'جارٍ تحليل بنية الكتاب (ص 1–' + (ST.meta.totalPages || 1) + ')…', 18);
     try {
       var res = null;
-      var uri = await ensureGeminiFileReady();
-      if (uri && typeof BookAI !== 'undefined' && (BookAI.buildSmartTocAndXRay || BookAI.extractBookXRay)) {
+      var gemNetFailed = false;
+      var useGw = getLs('JMT_USE_GATEWAY') === '1';
+      var sample = await getRangeContextText(1, Math.min(12, ST.meta.totalPages), 14000);
+      var needsPdfUpload = (!sample || sample.length < 120) && !useGw;
+      var uri = await ensureGeminiFileReady(needsPdfUpload);
+      if (ST.lastUploadNetErr) gemNetFailed = true;
+      checkCancelled();
+
+      if (uri && !useGw && typeof BookAI !== 'undefined' && (BookAI.buildSmartTocAndXRay || BookAI.extractBookXRay)) {
         setReaderLoader('فهرسة ذكية واستخراج المفاهيم', 'جارٍ بناء الفهرس النظيف وخريطة X-Ray عبر Gemini…', 50);
         try {
           res = BookAI.buildSmartTocAndXRay
             ? await BookAI.buildSmartTocAndXRay(uri, ST.meta.title, ST.meta.totalPages)
             : await BookAI.extractBookXRay(ST.bookId, ST.pdfBlob, ST.meta);
-        } catch (e) { res = null; }
+        } catch (e) {
+          if (e && e.isCancel) throw e;
+          if (isReaderNetErr(e)) gemNetFailed = true;
+          res = null;
+        }
       }
       if (!res) {
+        checkCancelled();
         setReaderLoader('فهرسة ذكية واستخراج المفاهيم', 'جارٍ استخراج المفاهيم من النص المستخرج…', 60);
-        var sample = await getRangeContextText(1, Math.min(12, ST.meta.totalPages), 14000);
-        if (!sample) throw new Error('أضف مفتاح Gemini أو Groq في الإعدادات لتشغيل الفهرسة الذكية.');
+        if (!sample) {
+          throw new Error(gemNetFailed ? formatReaderNetErr({ isNetwork: true }) : 'أضف مفتاح Gemini أو Groq في الإعدادات أو فعّل بوابة السيرفر (ai-gateway) لتشغيل الفهرسة الذكية.');
+        }
         var raw = await callTextFallbackAI(
           'أعد JSON فقط بالشكل: {"xray":{"terms":[{"term":"...","def":"...","page":1}]}} يستخرج أهم 14 مصطلحاً ومفهوماً علمياً من الكتاب. يمنع استخدام رؤوس جداول تحتوي | كعناوين.',
           'الكتاب: ' + ST.meta.title + ' (' + ST.meta.totalPages + ' صفحة)\nالعينة:\n' + sample,
           true,
-          { maxOutputTokens: 8192 }
+          { maxOutputTokens: 8192, skipGeminiDirect: gemNetFailed }
         );
         res = parseJsonLoose(raw);
       }
@@ -1953,6 +2224,7 @@
       renderShell();
     } catch (e) {
       hideReaderLoader();
+      if (e && e.isCancel) return;
       toast('تعذّرت الفهرسة الذكية: ' + e.message);
     }
   };

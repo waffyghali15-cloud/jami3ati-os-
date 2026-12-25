@@ -452,7 +452,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v79'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v79 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v80'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v80 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -939,7 +939,7 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   assert(fs.readFileSync(path.join(root, 'js/views/chats.js'), 'utf8').includes('fxSpin'), 'chats.js missing circular AI indicator');
   const setSrcV78 = fs.readFileSync(path.join(root, 'js/views/settings.js'), 'utf8');
   assert(setSrcV78.includes("ldShow('توليد عيّنة الصوت'") && setSrcV78.includes("ldShow('المزامنة السحابية'"), 'settings.js missing live loader wraps');
-  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v79'"), 'config.js APP_VERSION must be v79');
+  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v80'"), 'config.js APP_VERSION must be v80');
 }
 
 // 4y. v79 Book Reader Deep Overhaul unit checks
@@ -1014,4 +1014,23 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple hex detected in views.css');
 }
 
-console.log('PASS 4: All runtime regression, v57–v79 acceptance tests OK!');
+// 4z. v80 Reader Network Timeouts, Text-First Fast Path & ai-gateway Fallback
+{
+  const bookAiSrc = fs.readFileSync(path.join(root, 'js/services/book-ai.js'), 'utf8');
+  const brSrcV80 = fs.readFileSync(path.join(root, 'js/tools/book-reader.js'), 'utf8');
+  assert(bookAiSrc.includes('function fetchWithTimeout') && bookAiSrc.includes('AbortController'), 'book-ai.js missing fetchWithTimeout / AbortController');
+  assert(bookAiSrc.includes("'x-goog-api-key'") && !bookAiSrc.includes('?key='), 'book-ai.js must use x-goog-api-key header instead of ?key= query param');
+  assert(brSrcV80.includes('JMT_USE_GATEWAY') && brSrcV80.includes("invoke('ai-gateway'"), 'book-reader.js missing ai-gateway support');
+  assert(brSrcV80.includes("'x-goog-api-key'") && !brSrcV80.includes('?key='), 'book-reader.js must use x-goog-api-key header instead of ?key= query param');
+  assert(brSrcV80.includes('function readerFetch') && brSrcV80.includes('AbortController') && brSrcV80.includes('isReaderNetErr'), 'book-reader.js missing readerFetch timeout/network guard');
+  assert(brSrcV80.includes("document.getElementById('ld-x')") && brSrcV80.includes('cancelActiveOp()'), 'book-reader.js must wire #ld-x cancel button');
+  assert(brSrcV80.includes('pushUniqueErr') && brSrcV80.includes('skipGeminiDirect'), 'book-reader.js must deduplicate errors and skip duplicate Gemini retries on network error');
+  assert(brSrcV80.includes('BstOpenVoiceSettings()') && brSrcV80.includes('BstGenStudy()'), 'book-reader.js study error box must include Settings and Retry buttons');
+
+  const genStudySlice = brSrcV80.slice(brSrcV80.indexOf('global.BstGenStudy ='), brSrcV80.indexOf('global.BstGenWorksheet ='));
+  assert(genStudySlice.indexOf('getRangeContextText') > 0 && genStudySlice.indexOf('getRangeContextText') < genStudySlice.indexOf('ensureGeminiFileReady(true)'), 'BstGenStudy must read extracted text BEFORE uploading PDF blob');
+  const genWsSlice = brSrcV80.slice(brSrcV80.indexOf('global.BstGenWorksheet ='), brSrcV80.indexOf('global.BstPickOpt ='));
+  assert(genWsSlice.indexOf('getRangeContextText') > 0 && genWsSlice.indexOf('getRangeContextText') < genWsSlice.indexOf('ensureGeminiFileReady(needsPdfUpload)'), 'BstGenWorksheet must read extracted text BEFORE uploading PDF blob');
+}
+
+console.log('PASS 4: All runtime regression, v57–v80 acceptance tests OK!');
