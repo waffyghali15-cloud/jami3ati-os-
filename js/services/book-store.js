@@ -30,18 +30,70 @@
     return payload;
   }
 
+  function isBadTocTitle(raw) {
+    var s = String(raw || '').trim();
+    if (!s || s.length < 2) return true;
+    /* رفض أسطر الجداول والفواصل وأرقام الصفحات المجردة */
+    if (/[|¦│]/.test(s)) return true;
+    if (/^[\s\-–—_=.*•·…:;،,]+$/.test(s)) return true;
+    if (/^(?:---+|===+|___+)$/.test(s)) return true;
+    if (/^(?:ص|صفحة|page|pg\.?|p\.?)?\s*[\d\u0660-\u0669]+$/i.test(s)) return true;
+    if (/الممسوحة\s*ضوئي/i.test(s)) return true;
+    var pipesOrSlashes = (s.match(/[|¦│\/]/g) || []).length;
+    if (pipesOrSlashes >= 2 && s.split(/[|¦│\/]/).length >= 3) return true;
+    if (/^(اسم\s+(الفلز|المادة|العنصر|المركب)|الصيغ[ةه]\s+الكيميائي|المنش[أا]|الجدول\s*\d*$)/i.test(s.replace(/[\u064B-\u065F]/g, ''))) return true;
+    return false;
+  }
+
+  function cleanTocTitle(raw, fallback, startPage, endPage) {
+    var s = String(raw || '')
+      .replace(/[\u200B-\u200F\u202A-\u202E]/g, '')
+      .replace(/الممسوحة ضوئي[ااً]\s*بـ?\s*CamScanner/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    var fb = fallback || (startPage && endPage && startPage !== endPage ? ('القسم (ص ' + startPage + '–' + endPage + ')') : (startPage ? ('القسم (ص ' + startPage + ')') : 'قسم دراسي'));
+
+    if (!s) return fb;
+
+    /* إذا كان العنوان يحتوي على بادئة نظيفة متبوعة برأس جدول مثل: "الجزء 4 – | اسم الفلز | الصيغة | المنشأ |" */
+    if (/[|¦│]/.test(s)) {
+      var parts = s.split(/\s*[–—\-:]?\s*[|¦│]/);
+      var prefix = String(parts[0] || '').replace(/[–—\-:]+$/g, '').trim();
+      if (prefix && !isBadTocTitle(prefix) && prefix.length >= 3 && !/^(الجزء|قسم|القسم)\s*\d+$/.test(prefix)) {
+        return prefix.slice(0, 90);
+      }
+      if (prefix && /^(الجزء|القسم|قسم)\s*\d+$/.test(prefix)) {
+        var pgNote = (startPage && endPage && startPage !== endPage) ? (' (ص ' + startPage + '–' + endPage + ')') : (startPage ? (' (ص ' + startPage + ')') : '');
+        return prefix.replace(/^الجزء/, 'القسم') + pgNote;
+      }
+      return fb;
+    }
+
+    s = s.replace(/[\-–—_=.*•·…]{3,}/g, ' ').replace(/\s+/g, ' ').replace(/^[–—\-:,،؛\s]+|[–—\-:,،؛\s]+$/g, '').trim();
+    if (isBadTocTitle(s)) return fb;
+    /* إزالة أجزاء لاحقة فاسدة بعد شرطة */
+    var segs = s.split(/\s+[–—\-]\s+/);
+    if (segs.length >= 2) {
+      var cleanSegs = segs.filter(function (sg) { return sg.trim() && !isBadTocTitle(sg.trim()); });
+      s = cleanSegs.join(' — ').trim();
+    }
+    if (!s || isBadTocTitle(s)) return fb;
+    return s.slice(0, 96);
+  }
+
   // Ensure contiguous 1..N page coverage & split oversized lessons (>18p)
   function normalizeToc(toc, totalPages) {
     totalPages = Math.max(1, Number(totalPages) || 1);
     var flat = [];
     if (Array.isArray(toc)) {
       toc.forEach(function (u, ui) {
-        var unitName = (u && u.unit) || ('الوحدة ' + (ui + 1));
+        var unitName = cleanTocTitle(u && u.unit, 'الوحدة ' + (ui + 1));
         var lessons = Array.isArray(u && u.lessons) ? u.lessons : [];
         lessons.forEach(function (l, li) {
           var s = Math.max(1, Math.min(totalPages, Number(l.startPage) || 1));
           var e = Math.max(s, Math.min(totalPages, Number(l.endPage) || s));
-          flat.push({ unit: unitName, id: l.id || ('u' + ui + '_l' + li), title: l.title || ('الدرس ' + (li + 1)), startPage: s, endPage: e });
+          var lTitle = cleanTocTitle(l && l.title, 'القسم ' + (li + 1) + ' (ص ' + s + '–' + e + ')', s, e);
+          flat.push({ unit: unitName, id: l.id || ('u' + ui + '_l' + li), title: lTitle, startPage: s, endPage: e });
         });
       });
     }
@@ -127,6 +179,7 @@
     getPageText: getPageText, setPageText: setPageText,
     getLessonExp: getLessonExp, setLessonExp: setLessonExp,
     getLessonWs: getLessonWs, setLessonWs: setLessonWs,
-    normalizeToc: normalizeToc, normAr: normAr, searchBM25: searchBM25
+    normalizeToc: normalizeToc, isBadTocTitle: isBadTocTitle, cleanTocTitle: cleanTocTitle,
+    normAr: normAr, searchBM25: searchBM25
   };
 })(typeof window !== 'undefined' ? window : globalThis);

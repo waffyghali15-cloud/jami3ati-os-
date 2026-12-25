@@ -288,7 +288,11 @@ function _bsFinalizeSections(rawList, totalPages) {
     var next = cleaned[idx + 1];
     var ep = next ? Math.max(cur.startPage, next.startPage - 1) : maxP;
     if (next && next.startPage === cur.startPage) ep = cur.startPage;
-    var sec = _bsNewSection(cur.title, cur.startPage, Math.min(maxP, ep), cur.level, idx, cur.parentTitle);
+    var rawT = cur.title;
+    if (typeof BookStore !== 'undefined' && BookStore.cleanTocTitle) {
+      rawT = BookStore.cleanTocTitle(rawT, 'القسم ' + (idx + 1) + ' (ص ' + cur.startPage + '–' + Math.min(maxP, ep) + ')', cur.startPage, Math.min(maxP, ep));
+    }
+    var sec = _bsNewSection(rawT, cur.startPage, Math.min(maxP, ep), cur.level, idx, cur.parentTitle);
     if (cur.id) sec.id = cur.id;
     if (cur.status) sec.status = cur.status;
     if (Array.isArray(cur.tasks)) sec.tasks = cur.tasks;
@@ -506,6 +510,16 @@ function parseTocFromText(pages) {
   return _bsFinalizeSections(mapped, total);
 }
 
+function _bsIsBadHeading(ln) {
+  if (typeof BookStore !== 'undefined' && BookStore.isBadTocTitle) return BookStore.isBadTocTitle(ln);
+  var s = String(ln || '').trim();
+  if (!s || s.length < 3) return true;
+  if (/[|¦│]/.test(s)) return true;
+  if (/^[\s\-–—_=.*•·…:;،,]+$/.test(s)) return true;
+  if (/^(?:ص|صفحة|page)?\s*\d+$/i.test(s)) return true;
+  return false;
+}
+
 /* الطبقة 3: كشف العناوين بالأحجام والتعابير النمطية (يدعم العنوان على سطرين) */
 function buildHeuristicToc(pages, fontHeadings) {
   var pList = Array.isArray(pages) ? pages : [];
@@ -518,7 +532,7 @@ function buildHeuristicToc(pages, fontHeadings) {
   /* دمج العناوين الكبرى المستخرجة من أحجام الخطوط في pdf.js إن توفّرت */
   if (Array.isArray(fontHeadings) && fontHeadings.length >= 2) {
     fontHeadings.forEach(function (fh) {
-      if (fh && fh.title && fh.page >= 1 && fh.page <= total) {
+      if (fh && fh.title && !_bsIsBadHeading(fh.title) && fh.page >= 1 && fh.page <= total) {
         found.push({ title: fh.title, startPage: fh.page, level: fh.level || 1 });
       }
     });
@@ -528,7 +542,7 @@ function buildHeuristicToc(pages, fontHeadings) {
     var lines = String(pList[i].text || '').split(/\r?\n/).slice(0, 12);
     for (var j = 0; j < lines.length; j++) {
       var ln = _bsDigits(lines[j]).replace(/\s+/g, ' ').trim();
-      if (ln.length < 5 || ln.length > 90) continue;
+      if (ln.length < 5 || ln.length > 90 || _bsIsBadHeading(ln)) continue;
       if (/[.؟!،]$/.test(ln) && ln.length > 45) continue;
       var lnCheck = ln.toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
       if (headingRe.test(lnCheck)) {
@@ -536,7 +550,7 @@ function buildHeuristicToc(pages, fontHeadings) {
         var title = ln;
         if (ln.length < 22 && lines[j + 1]) {
           var nxt = _bsDigits(lines[j + 1]).trim();
-          if (nxt.length >= 4 && nxt.length <= 42 && !/[.؟!]$/.test(nxt)) title = ln + ': ' + nxt;
+          if (nxt.length >= 4 && nxt.length <= 42 && !_bsIsBadHeading(nxt) && !/[.؟!]$/.test(nxt)) title = ln + ': ' + nxt;
         }
         var isUnit = /^(الفصل|الوحده|الباب|chapter|unit|part)/i.test(lnCheck);
         found.push({ title: title, startPage: pList[i].n || (i + 1), level: isUnit ? 1 : 2 });
@@ -554,10 +568,16 @@ function buildHeuristicToc(pages, fontHeadings) {
     var firstPage = pList[sp - 1];
     var hint = '';
     if (firstPage && firstPage.text) {
-      var firstLn = String(firstPage.text).split(/\r?\n/).map(_bsCleanLine).find(function (z) { return z.length >= 8 && z.length <= 48; });
+      var firstLn = String(firstPage.text).split(/\r?\n/).map(_bsCleanLine).find(function (z) {
+        return z.length >= 8 && z.length <= 48 && !_bsIsBadHeading(z);
+      });
       if (firstLn) hint = ' — ' + firstLn;
     }
-    chunks.push({ title: 'الجزء ' + (chunks.length + 1) + hint, startPage: sp, level: 1 });
+    var rawTitle = 'القسم ' + (chunks.length + 1) + (hint || (' (ص ' + sp + (ep > sp ? ('–' + ep) : '') + ')'));
+    if (typeof BookStore !== 'undefined' && BookStore.cleanTocTitle) {
+      rawTitle = BookStore.cleanTocTitle(rawTitle, 'القسم ' + (chunks.length + 1) + ' (ص ' + sp + '–' + ep + ')', sp, ep);
+    }
+    chunks.push({ title: rawTitle, startPage: sp, level: 1 });
   }
   return _bsFinalizeSections(chunks, total);
 }

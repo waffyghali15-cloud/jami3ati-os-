@@ -452,7 +452,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v78'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v78 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v79'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v79 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -939,7 +939,79 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   assert(fs.readFileSync(path.join(root, 'js/views/chats.js'), 'utf8').includes('fxSpin'), 'chats.js missing circular AI indicator');
   const setSrcV78 = fs.readFileSync(path.join(root, 'js/views/settings.js'), 'utf8');
   assert(setSrcV78.includes("ldShow('توليد عيّنة الصوت'") && setSrcV78.includes("ldShow('المزامنة السحابية'"), 'settings.js missing live loader wraps');
-  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v78'"), 'config.js APP_VERSION must be v78');
+  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v79'"), 'config.js APP_VERSION must be v79');
 }
 
-console.log('PASS 4: All runtime regression, v57–v78 acceptance tests OK!');
+// 4y. v79 Book Reader Deep Overhaul unit checks
+{
+  const MR = ctx.MathRender || (ctx.window && ctx.window.MathRender);
+  const BA = ctx.BookAI || (ctx.window && ctx.window.BookAI);
+  const BS = ctx.BookStore || (ctx.window && ctx.window.BookStore);
+  const BR = ctx.BookReaderV71 || (ctx.window && ctx.window.BookReaderV71);
+  const brSrc = fs.readFileSync(path.join(root, 'js/tools/book-reader.js'), 'utf8');
+
+  // (1) TOC table-header cleaning
+  assert(BS.isBadTocTitle('| اسم الفلز | الصّيغة الكيميائيّة | المَنشأ |'), 'Must reject pipe table headers');
+  assert(BS.isBadTocTitle('---') && BS.isBadTocTitle('42'), 'Must reject separator lines and bare page numbers');
+  const cleanedT1 = BS.cleanTocTitle('الجزء 4 – | اسم الفلز | الصّيغة الكيميائيّة | المَنشأ |', undefined, 31, 40);
+  assert(!cleanedT1.includes('|') && cleanedT1.includes('31') && cleanedT1.includes('40'), `TOC title cleaner failed: ${cleanedT1}`);
+  const tocClean = BS.normalizeToc([{ unit: 'الوحدة الأولى', lessons: [{ id: 'l1', title: 'الجزء 4 – | اسم الفلز | الصّيغة | المَنشأ |', startPage: 1, endPage: 10 }] }], 10);
+  assert(!tocClean[0].lessons[0].title.includes('|'), 'normalizeToc must clean table headers');
+  const heurTbl = ctx.buildHeuristicToc([{ n: 1, text: '| اسم الفلز | الصيغة الكيميائية | المنشأ |\n---\nمقدمة في علم المعادن الطبيعية' }]);
+  assert(!heurTbl[0].title.includes('|') && !heurTbl[0].title.includes('---'), `buildHeuristicToc leaked table header: ${heurTbl[0].title}`);
+
+  // (2) LaTeX & JSON repair (malachite Cu3(CO3)2(OH)2, NaCl, \t+ext{, orphan backslash)
+  const brokenJson = '{"questions":[{"prompt":"ما صيغة الملاكيت؟","options":["$\\text{Cu}_3(\\text{CO}_3)_2(\\text{OH})_2$","$\\text{NaCl}$"],"answerIndex":0}]}';
+  const parsedFixed = BA.safeParseJson(brokenJson);
+  assert(parsedFixed.questions[0].options[0].includes('\\text{Cu}_3') && !parsedFixed.questions[0].options[0].includes('\t'), `safeParseJson corrupted \\text: ${parsedFixed.questions[0].options[0]}`);
+  const repairedTab = MR.repairLatexString('\text{Cu}_3(\text{CO}_3)_2(\text{OH})_2\\');
+  assert(repairedTab.includes('\\text{Cu}_3') && !repairedTab.includes('\t') && !repairedTab.endsWith('\\$'), `repairLatexString failed on tab-corrupted malachite: ${repairedTab}`);
+  const repairedBare = MR.repairLatexString('صيغة الملح text{NaCl}\\ هي');
+  assert(repairedBare.includes('$\\text{NaCl}$') && !repairedBare.includes('NaCl\\'), `repairLatexString failed on bare NaCl: ${repairedBare}`);
+  const wrappedMath = MR.wrapMathHtml('الصيغة هي text{Cu}_3(\\text{CO}_3)_2(\\text{OH})_2\\', (x) => x);
+  assert(wrappedMath.includes('class="bp-inline-math"') && wrappedMath.includes('dir="ltr"'), `wrapMathHtml missing LTR isolation: ${wrappedMath}`);
+
+  // (3) Dynamic explanations (no 4-page cap) + chunked generation
+  assert(!brSrc.includes('3 إلى 4 صفحات مستقلة'), 'Artificial 4-page study cap must be removed from book-reader.js');
+  const chunks10 = BR.makeLessonChunks(31, 40, 3);
+  assert(chunks10.length >= 3 && chunks10[0].start === 31 && chunks10[chunks10.length - 1].end === 40, 'makeLessonChunks failed on 10-page lesson');
+  const sysP = BR.buildStudySysPrompt('ar', 31, 34, false, 3);
+  assert(!sysP.includes('3 إلى 4 صفحات') && !sysP.includes('[PODCAST]'), 'Middle chunk prompt must not cap at 4 pages or emit podcast');
+  assert(BA.DEFAULT_MAX_OUT_TEXT >= 16384 && BA.DEFAULT_MAX_OUT_JSON >= 12288, 'BookAI maxOutputTokens too low');
+
+  // (4) Foreign / language-learning hybrid mode & translation mode + isolated caches
+  const enLang = BA.detectBookLanguageInfo('Unit 1 Grammar Present Simple Vocabulary Exercise Dialogue Listening Reading', 'English Grammar B1', 'language');
+  assert(enLang.isForeign && enLang.isLanguageLearning && enLang.defaultMode === 'hybrid_language', `Language-learning detection failed: ${JSON.stringify(enLang)}`);
+  const enSci = BA.detectBookLanguageInfo('Thermodynamics entropy enthalpy Gibbs free energy equation derivation theorem', 'Physical Chemistry', 'chemistry');
+  assert(enSci.isForeign && !enSci.isLanguageLearning && enSci.defaultMode === 'hybrid_academic', `Foreign academic detection failed: ${JSON.stringify(enSci)}`);
+  const arBook = BA.detectBookLanguageInfo('يتناول هذا الفصل دراسة المعادن والصخور النارية والرسوبية في القشرة الأرضية', 'علم الجيولوجيا', 'life_sci');
+  assert(!arBook.isForeign && arBook.defaultMode === 'ar', `Arabic detection failed: ${JSON.stringify(arBook)}`);
+  assert(BA.STUDY_LANG_MODES.hybrid_academic && BA.STUDY_LANG_MODES.hybrid_language && BA.STUDY_LANG_MODES.bilingual && BA.STUDY_LANG_MODES.translate, 'Missing language teaching modes');
+  const wsLangPrompt = BA.buildWorksheetPrompt('language', { title: 'Unit 1', startPage: 1, endPage: 6 }, 'hybrid_language');
+  assert(wsLangPrompt.includes('باللغة المستهدفة الأصلية') && wsLangPrompt.includes('باللغة العربية'), 'hybrid_language worksheet prompt must keep questions in target language and rationale in Arabic');
+  assert(BR.expCacheKey('l1', 'hybrid_academic') !== BR.expCacheKey('l1', 'translate'), 'Hybrid and translate caches must not collide');
+  assert(BR.wsCacheKey('l1', 'hybrid_language') !== BR.wsCacheKey('l1', 'translate'), 'Worksheet caches must not collide across language modes');
+
+  // (5) BookAI <-> BookReader API compatibility + Worksheet audit
+  assert(typeof BA.ensureUploaded === 'function' && typeof BA.buildSmartTocAndXRay === 'function' && typeof BA.askSelection === 'function' && typeof BA.generateWorksheet === 'function', 'BookAI missing aliases required by book-reader.js');
+  const auditedWs = BR.auditWorksheetQuestions([
+    { prompt: 'من الذي طبع الكتاب وما اسم دار النشر؟', options: ['الوزارة', 'دار أ', 'دار ب'], answerIndex: 0 },
+    { prompt: 'ما الصيغة الكيميائية للملاكيت؟', options: ['text{NaCl}\\', 'text{Cu}_3(\\text{CO}_3)_2(\\text{OH})_2\\', 'text{CaCO}_3\\'], correctAnswer: 'text{Cu}_3(\\text{CO}_3)_2(\\text{OH})_2\\', page: 999 }
+  ], 31, 40);
+  assert(auditedWs.length === 1 && auditedWs[0].answerIndex === 1 && auditedWs[0].page === 40 && auditedWs[0].options[1].includes('\\text{Cu}_3'), `auditWorksheetQuestions failed: ${JSON.stringify(auditedWs)}`);
+
+  // (6) No silent fallback to browser speechSynthesis inside GeminiTTS podcast flow
+  const toggleFnBody = brSrc.slice(brSrc.indexOf('global.BstTogglePodcast ='), brSrc.indexOf('/* --- الشرح الأكاديمي'));
+  assert(!toggleFnBody.includes('speechSynthesis.speak'), 'BstTogglePodcast must NEVER silently fall back to speechSynthesis.speak');
+  assert(brSrc.includes('BstPlayPodcastBrowserManual') && brSrc.includes('BstOpenVoiceSettings') && brSrc.includes('GeminiTTS.synthesizeToBlob'), 'Podcast must use real GeminiTTS with explicit manual browser option and settings jump');
+  assert(BR.describeTtsError(new Error('NO_GEMINI_KEY')).title.includes('Gemini'), 'describeTtsError missing clear Gemini key message');
+  const podClean = ctx.GeminiTTS.cleanForSpeech('شرح $\\ce{Cu3(CO3)2(OH)2}$ و \\frac{a}{b}');
+  assert(!podClean.includes('\\ce') && !podClean.includes('\\frac'), `GeminiTTS.cleanForSpeech left raw LaTeX: ${podClean}`);
+
+  // (7) Redesigned worksheet & safe bottom padding CSS
+  assert(viewsCss.includes('.bsw-card') && viewsCss.includes('.bsw-opt.is-correct') && viewsCss.includes('.bsw-feedback') && viewsCss.includes('safe-area-inset-bottom'), 'views.css missing redesigned v79 worksheet UI or safe-area bottom padding');
+  assert(viewsCss.includes('.bsp-pod-err') && viewsCss.includes('.bsp-langbar') && viewsCss.includes('.bsp-pod-spin'), 'views.css missing v79 podcast error/spinner or language bar styles');
+  assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple hex detected in views.css');
+}
+
+console.log('PASS 4: All runtime regression, v57–v79 acceptance tests OK!');
