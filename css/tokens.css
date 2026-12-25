@@ -63,55 +63,70 @@
   --fx-glow-gold: rgba(189, 140, 56, 0.15);
   --rim-top: rgba(255, 255, 255, 0.78);
   --shadow-3d: 0 22px 44px -12px rgba(15, 29, 51, 0.2), 0 4px 12px rgba(15, 29, 51, 0.06);
+  /* v81 Hyper-frosted Architectural Glassmorphism (Light Ivory Glass) */
+  --glass-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.84), rgba(242, 246, 252, 0.92));
+  --glass-border: rgba(189, 140, 56, 0.22);
+  --glass-border-strong: rgba(189, 140, 56, 0.42);
+  --glass-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.92), 0 12px 32px rgba(15, 29, 51, 0.09);
+  --glass-rim-hover: 0 0 0 1px rgba(189, 140, 56, 0.45), 0 18px 40px rgba(15, 29, 51, 0.14), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  --btn-tactile-edge: rgba(15, 29, 51, 0.34);
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --bg: #0b111b;
-  --bg-elev: #111a28;
-  --bar-bg: rgba(11, 17, 27, 0.84);
-  --bar-solid: #090e17;
+  --bg: #070e1b;
+  --obsidian-base: #0b111b;
+  --bg-elev: #0d1a30;
+  --bar-bg: rgba(7, 14, 27, 0.82);
+  --bar-solid: #070e1b;
   --bar-ink: #f3f6fb;
-  --dock-bg: rgba(19, 29, 45, 0.84);
-  --dock-border: rgba(215, 228, 248, 0.12);
-  --dock-shadow: 0 18px 44px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 244, 214, 0.08);
-  --card: #152030;
-  --c2: #1c293c;
-  --c3: #26364d;
+  --dock-bg: rgba(13, 24, 42, 0.82);
+  --dock-border: rgba(212, 175, 55, 0.22);
+  --dock-shadow: 0 20px 48px rgba(0, 0, 0, 0.68), 0 2px 12px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 244, 214, 0.12);
+  --card: #122038;
+  --c2: #182a46;
+  --c3: #223859;
 
   --ink: #f2f5fa;
   --ink-2: #c9d5e6;
-  --mut: #8b9db6;
-  --line: rgba(215, 228, 248, 0.08);
-  --line-strong: rgba(215, 228, 248, 0.155);
+  --mut: #8ea3c0;
+  --line: rgba(212, 175, 55, 0.12);
+  --line-strong: rgba(212, 175, 55, 0.22);
 
   --a: #6da8e4;
   --b: #4b87c4;
   --btn-a: #3470ad;
   --btn-b: #1e4f82;
   --a-soft: rgba(109, 168, 228, 0.16);
-  --brand-glow: rgba(52, 112, 173, 0.36);
+  --brand-glow: rgba(52, 112, 173, 0.38);
   --gold: #e7be6b;
-  --gold-soft: rgba(231, 190, 107, 0.16);
+  --gold-soft: rgba(231, 190, 107, 0.18);
 
   --ok: #46c595;
-  --ok-soft: rgba(70, 197, 149, 0.15);
+  --ok-soft: rgba(70, 197, 149, 0.16);
   --bad: #f07e81;
-  --bad-soft: rgba(240, 126, 129, 0.15);
+  --bad-soft: rgba(240, 126, 129, 0.16);
   --warn: #ebb656;
-  --warn-soft: rgba(235, 182, 86, 0.15);
+  --warn-soft: rgba(235, 182, 86, 0.16);
   --info: #78b3ee;
-  --info-soft: rgba(120, 179, 238, 0.15);
+  --info-soft: rgba(120, 179, 238, 0.16);
 
   --grain-op: 0.025;
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 10px 26px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 22px 50px rgba(0, 0, 0, 0.65);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.42);
+  --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.54);
+  --shadow-lg: 0 24px 54px rgba(0, 0, 0, 0.68);
   --shadow: var(--shadow-md);
-  --fx-glow-a: rgba(75, 135, 196, 0.2);
-  --fx-glow-gold: rgba(231, 190, 107, 0.14);
+  --fx-glow-a: rgba(36, 92, 145, 0.26);
+  --fx-glow-gold: rgba(212, 175, 55, 0.18);
   --rim-top: rgba(255, 245, 220, 0.14);
-  --shadow-3d: 0 26px 52px -12px rgba(0, 0, 0, 0.72), 0 4px 16px rgba(0, 0, 0, 0.42);
+  --shadow-3d: 0 26px 52px -12px rgba(0, 0, 0, 0.76), 0 4px 16px rgba(0, 0, 0, 0.46);
+  /* v81 Exact Hyper-frosted Architectural Glassmorphism (Dark Spatial Obsidian) */
+  --glass-bg: linear-gradient(135deg, rgba(21, 34, 56, 0.72), rgba(11, 20, 36, 0.88));
+  --glass-border: rgba(212, 175, 55, 0.18);
+  --glass-border-strong: rgba(212, 175, 55, 0.42);
+  --glass-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.12), 0 12px 34px rgba(7, 13, 24, 0.6);
+  --glass-rim-hover: 0 0 0 1px rgba(231, 190, 107, 0.48), 0 0 24px rgba(212, 175, 55, 0.16), 0 18px 42px rgba(7, 13, 24, 0.72), inset 0 1px 1px rgba(255, 248, 220, 0.24);
+  --btn-tactile-edge: rgba(15, 25, 42, 0.6);
   color-scheme: dark;
 }
 

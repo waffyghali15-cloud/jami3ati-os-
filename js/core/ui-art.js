@@ -151,14 +151,21 @@
     '</div>';
   };
 
-  /* تتبّع انعكاس ضوئي حريري فوق البطاقات التفاعلية (خفيف جداً 60fps) */
+  /* تتبّع انعكاس ضوئي حريري فوق البطاقات التفاعلية (خفيف جداً 60fps) + اهتزاز لمسي خفيف للأزرار الفخمة */
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('pointermove', function (ev) {
-      var target = ev.target && ev.target.closest ? ev.target.closest('.ui-hero-art, .ui-portal-banner, .ui-cat-card, .rf-book-tile, .sj-card') : null;
+      var target = ev.target && ev.target.closest ? ev.target.closest('.ui-hero-art, .ui-portal-banner, .ui-cat-card, .rf-book-tile, .lib-card, .sj-card, .card, .bsw-card, .ui-pulse') : null;
       if (!target || !target.getBoundingClientRect) return;
       var r = target.getBoundingClientRect();
       target.style.setProperty('--fx-x', (ev.clientX - r.left).toFixed(0) + 'px');
       target.style.setProperty('--fx-y', (ev.clientY - r.top).toFixed(0) + 'px');
+    }, { passive: true });
+    document.addEventListener('click', function (ev) {
+      if (typeof navigator === 'undefined' || !navigator.vibrate) return;
+      var btn = ev.target && ev.target.closest ? ev.target.closest('.btn:not(.g):not(.soft):not(.d), .rf-upload-cta, .bk-brass-cta, .bsw-opt, .bst-back') : null;
+      if (btn && !btn.disabled) {
+        try { navigator.vibrate(10); } catch (e) {}
+      }
     }, { passive: true });
   }
 })();

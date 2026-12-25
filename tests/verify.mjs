@@ -452,7 +452,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v80'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v80 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v81'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v81 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -939,7 +939,7 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   assert(fs.readFileSync(path.join(root, 'js/views/chats.js'), 'utf8').includes('fxSpin'), 'chats.js missing circular AI indicator');
   const setSrcV78 = fs.readFileSync(path.join(root, 'js/views/settings.js'), 'utf8');
   assert(setSrcV78.includes("ldShow('توليد عيّنة الصوت'") && setSrcV78.includes("ldShow('المزامنة السحابية'"), 'settings.js missing live loader wraps');
-  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v80'"), 'config.js APP_VERSION must be v80');
+  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v81'"), 'config.js APP_VERSION must be v81');
 }
 
 // 4y. v79 Book Reader Deep Overhaul unit checks
@@ -1033,4 +1033,21 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   assert(genWsSlice.indexOf('getRangeContextText') > 0 && genWsSlice.indexOf('getRangeContextText') < genWsSlice.indexOf('ensureGeminiFileReady(needsPdfUpload)'), 'BstGenWorksheet must read extracted text BEFORE uploading PDF blob');
 }
 
-console.log('PASS 4: All runtime regression, v57–v80 acceptance tests OK!');
+// 5a. v81 Immersive Cinematic Spatial UI checks
+{
+  const fxV81 = fs.readFileSync(path.join(root, 'css/fx.css'), 'utf8');
+  const tokV81 = fs.readFileSync(path.join(root, 'css/tokens.css'), 'utf8');
+  const appV81 = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const utilV81 = fs.readFileSync(path.join(root, 'js/core/utils.js'), 'utf8');
+  const brV81 = fs.readFileSync(path.join(root, 'js/tools/book-reader.js'), 'utf8');
+  assert(html.includes('id="sp-particles"') && html.includes('sp-astro-ring') && html.includes('id="sp-pct"') && html.includes('sp-beam'), 'index.html missing v81 3D Genesis Splash elements');
+  assert(appV81.includes('_initSplashCanvas') && appV81.includes('is-launching') && appV81.includes('جارٍ استدعاء المعمارية الأكاديمية'), 'js/app.js missing v81 particle canvas or zoom launch sequence');
+  assert(utilV81.includes('ld-orb-1') && utilV81.includes('ld-orb-2') && utilV81.includes('ld-orb-3'), 'js/core/utils.js missing 3D orbital loader rings');
+  assert(tokV81.includes('--glass-bg') && tokV81.includes('rgba(212, 175, 55, 0.18)'), 'tokens.css missing v81 hyper-frosted glassmorphism tokens');
+  assert(fxV81.includes('min-height: 52px') && fxV81.includes('min-height: 58px') && fxV81.includes('border-bottom: 3px solid'), 'fx.css missing v81 luxury tactile 52px/58px buttons');
+  assert(fxV81.includes('.bsw-list') && fxV81.includes('repeat(2, minmax(0, 1fr))') && fxV81.includes('.bsp-lang-select'), 'fx.css missing desktop 2-col worksheet grid or lang select');
+  assert(!viewsCss.includes('rgba(124,58,237') && !fxV81.includes('rgba(124,58,237'), 'Legacy purple shadow detected in CSS');
+  assert(brV81.includes('id="bsp-pod-wave"') && brV81.includes('startPodWave') && brV81.includes('id="bsp-lang-select"') && brV81.includes('✓ إجابة نموذجية') && brV81.includes('إغلاق الغرفة الأكاديمية'), 'book-reader.js missing v81 waveform canvas, lang select, exemplary badge, or royal back capsule');
+}
+
+console.log('PASS 4: All runtime regression, v57–v81 acceptance tests OK!');
