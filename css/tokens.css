@@ -58,6 +58,11 @@
   --radius-pill: 999px;
 
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.18, 0.89, 0.32, 1.15);
+  --fx-glow-a: rgba(36, 92, 145, 0.16);
+  --fx-glow-gold: rgba(189, 140, 56, 0.15);
+  --rim-top: rgba(255, 255, 255, 0.78);
+  --shadow-3d: 0 22px 44px -12px rgba(15, 29, 51, 0.2), 0 4px 12px rgba(15, 29, 51, 0.06);
   color-scheme: light;
 }
 
@@ -103,6 +108,10 @@
   --shadow-md: 0 10px 26px rgba(0, 0, 0, 0.5);
   --shadow-lg: 0 22px 50px rgba(0, 0, 0, 0.65);
   --shadow: var(--shadow-md);
+  --fx-glow-a: rgba(75, 135, 196, 0.2);
+  --fx-glow-gold: rgba(231, 190, 107, 0.14);
+  --rim-top: rgba(255, 245, 220, 0.14);
+  --shadow-3d: 0 26px 52px -12px rgba(0, 0, 0, 0.72), 0 4px 16px rgba(0, 0, 0, 0.42);
   color-scheme: dark;
 }
 

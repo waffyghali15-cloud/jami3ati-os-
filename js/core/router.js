@@ -39,7 +39,12 @@ var TABS = [
 function renderNav() {
   var nav = $('nav');
   if (!nav) return;
-  nav.innerHTML = TABS.map(function (t) {
+  var brandHtml =
+    '<div class="nav-brand">' +
+      '<span class="nav-brand-ic" aria-hidden="true">' + (typeof uiIcon === 'function' ? uiIcon('assistant', 20) : '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="currentColor"/></svg>') + '</span>' +
+      '<div><b>جامعتي OS</b><small>رفيقك الأكاديمي الذكي</small></div>' +
+    '</div>';
+  nav.innerHTML = brandHtml + TABS.map(function (t) {
     var on = TAB === t[0];
     return '<button type="button" class="' + (on ? 'on' : '') + '" onclick="go(\'' + t[0] + '\')">' +
       '<i>' + navSvg(t[0], on) + '</i><span>' + t[1] + '</span></button>';

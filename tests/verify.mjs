@@ -452,7 +452,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v77'") && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v71 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v78'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v78 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -917,4 +917,29 @@ const kxSrc = fs.readFileSync(path.join(root, 'js/services/katex-engine.js'), 'u
 assert(kxSrc.includes('mhchem.min.js') && kxSrc.includes('mermaid'), 'katex-engine.js missing mhchem or mermaid');
 assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/book-store.js') && sw.includes('./js/tools/book-reader.js'), 'sw.js missing v72 precache entries');
 
-console.log('PASS 4: All runtime regression, v57–v71 Academic Library acceptance tests OK!');
+// 4x. v78 Luxury 3D UI, FX, Desktop 6-Tab RTL Sidebar, Splash & Unified Loader
+{
+  const fxCss = fs.readFileSync(path.join(root, 'css/fx.css'), 'utf8');
+  const tokensCss = fs.readFileSync(path.join(root, 'css/tokens.css'), 'utf8');
+  const layoutCssV78 = fs.readFileSync(path.join(root, 'css/layout.css'), 'utf8');
+  const appJsV78 = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const routerJsV78 = fs.readFileSync(path.join(root, 'js/core/router.js'), 'utf8');
+  const manifestJson = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+  assert(fxCss.includes('#jmt-splash') && fxCss.includes('#ld') && fxCss.includes('.lib-card') && fxCss.includes('prefers-reduced-motion'), 'fx.css missing v78 3D/splash/loader/lib-card/reduced-motion rules');
+  assert(!fxCss.includes('#4c1d95') && !fxCss.includes('#7c3aed'), 'Legacy purple token detected in fx.css');
+  assert(tokensCss.includes('--shadow-3d') && tokensCss.includes('--fx-glow-a') && tokensCss.includes('--rim-top'), 'tokens.css missing v78 3D/glow/rim tokens');
+  assert(layoutCssV78.includes('grid-template-columns: 256px') && layoutCssV78.includes('.app-shell:has(.view.auth-mode)') && layoutCssV78.includes('repeat(6, minmax(0, 1fr))'), 'layout.css missing RTL desktop sidebar, auth-mode collapse, or 6-tab mobile dock');
+  assert(html.includes('./css/fx.css') && html.includes('id="jmt-splash"') && html.includes('./js/tools/book-reader.js'), 'index.html missing fx.css, splash, or v77 book-reader script');
+  assert(appJsV78.includes('hideSplashScreen') && appJsV78.includes('controllerchange') && appJsV78.includes("updateViaCache: 'none'"), 'app.js missing splash lifecycle or v74 SW auto-reload');
+  assert(sw.includes("cache: 'reload'") && sw.includes('./css/fx.css'), 'sw.js missing v74 cache reload or fx.css precache');
+  assert(routerJsV78.includes('nav-brand') && routerJsV78.includes("['lib', 'المكتبة']"), 'router.js missing desktop nav-brand or 6th Library tab');
+  assert(manifestJson.orientation === 'any', 'manifest.json orientation must be any');
+  assert(fs.readFileSync(path.join(root, 'js/core/utils.js'), 'utf8').includes('id="jmt-live-loader"'), 'utils.js missing unified live loader');
+  assert(fs.readFileSync(path.join(root, 'js/views/home.js'), 'utf8').includes('home-desk-grid'), 'home.js missing desktop grid');
+  assert(fs.readFileSync(path.join(root, 'js/views/chats.js'), 'utf8').includes('fxSpin'), 'chats.js missing circular AI indicator');
+  const setSrcV78 = fs.readFileSync(path.join(root, 'js/views/settings.js'), 'utf8');
+  assert(setSrcV78.includes("ldShow('توليد عيّنة الصوت'") && setSrcV78.includes("ldShow('المزامنة السحابية'"), 'settings.js missing live loader wraps');
+  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v78'"), 'config.js APP_VERSION must be v78');
+}
+
+console.log('PASS 4: All runtime regression, v57–v78 acceptance tests OK!');

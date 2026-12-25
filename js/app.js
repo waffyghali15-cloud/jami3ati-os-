@@ -43,9 +43,31 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 /* تطبيق الثيم وألوان الأعلى/الأسفل فوراً قبل الرسم */
 applyTheme();
 
+/* إدارة شاشة الإقلاع ثلاثية الأبعاد دون تعطيل التشغيل أبداً */
+var _splashT0 = Date.now();
+var _splashClosed = false;
+function _splashStatus(msg) {
+  var el = $('sp-status');
+  if (el && msg) el.textContent = msg;
+}
+function hideSplashScreen() {
+  if (_splashClosed) return;
+  _splashClosed = true;
+  var sp = $('jmt-splash');
+  if (!sp) return;
+  var wait = Math.max(0, 1400 - (Date.now() - _splashT0));
+  setTimeout(function () {
+    sp.classList.add('is-done');
+    setTimeout(function () { if (sp && sp.parentNode) sp.remove(); }, 720);
+  }, wait);
+}
+setTimeout(hideSplashScreen, 4200);
+
 /* الإقلاع */
+_splashStatus('جارٍ فتح التخزين المحلي الآمن…');
 IDB.init().then(function () {
   var cachedUser = lsGet('jmt_user_cache', null);
+  _splashStatus('جارٍ استعادة جلستك الدراسية…');
   if (sb) {
     return sb.auth.getSession().then(function (res) {
       var s = res.data && res.data.session;
@@ -65,4 +87,4 @@ IDB.init().then(function () {
   }
   if (cachedUser) return finishAuthSession(cachedUser);
   showAuth();
-});
+}).then(hideSplashScreen).catch(hideSplashScreen);

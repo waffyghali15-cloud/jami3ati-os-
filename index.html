@@ -21,9 +21,53 @@
   <link rel="stylesheet" href="./css/layout.css">
   <link rel="stylesheet" href="./css/components.css">
   <link rel="stylesheet" href="./css/views.css">
+  <link rel="stylesheet" href="./css/fx.css">
 </head>
 <body>
   <div class="app-shell" id="app-shell">
+    <!-- شاشة الإقلاع ثلاثية الأبعاد الفاخرة -->
+    <div id="jmt-splash" role="status" aria-live="polite">
+      <div class="sp-motes" aria-hidden="true"></div>
+      <div class="sp-crest-stage" aria-hidden="true">
+        <div class="sp-crest-halo"></div>
+        <div class="sp-crest-plate">
+          <svg viewBox="0 0 64 64" width="54" height="54" fill="none">
+            <defs>
+              <linearGradient id="sp-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fff4cf"/>
+                <stop offset="50%" stop-color="#e7be6b"/>
+                <stop offset="100%" stop-color="#b8842a"/>
+              </linearGradient>
+              <linearGradient id="sp-sapph" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#7eb8f0" stop-opacity="0.45"/>
+                <stop offset="100%" stop-color="#163f6b" stop-opacity="0.15"/>
+              </linearGradient>
+            </defs>
+            <path d="M12 24L32 13L52 24L32 35L12 24Z" fill="url(#sp-sapph)" stroke="url(#sp-gold)" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M18 28.5V41C18 41 24 46 32 46C40 46 46 41 46 41V28.5" stroke="url(#sp-gold)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M52 24V40" stroke="url(#sp-gold)" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="52" cy="42.5" r="2.6" fill="#f5d896"/>
+            <circle cx="32" cy="24" r="3" fill="#fff4cf" opacity="0.9"/>
+          </svg>
+        </div>
+      </div>
+      <h1 class="sp-title">جامعتي OS</h1>
+      <p class="sp-sub">رفيقك الأكاديمي الذكي</p>
+      <div class="sp-ring-wrap" aria-hidden="true">
+        <svg viewBox="0 0 52 52">
+          <defs>
+            <linearGradient id="sp-ring-g" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#e7be6b"/>
+              <stop offset="100%" stop-color="#6da8e4"/>
+            </linearGradient>
+          </defs>
+          <circle cx="26" cy="26" r="21" stroke="rgba(255,255,255,0.12)" stroke-width="3.5" fill="none"/>
+          <circle cx="26" cy="26" r="21" stroke="url(#sp-ring-g)" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-dasharray="48 92"/>
+        </svg>
+      </div>
+      <div class="sp-status" id="sp-status">جارٍ تهيئة مساحتك الدراسية…</div>
+    </div>
+
     <!-- تنبيهات فورية -->
     <div id="tt" role="status" aria-live="polite"></div>
 

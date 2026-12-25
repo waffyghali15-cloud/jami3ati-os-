@@ -351,11 +351,19 @@ function jmtTtsPreview() {
   var cfg = GeminiTTS.getConfig();
   var sample = 'أهلاً بك في جامعتي. أنا صوت ' + cfg.voice + ' من جيمناي، جاهز لمساعدتك في المذاكرة وشرح المحاضرات بوضوح.';
   if (stEl) stEl.textContent = '⏳ جارٍ توليد عيّنة بصوت ' + cfg.voice + '…';
+  if (typeof ldShow === 'function') ldShow('توليد عيّنة الصوت', 'جارٍ التوليد عبر Gemini بصوت ' + cfg.voice + '…');
+  var _ttsLdTimer = setTimeout(function () { if (typeof ldHide === 'function') ldHide(); }, 12000);
   GeminiTTS.speak(
     sample,
     { model: cfg.model, voice: cfg.voice, styleKey: cfg.styleKey, noCache: true },
-    function () { if (stEl) stEl.textContent = '✅ تم تشغيل صوت ' + cfg.voice + ' (' + cfg.model + ')'; },
+    function () {
+      clearTimeout(_ttsLdTimer);
+      if (typeof ldHide === 'function') ldHide();
+      if (stEl) stEl.textContent = '✅ تم تشغيل صوت ' + cfg.voice + ' (' + cfg.model + ')';
+    },
     function (reason) {
+      clearTimeout(_ttsLdTimer);
+      if (typeof ldHide === 'function') ldHide();
       if (stEl) stEl.textContent = '⚠ تعذّر الاتصال بـ Gemini (' + (reason || '') + ') — تحقق من المفتاح أو VPN أو البوابة';
     }
   );
@@ -438,9 +446,10 @@ function jmtManualSync() {
     toast('⚠ المزامنة السحابية غير متاحة حالياً');
     return;
   }
-  toast('☁️ جارٍ المزامنة السحابية…', 2000);
+  if (typeof ldShow === 'function') ldShow('المزامنة السحابية', 'جارٍ رفع ومزامنة بياناتك مع السحابة…');
   STATE.syncState = 'syncing';
   SyncEngine.pushAll(STATE.user, buildCloudPayload(STATE.data), { force: true }).then(function (r) {
+    if (typeof ldHide === 'function') ldHide();
     if (r && r.ok) {
       STATE.syncState = 'synced';
       toast('تمت المزامنة السحابية بنجاح ✓');
@@ -449,6 +458,7 @@ function jmtManualSync() {
       toast('⚠ تعذّرت المزامنة — تحقق من الاتصال');
     }
   }).catch(function () {
+    if (typeof ldHide === 'function') ldHide();
     STATE.syncState = 'offline';
     toast('⚠ تعذّرت المزامنة — تحقق من الاتصال');
   });
