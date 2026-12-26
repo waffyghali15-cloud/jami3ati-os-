@@ -32,6 +32,16 @@ function norm(s) {
     .replace(/ى/g, 'ي');
 }
 
+function arCount(n, one, two, few, many) {
+  var k = Math.abs(Math.floor(Number(n) || 0));
+  if (k === 0) return '0 ' + (few || many || one);
+  if (k === 1) return one;
+  if (k === 2) return two;
+  var m = k % 100;
+  if (m >= 3 && m <= 10) return k + ' ' + few;
+  return k + ' ' + (many || few || one);
+}
+
 function shuffle(a) {
   a = a.slice();
   for (var i = a.length - 1; i > 0; i--) {
