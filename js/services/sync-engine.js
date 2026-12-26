@@ -132,7 +132,7 @@ var SyncEngine = (function () {
         attendance: d.attendance || {}, studyLog: Array.isArray(d.studyLog) ? d.studyLog.slice(-500) : [],
         errorLog: Array.isArray(d.errorLog) ? d.errorLog.slice(-400) : [],
         comparisons: Array.isArray(d.comparisons) ? d.comparisons.slice(0, 50) : [],
-        deletedIds: d.deletedIds || {}, toolsState: readToolsState(), os: d.os || null, updatedAt: d.updatedAt || Date.now()
+        deletedIds: d.deletedIds || {}, toolsState: readToolsState(), os: (d.os && typeof d.os === 'object') ? d.os : null, updatedAt: d.updatedAt || Date.now()
       },
       updated_at: now
     };

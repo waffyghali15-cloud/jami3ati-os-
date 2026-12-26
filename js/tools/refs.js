@@ -277,9 +277,30 @@ function openImageViewer(blob, title) {
   if ($('img-v-dl')) $('img-v-dl').onclick = function () { downloadBlobFile(blob, title || 'image'); };
 }
 
+function _syncBookMeta(rec, fingerprint) {
+  if (!rec || !rec.id || typeof getData !== 'function') return;
+  try {
+    var d = getData();
+    if (typeof OSKernel !== 'undefined' && OSKernel.migrateDataSchema) OSKernel.migrateDataSchema(d);
+    if (!d.os || typeof d.os !== 'object') return;
+    d.os.bookMeta = d.os.bookMeta || {};
+    var prev = d.os.bookMeta[rec.id] || {};
+    d.os.bookMeta[rec.id] = Object.assign({}, prev, {
+      title: rec.title || prev.title || '',
+      subject: rec.subject || prev.subject || '',
+      totalPages: Number(rec.numPages || rec.pages || prev.totalPages || 0) || 0,
+      teachingMode: rec.teachingMode || rec.studyLangMode || prev.teachingMode || 'ar',
+      hasLocalPdf: !!(rec.pdfId || rec.fk || rec.bookDataKey),
+      fingerprint: fingerprint || rec.fingerprint || prev.fingerprint || '',
+      updatedAt: Date.now()
+    });
+    if (typeof persistData === 'function') persistData();
+  } catch (e) {}
+}
+
 function rfOpen(id) {
   var r = rfsList().find(function (x) { return x.id === id; }); if (!r) return;
-  if (r.bookDataKey && typeof openBookStudio === 'function') { openBookStudio(r.id); return; }
+  if (r.bookDataKey && typeof openBookStudio === 'function') { _syncBookMeta(r); openBookStudio(r.id); return; }
   if (r.fk) {
     IDB.get(r.fk, 'files').then(function (b) {
       if (!b) return toast('الملف غير موجود');
@@ -384,6 +405,21 @@ async function rfSaveBook() {
   ldShow('استخراج وتدقيق وفهرسة الكتاب');
   try {
     var rec = await importFullBook(f, meta, function (pct, msg) { ldSet(pct, msg); });
+    var fp = '';
+    if (typeof OSKernel !== 'undefined' && OSKernel.computeBookFingerprint && f && typeof f.slice === 'function') {
+      try {
+        var hBuf = await f.slice(0, 65536).arrayBuffer();
+        var tBuf = await f.slice(Math.max(0, f.size - 65536), f.size).arrayBuffer();
+        fp = await OSKernel.computeBookFingerprint(f.size, hBuf, tBuf);
+      } catch (fe) {}
+    }
+    if (fp && rec) {
+      rec.fingerprint = fp;
+      var curList = rfsList();
+      curList.forEach(function (item) { if (item && item.id === rec.id) item.fingerprint = fp; });
+      rfsSaveList(curList);
+    }
+    _syncBookMeta(rec, fp);
     ldHide();
     forceCloseOv();
     renderRefsList();

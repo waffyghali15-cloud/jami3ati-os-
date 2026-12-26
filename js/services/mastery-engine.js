@@ -35,6 +35,22 @@ var MasteryEngine = (function () {
     c.mastery = c.attempts ? Math.round(c.mastery * 0.4 + s * 0.6) : s;
     c.attempts = (c.attempts || 0) + 1;
     c.lastTestedAt = c.updatedAt = new Date().toISOString();
+    if (typeof CognitiveEngine !== 'undefined' && CognitiveEngine.recordQuizOutcome) {
+      try {
+        var r = CognitiveEngine.recordQuizOutcome(getData(), {
+          subject: c.subject,
+          conceptId: c.id,
+          title: c.title,
+          weight: Math.max(0.5, +c.importance || 1),
+          correct: s >= 60,
+          responseMs: 6000,
+          wordCount: 8,
+          timed: false,
+          isUnseenVariant: false
+        });
+        if (r && r.metrics) c.mastery = Math.round(r.metrics.readiness * 100);
+      } catch (e) {}
+    }
     persistData();
     return c;
   }
@@ -47,7 +63,14 @@ var MasteryEngine = (function () {
   }
 
   function effectiveMastery(c) {
-    if (!c || !c.mastery) return 0;
+    if (!c) return 0;
+    if (typeof CognitiveEngine !== 'undefined' && CognitiveEngine.getNodeReadiness) {
+      var d = getData();
+      if (d && d.os && d.os.twin && d.os.twin.nodes && d.os.twin.nodes[c.id]) {
+        return Math.round(CognitiveEngine.getNodeReadiness(d, c.id) * 100);
+      }
+    }
+    if (!c.mastery) return 0;
     if (!c.lastTestedAt) return c.mastery;
     var days = Math.max(0, (Date.now() - new Date(c.lastTestedAt).getTime()) / 86400000);
     return Math.round(c.mastery * Math.exp(-days / 14));
