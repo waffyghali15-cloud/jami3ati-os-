@@ -677,7 +677,56 @@
     ST.lessonIdx = Math.max(0, Math.min(Math.max(0, ST.flatLessons.length - 1), Number(rs.lessonIdx || 0)));
 
     openOv('<div id="bst-root" class="bst-wrap"></div>');
+    startBookDwell(bookId, ST.page, rec.subject || ST.meta.title || '');
     renderShell();
+  }
+
+  var _dwell = null;
+  var _dwellTimer = null;
+  var _dwellCleanupFn = null;
+  var _dwellUnregHook = null;
+
+  function stopBookDwell() {
+    if (_dwellTimer) { clearInterval(_dwellTimer); _dwellTimer = null; }
+    if (_dwellCleanupFn) { try { _dwellCleanupFn(); } catch (e) {} _dwellCleanupFn = null; }
+    if (_dwellUnregHook) { try { _dwellUnregHook(); } catch (e) {} _dwellUnregHook = null; }
+    if (_dwell) {
+      try { _dwell.stop(typeof getData === 'function' ? getData() : null); } catch (e) {}
+      _dwell = null;
+    }
+  }
+
+  function startBookDwell(bookId, pageNum, subject) {
+    stopBookDwell();
+    if (typeof CognitiveEngine === 'undefined' || !CognitiveEngine.createActiveDwellTracker) return;
+    _dwell = CognitiveEngine.createActiveDwellTracker();
+    _dwell.start(bookId, pageNum, subject);
+    var onAct = function () { if (_dwell) _dwell.onInteraction(); };
+    var onVis = function () { if (_dwell) _dwell.setHidden(!!document.hidden); };
+    var onBlur = function () { if (_dwell) _dwell.setBlurred(true); };
+    var onFocus = function () { if (_dwell) _dwell.setBlurred(false); };
+    ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(function (evName) {
+      document.addEventListener(evName, onAct, { passive: true });
+    });
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    _dwellCleanupFn = function () {
+      ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(function (evName) {
+        document.removeEventListener(evName, onAct);
+      });
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+    };
+    _dwellTimer = setInterval(function () { if (_dwell) _dwell.tick(); }, 1000);
+    if (typeof registerUnmountHook === 'function') {
+      _dwellUnregHook = registerUnmountHook(stopBookDwell);
+    }
+  }
+
+  function setBookDwellPage(pageNum) {
+    if (_dwell) { try { _dwell.setPage(pageNum); } catch (e) {} }
   }
 
   function renderLangModeBar() {
@@ -1938,12 +1987,13 @@
   }
 
   /* --- الواجهة العامة (Bst*) --- */
-  global.BstClose = function () { stopPodcastNow(); persistResume(); forceCloseOv(); };
+  global.BstClose = function () { stopBookDwell(); stopPodcastNow(); persistResume(); forceCloseOv(); };
   global.BstCloseSheet = function () { var sh = document.getElementById('bst-sheet'); if (sh) sh.style.display = 'none'; };
   global.BstSetMode = function (m) { if (m !== 'study') stopPodcastNow(); ST.mode = m; persistResume(); renderShell(); };
   global.BstJumpPage = function (p) {
     stopPodcastNow();
     ST.page = Math.max(1, Math.min(ST.meta.totalPages || 1, parseInt(p, 10) || 1));
+    setBookDwellPage(ST.page);
     ST.mode = 'read';
     persistResume();
     renderShell();
@@ -1952,6 +2002,7 @@
     var next = Math.max(1, Math.min(ST.meta.totalPages || 1, ST.page + d));
     if (next === ST.page) return;
     ST.page = next;
+    setBookDwellPage(ST.page);
     updateHeaderPage();
     persistResume();
     renderReadView();

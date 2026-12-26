@@ -526,6 +526,7 @@ function jumpQuizRef(lecId, pg, bookId) {
 
 function renderQuizQ() {
   var q = QUIZ.qs[QUIZ.idx], n = QUIZ.qs.length, a = QUIZ.ans[QUIZ.idx], done = a !== undefined;
+  if (!done && QUIZ.qShownIdx !== QUIZ.idx) { QUIZ.qShownIdx = QUIZ.idx; QUIZ.qShownAt = Date.now(); }
   var imp = { 3: 'الأهم', 2: 'مهم', 1: 'محتمل' }[q.imp];
   var verBadge = q.verified
     ? ('<span class="chip ok" style="font-size:10.5px;padding:2px 8px">' + (q.exactQuote ? 'اقتباس حرفي ✓' : 'موثّق ' + (q.matchPct || 100) + '%') + '</span>')
@@ -571,18 +572,45 @@ function renderQuizQ() {
       '<button type="button" class="btn" onclick="if(QUIZ.idx>=QUIZ.qs.length-1)finishQuiz();else{QUIZ.idx++;QUIZ.pendAns=null;renderQuizQ()}">' + (QUIZ.idx >= n - 1 ? 'إنهاء وعرض النتيجة' : 'السؤال التالي') + '</button>' : '');
 }
 
+function _cogRecordQuizAns(q, ansIdx) {
+  if (typeof CognitiveEngine === 'undefined' || !CognitiveEngine.recordQuizOutcome || !q) return;
+  try {
+    var subj = (QUIZ && QUIZ.sub && QUIZ.sub !== 'عشوائي') ? QUIZ.sub : (q.t || q.subject || 'عام');
+    var cid = q.conceptId || q.lecId || (subj + ':' + String(q.lec || q.t || (QUIZ && QUIZ.title) || 'q').slice(0, 40));
+    var wordCount = String(q.q || '').trim().split(/\s+/).filter(Boolean).length;
+    var responseMs = QUIZ && QUIZ.qShownAt ? Math.max(0, Date.now() - QUIZ.qShownAt) : 5000;
+    CognitiveEngine.recordQuizOutcome(getData(), {
+      subject: subj,
+      conceptId: cid,
+      title: q.lec || q.t || subj,
+      lectureId: q.lecId || null,
+      bookId: q.bookId || '',
+      correct: ansIdx === q.a,
+      responseMs: responseMs,
+      wordCount: wordCount,
+      timed: true,
+      isUnseenVariant: !!(q.isUnseenVariant || q.verified || q.src === 'ai'),
+      distractorId: ansIdx !== q.a ? ('opt_' + ansIdx) : null,
+      channel: 'practice'
+    });
+  } catch (e) {}
+}
+
 function pickAns(i) {
   if (!QUIZ || QUIZ.ans[QUIZ.idx] !== undefined) return;
   if (QUIZ.useConf) { QUIZ.pendAns = i; renderQuizQ(); return; }
   QUIZ.ans[QUIZ.idx] = i;
+  _cogRecordQuizAns(QUIZ.qs[QUIZ.idx], i);
   renderQuizQ();
 }
 
 function confirmConf(lvl) {
   if (!QUIZ || QUIZ.pendAns === null || QUIZ.ans[QUIZ.idx] !== undefined) return;
   QUIZ.conf[QUIZ.idx] = lvl;
-  QUIZ.ans[QUIZ.idx] = QUIZ.pendAns;
+  var chosen = QUIZ.pendAns;
+  QUIZ.ans[QUIZ.idx] = chosen;
   QUIZ.pendAns = null;
+  _cogRecordQuizAns(QUIZ.qs[QUIZ.idx], chosen);
   renderQuizQ();
 }
 

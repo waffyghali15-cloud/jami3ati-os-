@@ -464,7 +464,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v83'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v83 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v84'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js') && sw.includes('./js/services/cognitive-engine.js'), 'SW v84 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -951,7 +951,7 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   assert(fs.readFileSync(path.join(root, 'js/views/chats.js'), 'utf8').includes('fxSpin'), 'chats.js missing circular AI indicator');
   const setSrcV78 = fs.readFileSync(path.join(root, 'js/views/settings.js'), 'utf8');
   assert(setSrcV78.includes("ldShow('توليد عيّنة الصوت'") && setSrcV78.includes("ldShow('المزامنة السحابية'"), 'settings.js missing live loader wraps');
-  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v83'"), 'config.js APP_VERSION must be v83');
+  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v84'"), 'config.js APP_VERSION must be v84');
 }
 
 // 4y. v79 Book Reader Deep Overhaul unit checks
@@ -1259,4 +1259,126 @@ await (async () => {
   assert(manifest.background_color === '#070e1b' && manifest.theme_color === '#0d1a30', 'manifest.json colors must match Deep Midnight Observatory splash');
 })();
 
-console.log('PASS 4: All runtime regression, v57–v83 & V10 Batch-1 Chaos/Fuzz tests OK!');
+// 5d. V10 Batch-2 Cognitive Chaos & Fuzz Suite (real imports via createRequire)
+{
+  const OSKernel = require(path.join(root, 'js/core/os-kernel.js'));
+  const CEMod = require(path.join(root, 'js/services/cognitive-engine.js'));
+  const CE = CEMod.createCognitiveEngine({ OSKernel });
+  let passedB2 = 0;
+  function chkB2(cond, msg) {
+    assert(cond, msg);
+    passedB2++;
+  }
+
+  // (1) Anti-NaN, Infinity, division by zero, weight=0, stability=0, daysToExam=-5
+  chkB2(CE.safeDiv(10, 0, -1) === -1 && Number.isFinite(CE.safeDiv(NaN, Infinity, 0)), 'safeDiv failed on 0/NaN/Infinity');
+  chkB2(CE.clamp01(NaN) === 0 && CE.clamp01(Infinity) === 0 && CE.clamp01(-5) === 0 && CE.clamp01(9) === 1, 'clamp01 failed');
+  const chaosState = OSKernel.migrateDataSchema({ exams: [{ subject: 'فيزياء', date: '2026-12-01', done: false }] });
+  chaosState.os.twin = {
+    nodes: {
+      bad: { id: 'bad', subject: 'فيزياء', weight: 0, recallStability: 0, recallReps: 1, transferMastery: NaN, readiness: Infinity, attempts: NaN, bktPL: -Infinity }
+    },
+    calibration: { factor: NaN, history: [], bySubject: {} },
+    predictions: { فيزياء: { calibrated: true, score: NaN, confidenceBand: Infinity, recallScore: NaN, transferScore: -2 } }
+  };
+  CE.sanitizeTwinState(chaosState.os.twin);
+  const jsonCheck = JSON.stringify(chaosState.os.twin);
+  chkB2(!jsonCheck.includes('NaN') && !jsonCheck.includes('Infinity'), `sanitizeTwinState leaked NaN/Infinity: ${jsonCheck}`);
+  const pastPred = CE.predictScore(chaosState, 'فيزياء', { daysToExam: -5, syllabusNodes: [{ id: 's1', weight: 0 }] });
+  chkB2(pastPred.calibrated === false && !Number.isNaN(pastPred.recallScore) && !Number.isNaN(pastPred.transferScore), 'Empty/negative-day prediction produced NaN');
+
+  // (2) Cold start & preventing 100/100 illusion (1 of 10 chapters mastered)
+  const csState = OSKernel.migrateDataSchema({});
+  const coldPred = CE.predictScore(csState, 'كيمياء', { syllabusNodes: Array.from({ length: 10 }, (_, i) => ({ id: 'ch' + i, weight: 1 })) });
+  chkB2(coldPred.calibrated === false && coldPred.score === null && coldPred.label.includes('غير معاير'), `Cold start failed: ${JSON.stringify(coldPred)}`);
+
+  const tenChapters = Array.from({ length: 10 }, (_, i) => ({ id: 'ch' + i, title: 'فصل ' + (i + 1), weight: 1 }));
+  const tNow = Date.parse('2026-12-25T12:00:00Z');
+  for (let i = 0; i < 8; i++) {
+    CE.recordQuizOutcome(csState, { subject: 'كيمياء', conceptId: 'ch0', title: 'فصل 1', weight: 1, correct: true, responseMs: 7000, wordCount: 8, timed: false, isUnseenVariant: true, nowMs: tNow + i * 1000 });
+    CE.recordFsrsReview(csState, { subject: 'كيمياء', conceptId: 'ch0', rating: 4, stability: 30, nowMs: tNow + i * 1000 });
+  }
+  const oneOfTen = CE.predictScore(csState, 'كيمياء', { syllabusNodes: tenChapters, daysToExam: 3, nowMs: tNow + 10000 });
+  chkB2(oneOfTen.calibrated === true && oneOfTen.score < 50 && oneOfTen.score > 10, `1/10 chapter illusion violated: ${JSON.stringify(oneOfTen)}`);
+
+  const boosters = CE.getScoreBoosters(csState, 'كيمياء', 4, { syllabusNodes: tenChapters, nowMs: tNow + 10000 });
+  chkB2(boosters.length === 4 && boosters[0].projectedGain > 0 && boosters[0].summary.includes('+'), `getScoreBoosters failed: ${JSON.stringify(boosters)}`);
+
+  // (3) Recall vs Transfer & 0.85 cap until isUnseenVariant: true
+  const capState = OSKernel.migrateDataSchema({});
+  for (let i = 0; i < 12; i++) {
+    CE.recordFsrsReview(capState, { subject: 'جيولوجيا', conceptId: 'm1', rating: 4, stability: 60, nowMs: tNow + i * 1000 });
+    CE.recordQuizOutcome(capState, { subject: 'جيولوجيا', conceptId: 'm1', correct: true, responseMs: 8000, wordCount: 10, timed: false, isUnseenVariant: false, nowMs: tNow + i * 1000 });
+  }
+  const beforeUnseen = CE.getNodeReadiness(capState, 'm1', tNow + 15000);
+  chkB2(beforeUnseen <= 0.85, `Readiness exceeded 0.85 cap without unseen variant: ${beforeUnseen}`);
+  CE.recordQuizOutcome(capState, { subject: 'جيولوجيا', conceptId: 'm1', correct: true, responseMs: 9000, wordCount: 10, timed: false, isUnseenVariant: true, nowMs: tNow + 20000 });
+  const afterUnseen = CE.getNodeReadiness(capState, 'm1', tNow + 21000);
+  chkB2(afterUnseen > 0.85, `Passing isUnseenVariant:true must lift 0.85 cap: got ${afterUnseen}`);
+
+  // (4) 4-category autopsyMistake + 2-word/2000ms NOT haste
+  const aHaste = CE.autopsyMistake({ wordCount: 20, responseMs: 1200, timed: false, failCount: 1 });
+  chkB2(aHaste.category === 'haste' && aHaste.remedy === 'focus_cue', `Expected haste: ${JSON.stringify(aHaste)}`);
+  const aTwoWord = CE.autopsyMistake({ wordCount: 2, responseMs: 2000, timed: false, failCount: 1 });
+  chkB2(aTwoWord.category !== 'haste', `2-word question in 2000ms must NOT be haste: ${JSON.stringify(aTwoWord)}`);
+  const aPress = CE.autopsyMistake({ wordCount: 5, responseMs: 5000, timed: true, untimedCorrect: 1, failCount: 1 });
+  chkB2(aPress.category === 'pressure_collapse' && aPress.remedy === 'stress_drill', `Expected pressure_collapse: ${JSON.stringify(aPress)}`);
+  const aPrereq = CE.autopsyMistake({
+    wordCount: 5, responseMs: 5000, timed: false, untimedCorrect: 0, failCount: 2,
+    node: { id: 'c_adv', prereqs: ['c_base'], readiness: 0.2 },
+    nodes: { c_base: { id: 'c_base', prereqs: [], readiness: 0.25 } }
+  });
+  chkB2(aPrereq.category === 'prerequisite_gap' && aPrereq.remedy === 'prerequisite_detour' && aPrereq.rootConceptId === 'c_base', `Expected prerequisite_gap: ${JSON.stringify(aPrereq)}`);
+  const aConf = CE.autopsyMistake({ wordCount: 5, responseMs: 5000, timed: false, untimedCorrect: 0, failCount: 1, distractorId: 'opt_2' });
+  chkB2(aConf.category === 'confusion' && aConf.remedy === 'comparison_table', `Expected confusion: ${JSON.stringify(aConf)}`);
+
+  // (5) ActiveDwellTracker (hidden & >25s idle pause) + dual-condition fatigue guard
+  let fakeClock = 100000;
+  const dw = CE.createActiveDwellTracker({ nowMsFn: () => fakeClock });
+  dw.start('bk_1', 3, 'كيمياء', fakeClock);
+  fakeClock += 10000; dw.tick(fakeClock); // +10s active
+  dw.setHidden(true, fakeClock);
+  fakeClock += 60000; dw.tick(fakeClock); // hidden: +0s
+  dw.setHidden(false, fakeClock);
+  dw.onInteraction(fakeClock);
+  for (let s = 0; s < 40; s++) { fakeClock += 1000; dw.tick(fakeClock); } // 1s ticks: stops strictly at 25s idle
+  const dwSnap = dw.stop(OSKernel.migrateDataSchema({}), fakeClock);
+  chkB2(dwSnap.dwellMs === 35000, `Expected dwellMs=35000 (10s active + 25s idle cap, 0s hidden), got ${dwSnap.dwellMs}`);
+
+  const notFatigued = CE.evaluateFatigue({
+    activeSessionMinutes: 8, localHour: 14, highJitter: false,
+    recentMistakes: [
+      { category: 'confusion', wasMastered: false },
+      { category: 'confusion', wasMastered: false },
+      { category: 'confusion', wasMastered: false }
+    ]
+  });
+  chkB2(notFatigued.fatigued === false, '3 mistakes in new hard chapter at min 8 must NOT trigger fatigue');
+  const yesFatigued = CE.evaluateFatigue({
+    activeSessionMinutes: 30, localHour: 15,
+    recentMistakes: [{ category: 'haste', wasMastered: true }]
+  });
+  chkB2(yesFatigued.fatigued === true && yesFatigued.reason === 'haste_on_mastered', `Expected fatigue=true at min 30 with haste on mastered: ${JSON.stringify(yesFatigued)}`);
+
+  // (6) 3-trajectory forecast + earlyWarning + post-exam calibration clamp [0.75, 1.25]
+  const trajState = OSKernel.migrateDataSchema({});
+  const trajNodes = Array.from({ length: 40 }, (_, i) => ({ id: 'u' + i, weight: 1 }));
+  const traj = CE.forecastTrajectories(trajState, 'رياضيات', tNow, { syllabusNodes: trajNodes, daysToExam: 12, dailyMinutes7d: 20, targetDailyMinutes: 60, realisticDailyCap: 60 });
+  chkB2(traj.currentPace && traj.guidedCommitment && traj.earlyWarning === true && traj.dailyDeficitMinutes > 0, `Expected earlyWarning=true with deficit: ${JSON.stringify(traj)}`);
+
+  const calLow = CE.calibrateAfterExam(csState, 'كيمياء', 0, tNow);
+  const calHigh = CE.calibrateAfterExam(csState, 'كيمياء', 100, tNow + 1000);
+  chkB2(calLow.factor >= 0.75 && calLow.factor <= 1.25 && calHigh.factor >= 0.75 && calHigh.factor <= 1.25, `Calibration factor escaped [0.75, 1.25]: low=${calLow.factor} high=${calHigh.factor}`);
+
+  // (7) Asset & version parity + active reader dwell hook + sync-engine stats.os guard
+  chkB2(html.includes('./js/services/cognitive-engine.js') && sw.includes('./js/services/cognitive-engine.js'), 'cognitive-engine.js missing from index.html or sw.js');
+  chkB2(html.indexOf('./js/services/fsrs.js') < html.indexOf('./js/services/cognitive-engine.js') && html.indexOf('./js/services/cognitive-engine.js') < html.indexOf('./js/services/mastery-engine.js'), 'Script load order invalid for cognitive-engine.js');
+  chkB2(fs.readFileSync(path.join(root, 'js/tools/book-reader.js'), 'utf8').includes('createActiveDwellTracker') && fs.readFileSync(path.join(root, 'js/tools/book-reader.js'), 'utf8').includes('registerUnmountHook'), 'Active book-reader.js missing dwell tracker or unmount hook');
+  chkB2(fs.readFileSync(path.join(root, 'js/services/sync-engine.js'), 'utf8').includes('os: (d.os && typeof d.os === \'object\') ? d.os : null'), 'sync-engine.js missing explicit stats.os persistence');
+  chkB2(fs.readFileSync(path.join(root, 'js/tools/refs.js'), 'utf8').includes('_syncBookMeta') && fs.readFileSync(path.join(root, 'js/tools/refs.js'), 'utf8').includes('computeBookFingerprint'), 'refs.js missing bookMeta/fingerprint closure');
+  chkB2(!fs.existsSync(path.join(root, 'js/services/autopilot-os.js')) && !fs.existsSync(path.join(root, 'js/services/mentor-ai.js')) && !fs.existsSync(path.join(root, 'js/tools/stress-arena.js')), 'Batch 3/4 files must not exist in Batch 2');
+
+  console.log(`PASS 5d: V10 Batch-2 Cognitive Chaos & Fuzz Suite (${passedB2}/${passedB2} assertions passed, 0 failed)`);
+}
+
+console.log('PASS 4: All runtime regression, v57–v84, V10 Batch-1 & Batch-2 Chaos/Fuzz tests OK!');
