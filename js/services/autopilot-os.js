@@ -313,7 +313,7 @@
         paretoMode: paretoMode,
         paretoProtectRatio: PARETO_PROTECT_RATIO,
         paretoWarning: paretoMode
-          ? ('الوقت المتاح محدود (' + budget + ' د مقابل ' + Math.round(totalDailyNeeded) + ' د مطلوبة)؛ تم ترتيب المواضيع الأعلى أهمية أولاً.')
+          ? 'الوقت محدود اليوم؛ ركّزنا على الأهم أولاً.'
           : '',
         subjects: rows
       };
@@ -444,46 +444,62 @@
         frozenLowWeight = allC.filter(function (c) { return critical.indexOf(c) < 0; }).map(function (c) { return c.id; });
         var triageErrs = openErrs.filter(function (e) { return e.subject === triageSubj; });
         var hrsLeft = Math.max(1, Math.round(nearestExam.daysToExam * 24));
+        var _ar = function (n, one, two, few, many) {
+          if (K && typeof K.arCount === 'function') return K.arCount(n, one, two, few, many);
+          var k = Math.abs(Math.floor(Number(n) || 0));
+          if (k === 0) return '0 ' + (few || many || one);
+          if (k === 1) return one;
+          if (k === 2) return two;
+          var mm = k % 100;
+          return (mm >= 3 && mm <= 10) ? (k + ' ' + few) : (k + ' ' + (many || few || one));
+        };
         headline = 'مراجعة ما قبل الامتحان · ' + triageSubj;
-        subline = 'متبقٍ قرابة ' + hrsLeft + ' ساعة للامتحان — تم تأجيل المواضيع منخفضة الأهمية للتركيز على المواضيع عالية الوزن والأخطاء المفتوحة فقط.';
+        subline = 'متبقٍ قرابة ' + _ar(hrsLeft, 'ساعة واحدة', 'ساعتين', 'ساعات', 'ساعة') + ' — التركيز الآن على الأهم والأخطاء السابقة.';
         var m1 = Math.max(10, Math.round(totalMin * 0.45));
         var m2 = Math.max(10, totalMin - m1);
         var triageItem = unified.find(function (u) { return u.subject === triageSubj; }) || primaryItem;
         stages = [
-          { key: 'critical_errors', title: 'مراجعة الأخطاء والنقاط الأساسية', minutes: m1, count: triageErrs.length, detail: triageErrs.length ? (triageErrs.length + ' خطأ مفتوح في ' + triageSubj + ' ومراجعة سريعة للنقاط الأساسية.') : 'تثبيت أعلى المفاهيم وزناً امتحانياً.', action: triageErrs.length ? { actionType: 'OPEN_ERROR_LOG', subject: triageSubj, label: 'مراجعة الأخطاء' } : _makeContentAction(triageItem, triageSubj, 1, 5) },
-          { key: 'high_weight', title: 'اختبار سريع للمواضيع عالية الوزن', minutes: m2, frozenCount: frozenLowWeight.length, concepts: critical.slice(0, 4).map(function (c) { return c.title; }), detail: 'تم تأجيل ' + frozenLowWeight.length + ' موضوع منخفض الأهمية مؤقتاً للتركيز على الأهم.', action: { actionType: 'OPEN_TESTS', subject: triageSubj, label: 'اختبار سريع' } }
+          { key: 'critical_errors', title: 'مراجعة الأخطاء والنقاط الأساسية', minutes: m1, count: triageErrs.length, detail: triageErrs.length ? (_ar(triageErrs.length, 'خطأ واحد', 'خطأان', 'أخطاء', 'خطأً') + ' للمراجعة السريعة.') : 'تثبيت أهم المفاهيم الامتحانية.', action: triageErrs.length ? { actionType: 'OPEN_ERROR_LOG', subject: triageSubj, label: 'مراجعة الأخطاء' } : _makeContentAction(triageItem, triageSubj, 1, 5) },
+          { key: 'high_weight', title: 'اختبار سريع للمواضيع عالية الوزن', minutes: m2, frozenCount: frozenLowWeight.length, concepts: critical.slice(0, 4).map(function (c) { return c.title; }), detail: 'تأجيل ' + _ar(frozenLowWeight.length, 'موضوع واحد', 'موضوعين', 'مواضيع', 'موضوعاً') + ' منخفض الأهمية مؤقتاً.', action: { actionType: 'OPEN_TESTS', subject: triageSubj, label: 'اختبار سريع' } }
         ];
       } else if (daysSince >= MICRO_START_GAP_DAYS && hasAnyContent) {
         mode = 'micro_start';
         totalMin = MICRO_START_MIN;
-        /* حساب أثر الانقطاع على العلامة المتوقّعة */
         scoreDecayPts = Math.round(Math.min(28, Math.max(2, (1 - Math.exp(-daysSince / 14)) * 35)) * 10) / 10;
-        headline = 'مراجعة سريعة (3 دقائق)';
-        subline = 'مضى ' + Math.floor(daysSince) + ' أيام على آخر جلسة دراسة؛ الأثر المتوقّع على العلامة نحو −' + scoreDecayPts + ' نقطة. خطوة قصيرة واحدة تحافظ على مستواك.';
+        headline = 'مراجعة سريعة · 3 دقائق';
+        subline = 'مضت ' + Math.floor(daysSince) + ' أيام منذ آخر دراسة؛ خطوة قصيرة تحافظ على مستواك.';
         var msAction = (primaryItem && primaryItem.kind === 'book' && !primaryItem.hasLocalPdf)
           ? baseAction
           : (openErrs.length ? { actionType: 'OPEN_ERROR_LOG', subject: primarySubject, label: 'صحّح خطأً واحداً (3 د)' } : (dueCards.length ? { actionType: 'OPEN_CARDS', subject: primarySubject, limit: 3, label: 'راجع 3 بطاقات (3 د)' } : baseAction));
         stages = [
-          { key: 'micro', title: 'مراجعة سريعة (3 دقائق)', minutes: 3, detail: 'خطوة واحدة هادئة للعودة إلى الدراسة وتثبيت معلوماتك.', action: msAction }
+          { key: 'micro', title: 'مراجعة سريعة (3 دقائق)', minutes: 3, detail: 'خطوة قصيرة لتثبيت معلوماتك.', action: msAction }
         ];
       } else if (!hasAnyContent || (!pred.calibrated && totalObs === 0 && !dueCards.length && !openErrs.length)) {
         mode = 'cold_start';
         totalMin = 10;
-        headline = 'خطة اليوم الدراسية';
+        headline = 'بداية جديدة';
         subline = hasAnyContent
-          ? 'بانتظار معايرة المستوى. ابدأ بأول درس أو 5 أسئلة تمهيدية ليحسب التطبيق تقديرك الدراسي بدقة.'
-          : 'أضف أول كتاب PDF أو محاضرة ليجهّز لك التطبيق خطة دراسة يومية واضحة ومنظّمة.';
+          ? 'ابدأ بأول درس أو 5 أسئلة تمهيدية لتحديد مستواك.'
+          : 'أضف أول كتاب أو محاضرة لتجهيز جلستك اليومية.';
         stages = [
-          { key: 'onboard', title: hasAnyContent ? 'فتح أول درس أو 5 أسئلة تمهيدية' : 'إضافة أول مادة أو محاضرة', minutes: 10, detail: 'خطوة واحدة لتقدير مستواك الحالي وبناء خطتك اليومية.', action: hasAnyContent ? baseAction : { actionType: 'OPEN_ADD_LECTURE', label: 'أضف محاضرة أو كتاباً' } }
+          { key: 'onboard', title: hasAnyContent ? 'فتح أول درس' : 'إضافة أول محاضرة', minutes: 10, detail: 'خطوة واحدة لبدء الدراسة.', action: hasAnyContent ? baseAction : { actionType: 'OPEN_ADD_LECTURE', label: 'أضف محاضرة أو كتاباً' } }
         ];
       } else {
         /* الخطة اليومية القياسية: 3 مراحل + سقف المراجعة الصارم 70/30 (بحد أقصى 40%) */
         mode = 'normal';
+        var _arN = function (n, one, two, few, many) {
+          if (K && typeof K.arCount === 'function') return K.arCount(n, one, two, few, many);
+          var k = Math.abs(Math.floor(Number(n) || 0));
+          if (k === 0) return '0 ' + (few || many || one);
+          if (k === 1) return one;
+          if (k === 2) return two;
+          var mm = k % 100;
+          return (mm >= 3 && mm <= 10) ? (k + ' ' + few) : (k + ' ' + (many || few || one));
+        };
         var reviewDebt = dueCards.length + openErrs.length;
         var rawRevRatio = reviewDebt > 0 ? Math.min(HARD_MAX_REVIEW_RATIO, DEFAULT_REVIEW_RATIO + (reviewDebt > 15 ? 0.08 : 0)) : 0.20;
         var clampedRevRatio = Math.min(HARD_MAX_REVIEW_RATIO, Math.max(0.15, rawRevRatio));
         var s1Min = Math.max(5, Math.floor(totalMin * clampedRevRatio));
-        /* ضمان حتمي ألا تتجاوز المراجعة 40% إطلاقاً */
         if (s1Min > Math.floor(totalMin * HARD_MAX_REVIEW_RATIO)) {
           s1Min = Math.floor(totalMin * HARD_MAX_REVIEW_RATIO);
         }
@@ -507,16 +523,26 @@
         }
         var targetAction = _makeContentAction(primaryItem, primarySubject, pgStart, pgEnd);
 
-        headline = 'خطة اليوم الدراسية' + (primarySubject ? (' · ' + primarySubject) : '');
-        subline = (recalculated ? 'تم إعادة توزيع المتبقي تلقائياً على الأيام القادمة — ' : '') +
-          (plan.paretoMode ? plan.paretoWarning : ('دراسة متوازنة لـ ' + Math.max(1, plan.subjects.length) + ' مادة ضمن ' + totalMin + ' دقيقة.'));
+        var errShown = Math.min(5, openErrs.length);
+        var cardsShown = Math.min(maxReviewCards, dueCards.length);
+        var revParts = [];
+        if (errShown) revParts.push(_arN(errShown, 'خطأ واحد', 'خطأان', 'أخطاء', 'خطأً') + ' للمراجعة');
+        if (cardsShown) revParts.push(_arN(cardsShown, 'بطاقة واحدة', 'بطاقتان', 'بطاقات', 'بطاقة'));
+        if (!revParts.length) revParts.push('مراجعة سريعة');
+
+        var studyShort = targetAction.actionType === 'LINK_LOCAL_PDF_OR_REVIEW'
+          ? ('ربط ملف «' + (targetAction.title || primarySubject) + '»')
+          : (primaryItem ? ('متابعة ' + primaryItem.title) : 'درس اليوم');
+
+        headline = 'جلسة اليوم' + (primarySubject ? (' · ' + primarySubject) : '');
+        subline = (plan.paretoMode ? 'الوقت محدود اليوم؛ ركّزنا على الأهم أولاً.' : (revParts[0] + '، ' + studyShort + '، وتثبيت سريع.'));
 
         stages = [
           {
             key: 'recall_repair',
             title: '1. مراجعة سابقة',
             minutes: s1Min,
-            detail: (openErrs.length ? (Math.min(5, openErrs.length) + ' أخطاء مفتوحة · ') : '') + Math.min(maxReviewCards, dueCards.length) + ' بطاقة مستحقة' + (overflowReviewTags.length ? ' (الفائض مدمج كأسئلة سريعة في الخطوة 3)' : ''),
+            detail: revParts.join(' · '),
             action: openErrs.length ? { actionType: 'OPEN_ERROR_LOG', subject: primarySubject, label: 'مراجعة الأخطاء' } : { actionType: 'OPEN_CARDS', subject: primarySubject, label: 'مراجعة البطاقات' }
           },
           {
@@ -524,15 +550,17 @@
             title: '2. دراسة جديدة',
             minutes: s2Min,
             detail: targetAction.actionType === 'LINK_LOCAL_PDF_OR_REVIEW'
-              ? ('الكتاب «' + (targetAction.title || primarySubject) + '» غير موجود محلياً على هذا الجهاز.')
-              : (primaryItem ? (primaryItem.kind === 'book' ? ('قراءة «' + primaryItem.title + '» ص ' + pgStart + '–' + pgEnd) : ('متابعة «' + primaryItem.title + '»')) : 'جلسة دراسة جديدة'),
+              ? ('اختر ملف «' + (targetAction.title || primarySubject) + '» على هذا الجهاز.')
+              : (primaryItem ? (primaryItem.kind === 'book' ? ('«' + primaryItem.title + '» · ص ' + pgStart + '–' + pgEnd) : ('«' + primaryItem.title + '»')) : 'متابعة الدرس التالي'),
             action: targetAction
           },
           {
             key: 'lock_in',
             title: '3. تثبيت واختبار',
             minutes: s3Min,
-            detail: 'اختبار قصير يمزج الجديد بمفاهيم سابقة متقاربة' + (overflowReviewTags.length ? (' + ' + overflowReviewTags.length + ' سؤال مراجعة سريع') : ''),
+            detail: overflowReviewTags.length
+              ? ('اختبار سريع يضم ' + _arN(overflowReviewTags.length, 'سؤال واحد', 'سؤالان', 'أسئلة', 'سؤالاً'))
+              : 'اختبار قصير لتثبيت ما درست اليوم',
             overflowCount: overflowReviewTags.length,
             action: { actionType: 'OPEN_TESTS', subject: primarySubject, interleaved: true, label: 'اختبار قصير' }
           }

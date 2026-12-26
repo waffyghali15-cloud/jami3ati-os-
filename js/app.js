@@ -24,7 +24,26 @@ function startTickers() {
   }, 400);
 }
 
-/* تسجيل Service Worker لـ PWA (بدون إعادة تحميل قسرية أثناء جلسة نشطة) */
+/* تسجيل Service Worker لـ PWA مع إشعار تحديث واضح دون إعادة تحميل قسرية */
+function _showSwUpdateBanner() {
+  if (document.getElementById('jmt-sw-banner')) return;
+  var bar = document.createElement('div');
+  bar.id = 'jmt-sw-banner';
+  bar.className = 'jmt-sw-banner';
+  bar.setAttribute('role', 'status');
+  bar.innerHTML = '<span>تحديث متاح الآن</span><button type="button" id="jmt-sw-reload">أعد التحميل</button>';
+  document.body.appendChild(bar);
+  var btn = document.getElementById('jmt-sw-reload');
+  if (btn) {
+    btn.onclick = function () {
+      if (typeof OSKernel !== 'undefined' && OSKernel.SessionJournal) {
+        try { OSKernel.SessionJournal.flush(); } catch (e) {}
+      }
+      location.reload();
+    };
+  }
+}
+
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', function () {
     var _hadSw = !!navigator.serviceWorker.controller;
@@ -35,12 +54,20 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       }
       window._jmtSwUpdatePending = true;
       if (typeof STATE !== 'undefined' && STATE.user) {
-        if (typeof toast === 'function') toast('تحديث جديد جاهز — سيُطبّق عند إعادة فتح التطبيق', 4200);
+        _showSwUpdateBanner();
         return;
       }
       location.reload();
     });
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      if (reg.waiting && navigator.serviceWorker.controller) _showSwUpdateBanner();
+      reg.addEventListener('updatefound', function () {
+        var nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', function () {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) _showSwUpdateBanner();
+        });
+      });
       try { reg.update(); } catch (e) {}
       document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'visible') { try { reg.update(); } catch (e) {} }

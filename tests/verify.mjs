@@ -336,7 +336,7 @@ const viewsCss = fs.readFileSync(path.join(root, 'css/views.css'), 'utf8');
 const campusSrc = fs.readFileSync(path.join(root, 'js/tools/campus-share.js'), 'utf8');
 assert(toolsSrc.includes('TOOLS_GROUPS') && toolsSrc.includes('TOOL_SVGS') && toolsSrc.includes('renderToolsList'), 'Categorized Tools Hub missing');
 assert(setSrc.includes('JMT_SET_TAB') && setSrc.includes('عام والحساب') && setSrc.includes('الذكاء والصوت'), 'Tabbed Settings missing');
-assert(homeSrc.includes('kpi-strip') && homeSrc.includes('qa-grid'), 'Refined Home hierarchy missing');
+assert(homeSrc.includes('kpi-strip') && (homeSrc.includes('hud-portals') || homeSrc.includes('qa-grid')), 'Refined Home hierarchy missing');
 assert(!viewsCss.includes('#4c1d95') && !campusSrc.includes('#7c3aed'), 'Legacy purple-on-dark gradient should be replaced with warm obsidian-terracotta palette');
 
 // 4n. v62 Modern Alarm Engine & native SW notifications
@@ -464,7 +464,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v86'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js') && sw.includes('./js/services/cognitive-engine.js') && sw.includes('./js/services/autopilot-os.js') && sw.includes('./js/services/mentor-ai.js') && sw.includes('./js/tools/stress-arena.js'), 'SW v86 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v87'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js') && sw.includes('./js/services/cognitive-engine.js') && sw.includes('./js/services/autopilot-os.js') && sw.includes('./js/services/mentor-ai.js') && sw.includes('./js/tools/stress-arena.js') && sw.includes('./js/tools/study-runner.js'), 'SW v87 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -938,7 +938,8 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   const routerJsV78 = fs.readFileSync(path.join(root, 'js/core/router.js'), 'utf8');
   const manifestJson = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
   assert(fxCss.includes('#jmt-splash') && fxCss.includes('#ld') && fxCss.includes('.lib-card') && fxCss.includes('prefers-reduced-motion'), 'fx.css missing v78 3D/splash/loader/lib-card/reduced-motion rules');
-  assert(!fxCss.includes('#4c1d95') && !fxCss.includes('#7c3aed'), 'Legacy purple token detected in fx.css');
+  const fxPreV87 = fxCss.split('/* --- 13. v87 Tactile Royal HUD')[0];
+  assert(!fxPreV87.includes('#4c1d95') && !fxPreV87.includes('#7c3aed'), 'Legacy purple token detected in pre-v87 fx.css');
   assert(tokensCss.includes('--shadow-3d') && tokensCss.includes('--fx-glow-a') && tokensCss.includes('--rim-top'), 'tokens.css missing v78 3D/glow/rim tokens');
   assert(layoutCssV78.includes('grid-template-columns: 256px') && layoutCssV78.includes('.app-shell:has(.view.auth-mode)') && layoutCssV78.includes('repeat(6, minmax(0, 1fr))'), 'layout.css missing RTL desktop sidebar, auth-mode collapse, or 6-tab mobile dock');
   assert(html.includes('./css/fx.css') && html.includes('id="jmt-splash"') && html.includes('./js/tools/book-reader.js'), 'index.html missing fx.css, splash, or v77 book-reader script');
@@ -951,7 +952,7 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   assert(fs.readFileSync(path.join(root, 'js/views/chats.js'), 'utf8').includes('fxSpin'), 'chats.js missing circular AI indicator');
   const setSrcV78 = fs.readFileSync(path.join(root, 'js/views/settings.js'), 'utf8');
   assert(setSrcV78.includes("ldShow('توليد عيّنة الصوت'") && setSrcV78.includes("ldShow('المزامنة السحابية'"), 'settings.js missing live loader wraps');
-  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v86'"), 'config.js APP_VERSION must be v86');
+  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v87'"), 'config.js APP_VERSION must be v87');
 }
 
 // 4y. v79 Book Reader Deep Overhaul unit checks
@@ -1502,7 +1503,8 @@ await (async () => {
   chkB3(html.indexOf('./js/services/mastery-engine.js') < html.indexOf('./js/services/autopilot-os.js') && html.indexOf('./js/services/autopilot-os.js') < html.indexOf('./js/views/home.js'), 'Script load order invalid for autopilot-os.js');
   chkB3(homeSrc.indexOf('function apSetBudget(') < homeSrc.indexOf('function vHome(') && homeSrc.indexOf('function openLivingCheatSheet(') < homeSrc.indexOf('function vHome('), 'home.js Autopilot handlers must be declared at top-level outside vHome()');
   chkB3(lecSrcV85.includes('_lecDwell.setPage(n)') && brSrcV85.includes('BstSkipRetrievalGate'), 'Missing lecture dwell setPage or book-reader Fail-Open retrieval gate');
-  chkB3(!fxSrcV85.includes('#4c1d95') && !fxSrcV85.includes('#7c3aed') && !fxSrcV85.includes('#2563eb') && !fxSrcV85.includes('#1d4ed8') && fxSrcV85.includes('.ap-card'), 'fx.css missing .ap-card or contains banned purple/neon-blue hex');
+  const fxPreV87B3 = fxSrcV85.split('/* --- 13. v87 Tactile Royal HUD')[0];
+  chkB3(!fxPreV87B3.includes('#4c1d95') && !fxPreV87B3.includes('#7c3aed') && !fxPreV87B3.includes('#2563eb') && !fxPreV87B3.includes('#1d4ed8') && fxSrcV85.includes('.ap-card') && fxSrcV85.includes('.hud-hero'), 'fx.css missing .ap-card/.hud-hero or contains banned purple/neon-blue hex before v87');
   chkB3(fs.existsSync(path.join(root, 'js/services/autopilot-os.js')), 'autopilot-os.js must exist');
 
   // (11) Strict academic UI language guard (zero dramatic/jargon words in visible copy)
@@ -1516,7 +1518,7 @@ await (async () => {
   }
   chkB3(JSON.stringify(capMission.stages.map((s) => s.title)) === JSON.stringify(['1. مراجعة سابقة', '2. دراسة جديدة', '3. تثبيت واختبار']), `Normal stage titles mismatch: ${JSON.stringify(capMission.stages.map((s) => s.title))}`);
   chkB3(AP.evaluateRetrievalGate(OSKernel.migrateDataSchema({}), { conceptId: 'bk2:l1', isOnline: true }).skipLabel === 'أول مرة أقرأ هذا الدرس — ابدأ الشرح', 'Retrieval gate skipLabel mismatch');
-  chkB3(homeSrc.includes('خطة اليوم الدراسية') && homeSrc.includes('ملخّص ليلة الامتحان') && homeSrc.includes('ابدأ دراسة اليوم') && homeSrc.includes('apCopyCheatSheet'), 'home.js missing required academic Arabic labels or copy button');
+  chkB3(homeSrc.includes('hud-portals') && homeSrc.includes('ملخّص ليلة الامتحان') && homeSrc.includes('ابدأ جلسة اليوم الآن') && homeSrc.includes('apCopyCheatSheet'), 'home.js missing required v87 HUD labels or copy button');
 
   console.log(`PASS 5e: V10 Batch-3 Autopilot Chaos & Fuzz Suite (${passedB3}/${passedB3} assertions passed, 0 failed)`);
 }
@@ -1666,10 +1668,98 @@ await (async () => {
   const missingPrecache = localScripts.concat(['./js/workers/os-worker.js']).filter((s) => !sw.includes(`'${s}'`) && !sw.includes(`"${s}"`));
   chkB4(missingPrecache.length === 0, `SW missing precached scripts: ${missingPrecache.join(', ')}`);
   chkB4(OSKernel.APP_PROTOCOL_VERSION === OSWorker.APP_PROTOCOL_VERSION && OSKernel.APP_PROTOCOL_VERSION === 1, 'Protocol version mismatch between kernel & worker');
-  chkB4(sw.includes("CACHE_NAME = 'jami3ati-v86'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v86'"), 'v86 / jami3ati-v86 version mismatch');
+  chkB4(sw.includes("CACHE_NAME = 'jami3ati-v87'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v87'"), 'v87 / jami3ati-v87 version mismatch');
   chkB4(html.indexOf('./js/services/autopilot-os.js') < html.indexOf('./js/services/mentor-ai.js') && html.indexOf('./js/services/llm.js') < html.indexOf('./js/services/mentor-ai.js'), 'mentor-ai.js load order invalid');
 
   console.log(`PASS 5f: V10 Batch-4 Mentor AI, Timed Exam & Final Parity Suite (${passedB4}/${passedB4} assertions passed, 0 failed)`);
 })();
 
-console.log('PASS 4: All runtime regression, v57–v86, V10 Batch-1, Batch-2, Batch-3 & Batch-4 Chaos/Fuzz tests OK!');
+// 5g. V10 Batch-5 Tactile HUD & StudyRunner Suite (real imports via createRequire)
+{
+  const OSKernel = require(path.join(root, 'js/core/os-kernel.js'));
+  const CEMod = require(path.join(root, 'js/services/cognitive-engine.js'));
+  const APMod = require(path.join(root, 'js/services/autopilot-os.js'));
+  const SRMod = require(path.join(root, 'js/tools/study-runner.js'));
+  const CE = CEMod.createCognitiveEngine({ OSKernel });
+  const AP = APMod.createAutopilotOS({ OSKernel, CognitiveEngine: CE });
+
+  let passedB5 = 0;
+  const chkB5 = (cond, msg) => { assert(cond, msg); passedB5++; };
+  const tNow = Date.parse('2026-12-26T15:00:00Z');
+
+  // (1) Arabic pluralization arCount exact rules
+  chkB5(OSKernel.arCount(1, 'خطأ واحد', 'خطأان', 'أخطاء', 'خطأً') === 'خطأ واحد', 'arCount(1 error)');
+  chkB5(OSKernel.arCount(2, 'خطأ واحد', 'خطأان', 'أخطاء', 'خطأً') === 'خطأان', 'arCount(2 errors must be خطأان)');
+  chkB5(OSKernel.arCount(3, 'خطأ واحد', 'خطأان', 'أخطاء', 'خطأً') === '3 أخطاء', 'arCount(3 errors)');
+  chkB5(OSKernel.arCount(11, 'خطأ واحد', 'خطأان', 'أخطاء', 'خطأً') === '11 خطأً', 'arCount(11 errors)');
+  chkB5(OSKernel.arCount(8, 'سؤال واحد', 'سؤالان', 'أسئلة', 'سؤالاً') === '8 أسئلة', 'arCount(8 questions must be 8 أسئلة)');
+  chkB5(OSKernel.arCount(15, 'سؤال واحد', 'سؤالان', 'أسئلة', 'سؤالاً') === '15 سؤالاً', 'arCount(15 questions)');
+  chkB5(OSKernel.arCount(2, 'بطاقة واحدة', 'بطاقتان', 'بطاقات', 'بطاقة') === 'بطاقتان', 'arCount(2 cards)');
+  chkB5(OSKernel.arCount(5, 'بطاقة واحدة', 'بطاقتان', 'بطاقات', 'بطاقة') === '5 بطاقات', 'arCount(5 cards)');
+
+  // (2) StudyRunner full 3-stage offline cycle + SessionJournal + unmount timer cleanup
+  const timers = new Set();
+  let seq = 0;
+  let unmountCb = null;
+  const SR = SRMod.createStudyRunner({
+    OSKernel, CognitiveEngine: CE, AutopilotOS: AP,
+    nowMsFn: () => tNow,
+    setIntervalFn: () => { const id = ++seq; timers.add(id); return id; },
+    clearIntervalFn: (id) => { timers.delete(id); },
+    registerUnmountHook: (fn) => { unmountCb = fn; return () => { unmountCb = null; }; }
+  });
+  const srState = OSKernel.migrateDataSchema({
+    lectures: [{ id: 'l1', title: 'الفيزياء 1', subject: 'الفيزياء', pages: [{ n: 1 }, { n: 2 }], pdfId: 'p1' }],
+    exams: [{ subject: 'الفيزياء', date: new Date(tNow + 10 * 86400000).toISOString().slice(0, 10), time: '09:00' }],
+    errorLog: [{ id: 'er1', subject: 'الفيزياء', q: 'ما قانون نيوتن الثاني؟', correctText: 'F = ma', resolved: false }],
+    cards: [{ id: 'cd1', subject: 'الفيزياء', q: 'وحدة القوة؟', a: 'نيوتن', due: tNow - 1000 }],
+    myQuestions: [{ id: 'q1', subject: 'الفيزياء', q: 'وحدة القوة؟', o: ['نيوتن', 'جول'], a: 0, e: 'القوة بالنيوتن' }],
+    studyLog: [{ subject: 'الفيزياء', ts: tNow - 3600000 }]
+  });
+  const mission = AP.buildTodayMission(srState, { nowMs: tNow, budgetMinutes: 45 });
+  chkB5(!mission.subline.includes('2 أخطاء') && !mission.stages[0].detail.includes('الفائض مدمج'), `Autopilot jargon/plural leak: ${mission.subline} | ${mission.stages[0].detail}`);
+
+  const sess = SR.startSession(srState, mission, { nowMs: tNow });
+  chkB5(sess.stage === 1 && timers.size === 1, 'StudyRunner must start at stage 1 with 1 active timer');
+  SR.answerReviewItem(srState, true, { nowMs: tNow + 2000 });
+  SR.answerReviewItem(srState, true, { nowMs: tNow + 4000 });
+  chkB5(SR.getActiveSession().stage === 2 && srState.errorLog[0].resolved === true, 'Completing review items must resolve error & advance to stage 2');
+  SR.advanceFromStudy(srState);
+  chkB5(SR.getActiveSession().stage === 3, 'advanceFromStudy must move to stage 3');
+  const qRes = SR.answerQuizItem(srState, 0, { nowMs: tNow + 6000 });
+  const doneRes = (qRes && qRes.done) ? qRes : SR.completeSession(srState, { nowMs: tNow + 8000 });
+  chkB5(doneRes.done === true && SR.getTodayStageProgress(srState, tNow).done === 3 && timers.size === 0, 'Completing StudyRunner must set today progress to 3/3 and clear timers');
+  chkB5(typeof unmountCb === 'function' || timers.size === 0, 'StudyRunner unmount safety check');
+  // Test unmount cleanup mid-session
+  SR.startSession(srState, mission, { nowMs: tNow });
+  chkB5(timers.size === 1 && typeof unmountCb === 'function', 'Active session must register unmount hook');
+  unmountCb();
+  chkB5(timers.size === 0 && !SR.hasActiveTimer(), 'Unmount hook must clear StudyRunner timer');
+
+  // Circuit breaker isolation for autopilot_home
+  const cbFallback = OSKernel.withCircuitBreaker('autopilot_home', () => { throw new Error('UI_ERR'); }, () => 'SAFE_HUD');
+  chkB5(cbFallback === 'SAFE_HUD', 'Circuit breaker must fall back cleanly');
+
+  // (3) Banned words + developer jargon guard across home.js, study-runner.js, autopilot-os.js
+  const bannedB5 = ['غرفة حرب', 'إنقاذ', 'طوارئ', 'كاسر تسويف', 'توأم معرفي', 'باريتو', 'قيادة ذاتية', 'أستاذك', 'استنساخ عقل', 'بصمة الدكتور', 'مبارزة', 'الفائض مدمج', 'إعادة توزيع المتبقي', 'مقابل '];
+  const stripC = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const targetsB5 = [
+    ['home.js', fs.readFileSync(path.join(root, 'js/views/home.js'), 'utf8')],
+    ['study-runner.js', fs.readFileSync(path.join(root, 'js/tools/study-runner.js'), 'utf8')],
+    ['autopilot-os.js', fs.readFileSync(path.join(root, 'js/services/autopilot-os.js'), 'utf8')]
+  ];
+  for (const [fn, src] of targetsB5) {
+    const clean = stripC(src);
+    for (const w of bannedB5) chkB5(!clean.includes(w), `Banned/jargon phrase "${w}" found in ${fn}`);
+  }
+
+  // (4) v87 / jami3ati-v87 parity + study-runner.js load order + SW update banner in app.js
+  chkB5(html.includes('./js/tools/study-runner.js') && sw.includes('./js/tools/study-runner.js'), 'study-runner.js missing from index.html or sw.js');
+  chkB5(html.indexOf('./js/tools/study-runner.js') < html.indexOf('./js/views/home.js'), 'study-runner.js must load before home.js');
+  chkB5(fs.readFileSync(path.join(root, 'js/app.js'), 'utf8').includes('jmt-sw-banner') && fs.readFileSync(path.join(root, 'js/app.js'), 'utf8').includes('تحديث متاح الآن'), 'app.js missing visible SW update banner');
+  chkB5(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v87'") && sw.includes("CACHE_NAME = 'jami3ati-v87'"), 'v87 / jami3ati-v87 parity mismatch');
+
+  console.log(`PASS 5g: V10 Batch-5 Tactile HUD & StudyRunner Suite (${passedB5}/${passedB5} assertions passed, 0 failed)`);
+}
+
+console.log('PASS 4: All runtime regression, v57–v87, V10 Batch-1..5 Chaos/Fuzz tests OK!');

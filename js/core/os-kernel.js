@@ -1129,8 +1129,19 @@
     return true;
   }
 
+  function arCount(n, one, two, few, many) {
+    var k = Math.abs(Math.floor(Number(n) || 0));
+    if (k === 0) return '0 ' + (few || many || one);
+    if (k === 1) return one;
+    if (k === 2) return two;
+    var m = k % 100;
+    if (m >= 3 && m <= 10) return k + ' ' + few;
+    return k + ' ' + (many || few || one);
+  }
+
   return {
     APP_PROTOCOL_VERSION: APP_PROTOCOL_VERSION,
+    arCount: arCount,
     migrateDataSchema: migrateDataSchema,
     createEmptyOsState: createEmptyOsState,
     setCurrentUser: setCurrentUser,
