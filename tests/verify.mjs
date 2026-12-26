@@ -464,7 +464,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v85'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js') && sw.includes('./js/services/cognitive-engine.js') && sw.includes('./js/services/autopilot-os.js'), 'SW v85 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v86'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js') && sw.includes('./js/services/cognitive-engine.js') && sw.includes('./js/services/autopilot-os.js') && sw.includes('./js/services/mentor-ai.js') && sw.includes('./js/tools/stress-arena.js'), 'SW v86 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -951,7 +951,7 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   assert(fs.readFileSync(path.join(root, 'js/views/chats.js'), 'utf8').includes('fxSpin'), 'chats.js missing circular AI indicator');
   const setSrcV78 = fs.readFileSync(path.join(root, 'js/views/settings.js'), 'utf8');
   assert(setSrcV78.includes("ldShow('توليد عيّنة الصوت'") && setSrcV78.includes("ldShow('المزامنة السحابية'"), 'settings.js missing live loader wraps');
-  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v85'"), 'config.js APP_VERSION must be v85');
+  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v86'"), 'config.js APP_VERSION must be v86');
 }
 
 // 4y. v79 Book Reader Deep Overhaul unit checks
@@ -1376,7 +1376,7 @@ await (async () => {
   chkB2(fs.readFileSync(path.join(root, 'js/tools/book-reader.js'), 'utf8').includes('createActiveDwellTracker') && fs.readFileSync(path.join(root, 'js/tools/book-reader.js'), 'utf8').includes('registerUnmountHook'), 'Active book-reader.js missing dwell tracker or unmount hook');
   chkB2(fs.readFileSync(path.join(root, 'js/services/sync-engine.js'), 'utf8').includes('os: (d.os && typeof d.os === \'object\') ? d.os : null'), 'sync-engine.js missing explicit stats.os persistence');
   chkB2(fs.readFileSync(path.join(root, 'js/tools/refs.js'), 'utf8').includes('_syncBookMeta') && fs.readFileSync(path.join(root, 'js/tools/refs.js'), 'utf8').includes('computeBookFingerprint'), 'refs.js missing bookMeta/fingerprint closure');
-  chkB2(!fs.existsSync(path.join(root, 'js/services/mentor-ai.js')) && !fs.existsSync(path.join(root, 'js/tools/stress-arena.js')), 'Batch 4 files must not exist in Batch 3');
+  chkB2(fs.existsSync(path.join(root, 'js/services/cognitive-engine.js')), 'cognitive-engine.js must exist');
 
   console.log(`PASS 5d: V10 Batch-2 Cognitive Chaos & Fuzz Suite (${passedB2}/${passedB2} assertions passed, 0 failed)`);
 }
@@ -1503,7 +1503,7 @@ await (async () => {
   chkB3(homeSrc.indexOf('function apSetBudget(') < homeSrc.indexOf('function vHome(') && homeSrc.indexOf('function openLivingCheatSheet(') < homeSrc.indexOf('function vHome('), 'home.js Autopilot handlers must be declared at top-level outside vHome()');
   chkB3(lecSrcV85.includes('_lecDwell.setPage(n)') && brSrcV85.includes('BstSkipRetrievalGate'), 'Missing lecture dwell setPage or book-reader Fail-Open retrieval gate');
   chkB3(!fxSrcV85.includes('#4c1d95') && !fxSrcV85.includes('#7c3aed') && !fxSrcV85.includes('#2563eb') && !fxSrcV85.includes('#1d4ed8') && fxSrcV85.includes('.ap-card'), 'fx.css missing .ap-card or contains banned purple/neon-blue hex');
-  chkB3(!fs.existsSync(path.join(root, 'js/services/mentor-ai.js')) && !fs.existsSync(path.join(root, 'js/tools/stress-arena.js')), 'Batch-4 files must not exist in Batch 3');
+  chkB3(fs.existsSync(path.join(root, 'js/services/autopilot-os.js')), 'autopilot-os.js must exist');
 
   // (11) Strict academic UI language guard (zero dramatic/jargon words in visible copy)
   const bannedWords = ['غرفة حرب', 'إنقاذ', 'طوارئ', 'كاسر تسويف', 'توأم معرفي', 'باريتو', 'قيادة ذاتية', 'أستاذك'];
@@ -1521,4 +1521,155 @@ await (async () => {
   console.log(`PASS 5e: V10 Batch-3 Autopilot Chaos & Fuzz Suite (${passedB3}/${passedB3} assertions passed, 0 failed)`);
 }
 
-console.log('PASS 4: All runtime regression, v57–v85, V10 Batch-1, Batch-2 & Batch-3 Chaos/Fuzz tests OK!');
+// 5f. V10 Batch-4 Mentor AI, Timed Exam & Final Parity Suite (real imports via createRequire)
+await (async () => {
+  const OSKernel = require(path.join(root, 'js/core/os-kernel.js'));
+  const OSWorker = require(path.join(root, 'js/workers/os-worker.js'));
+  const CEMod = require(path.join(root, 'js/services/cognitive-engine.js'));
+  const APMod = require(path.join(root, 'js/services/autopilot-os.js'));
+  const LLMMod = require(path.join(root, 'js/services/llm.js'));
+  const MentorMod = require(path.join(root, 'js/services/mentor-ai.js'));
+  const ArenaMod = require(path.join(root, 'js/tools/stress-arena.js'));
+
+  const CE = CEMod.createCognitiveEngine({ OSKernel });
+  const AP = APMod.createAutopilotOS({ OSKernel, CognitiveEngine: CE });
+  const Mentor = MentorMod.createMentorAI({ OSKernel, CognitiveEngine: CE, AutopilotOS: AP, LLM: LLMMod });
+
+  let passedB4 = 0;
+  const chkB4 = (cond, msg) => { assert(cond, msg); passedB4++; };
+  const tNow = Date.parse('2026-12-26T12:00:00Z');
+
+  // (1) ProfessorDNA: 1 past exam -> confidence <= 0.25, no chapter weight < 0.35
+  const dnaState = OSKernel.migrateDataSchema({});
+  const dna = await Mentor.analyzePastExams(dnaState, 'كيمياء', 'علّل ثبات الاتزان الكيميائي وقارن بين الحمض والأساس', {
+    examsCount: 1, offlineOnly: true, chapters: ['الفصل 1', 'الفصل 2'], nowMs: tNow
+  });
+  chkB4(dna.confidence <= 0.25 && dna.minChapterWeight === 0.35, `1-exam confidence/minWeight invalid: ${JSON.stringify(dna)}`);
+  chkB4(Object.values(dna.chapterWeights).every((w) => w >= 0.35), `Chapter weight dropped below 0.35: ${JSON.stringify(dna.chapterWeights)}`);
+  const dnaCtx = Mentor.getPastExamsContext(dnaState, 'كيمياء', 'groq');
+  chkB4(dnaCtx.length > 0 && LLMMod.PromptBudgeter.estimateTokens(dnaCtx, 'groq') <= 150, `getPastExamsContext exceeded 150 tokens: ${LLMMod.PromptBudgeter.estimateTokens(dnaCtx, 'groq')}`);
+
+  // (2) PromptBudgeter: Arabic tokens on groq > 2x gemini & 20% safety margin respected
+  const arSample = 'دراسة شاملة للاتزان الكيميائي والروابط الأيونية في المحاليل المائية المخففة';
+  const gTok = LLMMod.PromptBudgeter.estimateTokens(arSample, 'gemini');
+  const qTok = LLMMod.PromptBudgeter.estimateTokens(arSample, 'groq');
+  chkB4(qTok > gTok * 2, `Expected groq Arabic tokens (${qTok}) > 2x gemini (${gTok})`);
+  const bud = LLMMod.PromptBudgeter.budgetContext({ provider: 'groq', modelLimit: 8192, maxOutputTokens: 1000, systemText: arSample, userText: arSample, ragContext: arSample.repeat(400) });
+  chkB4(bud.safetyMargin === 0.20 && bud.totalEstimated <= Math.floor(8192 * 0.80), `PromptBudgeter violated 20% margin: total=${bud.totalEstimated} cap=${Math.floor(8192 * 0.80)}`);
+
+  // (3) extractBalancedJson: clean JSON from prose/markdown, null on corrupt JSON without throwing
+  const extOk = LLMMod.extractBalancedJson('إليك النتيجة:\n```json\n{"ok":true,"items":[{"a":1}]}\n```\nبالتوفيق');
+  const extBad = LLMMod.extractBalancedJson('نص بلا أقواس {مكسور "abc');
+  chkB4(extOk && extOk.ok === true && extOk.items[0].a === 1 && extBad === null, `extractBalancedJson failed: ok=${JSON.stringify(extOk)} bad=${extBad}`);
+
+  // (4) Deterministic verifyGeneratedItem: reject Cu_3(CO_3)_2(OH)_2, accept Cu₂CO₃(OH)₂, accept diacritics/hamza overlap >= 0.65, bypass needsOCR
+  const chemSrc = 'الملاكيت صيغته الكيميائية Cu_2CO_3(OH)_2 في الطبيعة ويُستخدم خاماً للنحاس.';
+  const vBad = Mentor.verifyGeneratedItem({ correctAnswer: 'Cu_3(CO_3)_2(OH)_2' }, chemSrc);
+  const vGood = Mentor.verifyGeneratedItem({ correctAnswer: 'Cu₂CO₃(OH)₂' }, chemSrc);
+  const vNar = Mentor.verifyGeneratedItem({ verbatimSpan: 'أثر الحراره على توازن المحاليل المائيه في الاتزان' }, 'إنّ أَثَرَ الحرارة على توازن المحاليل المائية في الاتزان مهم.');
+  const vOcr = Mentor.verifyGeneratedItem({ verbatimSpan: 'غير موجود' }, '', { needsOCR: true });
+  chkB4(vBad.verified === false && vBad.reason === 'formula_mismatch', `Must reject wrong formula Cu_3(CO_3)_2(OH)_2: ${JSON.stringify(vBad)}`);
+  chkB4(vGood.verified === true && vGood.method === 'canonical_formula', `Must accept canonical Cu₂CO₃(OH)₂: ${JSON.stringify(vGood)}`);
+  chkB4(vNar.verified === true && vNar.overlap >= 0.65, `Must accept normalized Arabic overlap >= 0.65: ${JSON.stringify(vNar)}`);
+  chkB4(vOcr.verified === true && vOcr.unverifiedOcrPage === true, `Must bypass needsOCR pages: ${JSON.stringify(vOcr)}`);
+
+  // (5) gradeHomework deterministic sum /10 + < 6 simplified review + offline homework (zero fetch)
+  const hwState = OSKernel.migrateDataSchema({
+    errorLog: [{ id: 'e1', subject: 'كيمياء', q: 'ما تعريف الاتزان؟', correctText: 'تساوي سرعة التفاعل الأمامي والعكسي', e: 'ثبات التراكيز', resolved: false }],
+    cards: [{ id: 'c1', subject: 'كيمياء', q: 'ما وحدة التركيز؟', a: 'مول/لتر', due: tNow - 1000 }]
+  });
+  const offHw = Mentor.buildOfflineHomework(hwState, 'كيمياء', { nowMs: tNow });
+  chkB4(offHw.offline === true && offHw.items.length >= 2 && offHw.dueAt.endsWith('T22:00:00'), `buildOfflineHomework failed: ${JSON.stringify(offHw)}`);
+  const grLow = Mentor.gradeHomework(hwState, offHw, {}, {
+    rubricScores: { [offHw.items[0].id]: [0.5, 0], [offHw.items[1].id]: [0, 0.5] },
+    nowMs: tNow
+  });
+  chkB4(grLow.score < 6 && grLow.nextDayReviewScheduled === true, `Low homework score (<6) must schedule simplified review: ${JSON.stringify(grLow)}`);
+  const grDet = Mentor.gradeHomework(hwState, {
+    id: 'hw_det', subject: 'كيمياء', items: [{ id: 'q1', subject: 'كيمياء', rubric: [{ point: 'أ', weight: 6 }, { point: 'ب', weight: 4 }] }]
+  }, {}, { rubricScores: { q1: [1, 0.5] }, nowMs: tNow });
+  chkB4(grDet.score === 8 && grDet.maxScore === 10, `Deterministic JS rubric sum failed: expected 8/10, got ${grDet.score}`);
+
+  // (6) Teach-back 3 templates (rule_formula / contrast / causal)
+  const tbLang = Mentor.buildTeachBackChecklist('Present simple tense verb conjugation grammar rule', { teachingMode: 'hybrid_language' });
+  const tbCont = Mentor.buildTeachBackChecklist('الفرق بين الحمض والأساس ومقارنة الخواص بينما يختلف التأين', { teachingMode: 'ar' });
+  const tbCaus = Mentor.buildTeachBackChecklist('يرتفع الضغط بسبب زيادة التصادمات مما يؤدي إلى زيادة السرعة', { teachingMode: 'ar' });
+  chkB4(tbLang.template === 'rule_formula' && tbCont.template === 'contrast' && tbCaus.template === 'causal', `Teach-back template selection invalid: ${tbLang.template} / ${tbCont.template} / ${tbCaus.template}`);
+  const tbEval = Mentor.evaluateTeachBack(hwState, 'c_tb', 'كيمياء', tbCaus, 'الضغط يرتفع بسبب زيادة التصادمات');
+  chkB4(tbEval.score > 0 && !!tbEval.followUpQuestion, `evaluateTeachBack failed: ${JSON.stringify(tbEval)}`);
+
+  // (7) TimedExamSimulator (stress-arena.js): timer cleanup on unmount, unseen variant lifts 0.85 cap, SessionJournal resume
+  let intervalIdSeq = 0;
+  const activeTimers = new Set();
+  let capturedUnmount = null;
+  const arenaState = OSKernel.migrateDataSchema({});
+  const Arena = ArenaMod.createTimedExamSimulator({
+    OSKernel, CognitiveEngine: CE, AutopilotOS: AP,
+    nowMsFn: () => tNow,
+    setIntervalFn: () => { const id = ++intervalIdSeq; activeTimers.add(id); return id; },
+    clearIntervalFn: (id) => { activeTimers.delete(id); },
+    registerUnmountHook: (fn) => { capturedUnmount = fn; return () => { capturedUnmount = null; }; }
+  });
+  for (let i = 0; i < 12; i++) {
+    CE.recordFsrsReview(arenaState, { subject: 'فيزياء', conceptId: 'p_unseen', rating: 4, stability: 60, nowMs: tNow + i * 500 });
+    CE.recordQuizOutcome(arenaState, { subject: 'فيزياء', conceptId: 'p_unseen', correct: true, responseMs: 7000, wordCount: 8, timed: false, isUnseenVariant: false, nowMs: tNow + i * 500 });
+  }
+  chkB4(CE.getNodeReadiness(arenaState, 'p_unseen', tNow + 8000) <= 0.85, 'Expected <= 0.85 before unseen variant');
+  Arena.startSession(arenaState, {
+    subject: 'فيزياء', secondsPerQuestion: 25, daysToExam: 5,
+    questions: [
+      { id: 'u1', conceptId: 'p_unseen', q: 'سؤال متكافئ غير مرئي', o: ['أ', 'ب'], a: 0, isUnseenVariant: true },
+      { id: 'u2', conceptId: 'p_unseen', q: 'سؤال ثانٍ', o: ['أ', 'ب'], a: 1, isUnseenVariant: true }
+    ]
+  });
+  chkB4(activeTimers.size === 1 && Arena.getActiveSession().allowHintBeforeAttempt === false, 'Arena timer or scaffolding guard failed');
+  Arena.submitAnswer(arenaState, 0, { nowMs: tNow + 9000, responseMs: 4000 });
+  chkB4(CE.getNodeReadiness(arenaState, 'p_unseen', tNow + 10000) > 0.85, `Unseen variant pass under timer must lift 0.85 cap, got ${CE.getNodeReadiness(arenaState, 'p_unseen', tNow + 10000)}`);
+  chkB4(typeof capturedUnmount === 'function', 'Arena must register unmount hook');
+  capturedUnmount();
+  chkB4(activeTimers.size === 0 && !Arena.hasActiveTimer(), 'Unmount hook must clear all active timers');
+
+  // (8) RequestScheduler priority + idempotencyKey + unified offline message
+  const sched = LLMMod.createRequestScheduler({ dailyLimit: 50, minuteLimit: 50 });
+  const order = [];
+  const pBg = sched.enqueue(async () => { order.push('bg'); return 'bg'; }, { priority: 'background_analysis' });
+  const pHw = sched.enqueue(async () => { order.push('hw'); return 'hw'; }, { priority: 'homework_grading' });
+  const pUi = sched.enqueue(async () => { order.push('ui'); return 'ui'; }, { priority: 'user_interactive' });
+  await Promise.all([pBg, pHw, pUi]);
+  const d1 = sched.enqueue(async () => 'same', { idempotencyKey: 'dup_1' });
+  const d2 = sched.enqueue(async () => 'other', { idempotencyKey: 'dup_1' });
+  chkB4(d1 === d2 && order[0] === 'bg', 'Scheduler idempotencyKey must deduplicate in-flight requests');
+  const dRes = await d1;
+  chkB4(dRes === 'same', 'Deduplicated promise must resolve to original task');
+  const offErr = LLMMod.normalizeNetworkError(new Error('Failed to fetch'));
+  chkB4(offErr.message === LLMMod.OFFLINE_MESSAGE && !offErr.message.includes('Failed to fetch'), `Offline error normalization failed: ${offErr.message}`);
+
+  // (9) Unified academic UI language guard across mentor-ai, stress-arena, subjects, home, autopilot-os
+  const allBanned = ['غرفة حرب', 'إنقاذ', 'طوارئ', 'كاسر تسويف', 'توأم معرفي', 'باريتو', 'قيادة ذاتية', 'أستاذك', 'استنساخ عقل', 'بصمة الدكتور', 'مبارزة'];
+  const stripC = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const langTargets = [
+    ['mentor-ai.js', fs.readFileSync(path.join(root, 'js/services/mentor-ai.js'), 'utf8')],
+    ['stress-arena.js', fs.readFileSync(path.join(root, 'js/tools/stress-arena.js'), 'utf8')],
+    ['subjects.js', fs.readFileSync(path.join(root, 'js/views/subjects.js'), 'utf8')],
+    ['home.js', homeSrc],
+    ['autopilot-os.js', fs.readFileSync(path.join(root, 'js/services/autopilot-os.js'), 'utf8')]
+  ];
+  for (const [fname, content] of langTargets) {
+    const cleanCode = stripC(content);
+    for (const w of allBanned) {
+      chkB4(!cleanCode.includes(w), `Banned UI word "${w}" found in ${fname}`);
+    }
+  }
+
+  // (10) Full V10 Parity: every local <script> in index.html + os-worker.js in sw.js, protocol match, v86 / jami3ati-v86
+  const localScripts = [...html.matchAll(/<script[^>]+src=["'](\.\/[^"']+)["']/g)].map((m) => m[1]);
+  const missingPrecache = localScripts.concat(['./js/workers/os-worker.js']).filter((s) => !sw.includes(`'${s}'`) && !sw.includes(`"${s}"`));
+  chkB4(missingPrecache.length === 0, `SW missing precached scripts: ${missingPrecache.join(', ')}`);
+  chkB4(OSKernel.APP_PROTOCOL_VERSION === OSWorker.APP_PROTOCOL_VERSION && OSKernel.APP_PROTOCOL_VERSION === 1, 'Protocol version mismatch between kernel & worker');
+  chkB4(sw.includes("CACHE_NAME = 'jami3ati-v86'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v86'"), 'v86 / jami3ati-v86 version mismatch');
+  chkB4(html.indexOf('./js/services/autopilot-os.js') < html.indexOf('./js/services/mentor-ai.js') && html.indexOf('./js/services/llm.js') < html.indexOf('./js/services/mentor-ai.js'), 'mentor-ai.js load order invalid');
+
+  console.log(`PASS 5f: V10 Batch-4 Mentor AI, Timed Exam & Final Parity Suite (${passedB4}/${passedB4} assertions passed, 0 failed)`);
+})();
+
+console.log('PASS 4: All runtime regression, v57–v86, V10 Batch-1, Batch-2, Batch-3 & Batch-4 Chaos/Fuzz tests OK!');

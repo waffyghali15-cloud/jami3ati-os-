@@ -704,8 +704,13 @@
           });
         });
 
-      /* ملاحظات من الدورات السابقة (تُضاف في الدفعة 4 — فارغة بأمان الآن) */
-      var profDna = (st.os.professorDna && subj && Array.isArray(st.os.professorDna[subj])) ? st.os.professorDna[subj] : [];
+      /* ملاحظات من الدورات السابقة (متوافقة مع صيغة مصفوفة أو كائن MentorAI) */
+      var rawProfDna = (st.os.professorDna && subj) ? st.os.professorDna[subj] : null;
+      var profDna = Array.isArray(rawProfDna)
+        ? rawProfDna
+        : (rawProfDna && typeof rawProfDna === 'object'
+          ? (Array.isArray(rawProfDna.notes) && rawProfDna.notes.length ? rawProfDna.notes : (Array.isArray(rawProfDna.patterns) ? rawProfDna.patterns : []))
+          : []);
       var professorTraps = profDna.map(function (tr) {
         var txt = typeof tr === 'string' ? tr : (tr && (tr.text || tr.title || ''));
         return { textRaw: txt, textHtml: _escapeKatex(txt) };

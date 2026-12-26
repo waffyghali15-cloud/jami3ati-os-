@@ -4,6 +4,7 @@ var VisionOcr = (function () {
   var _groqVis = null;
   var _groqVisKey = '';
   async function detectGroqVision(key) {
+    if (typeof isNetworkOnline === 'function' && !isNetworkOnline()) return [];
     if (_groqVis !== null && _groqVisKey === key) return _groqVis;
     _groqVisKey = key;
     _groqVis = [];
@@ -30,6 +31,9 @@ var VisionOcr = (function () {
     return out;
   }
   async function callVision(dataUrl, customPrompt) {
+    if (typeof isNetworkOnline === 'function' && !isNetworkOnline()) {
+      throw (typeof createOfflineError === 'function' ? createOfflineError() : new Error('لا يوجد اتصال بالإنترنت — التطبيق يعمل حالياً في الوضع المحلي (أوفلاين). اتصل بالإنترنت لاستخدام الذكاء الاصطناعي أو المزامنة.'));
+    }
     var cands = pickProviders();
     if (!cands.length) throw new Error('أضف مفتاح Gemini أو Groq في الإعدادات');
     var prompt = customPrompt || 'انسخ نص ومعادلات هذه الصفحة بدقة كما هي (عربي سليم مع حفظ التشكيل والأبيات الشعرية ومعادلات LaTeX مرتبة على أسطر مستقلة) بلا مقدمات أو شرح.';

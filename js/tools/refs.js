@@ -204,6 +204,10 @@ function olHtml() {
 
 function olGo() {
   var q = $('ol-q') ? $('ol-q').value.trim() : ''; if (!q) return;
+  if (typeof isNetworkOnline === 'function' && !isNetworkOnline()) {
+    $('ol-r').innerHTML = '<p class="m">' + esc(typeof OFFLINE_MESSAGE !== 'undefined' ? OFFLINE_MESSAGE : 'لا يوجد اتصال بالإنترنت — التطبيق يعمل حالياً في الوضع المحلي (أوفلاين). اتصل بالإنترنت لاستخدام الذكاء الاصطناعي أو المزامنة.') + '</p>';
+    return;
+  }
   JR.olq = q; $('ol-r').innerHTML = '<p class="m">جاري البحث…</p>';
   fetch('https://openlibrary.org/search.json?limit=8&fields=title,author_name,first_publish_year,key&q=' + encodeURIComponent(q))
     .then(function (r) { return r.json(); })

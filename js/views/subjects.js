@@ -233,7 +233,19 @@ function jmtVSubject() {
     var wkMin = (typeof subjectWeeklyMinutes === 'function') ? subjectWeeklyMinutes(name, 7) : 0;
     var subjDue = (typeof dueCards === 'function') ? dueCards().filter(function (c) { return c.subject === name; }).length : 0;
     var upExams = s.exams.filter(isUpcoming).sort(function (a, b) { return examTs(a) - examTs(b); });
+    var pred = (typeof CognitiveEngine !== 'undefined' && CognitiveEngine.predictScore) ? CognitiveEngine.predictScore(d, name) : null;
+    var readyCardHtml = pred
+      ? '<div class="sj-ready-card">' +
+          '<div class="hd" style="margin-bottom:8px"><b>مؤشّر الجاهزية والعلامة المتوقّعة</b>' +
+          '<span class="chip ' + (pred.calibrated ? 'ok' : '') + '">' + (pred.calibrated ? (pred.score + '% ±' + pred.confidenceBand + '%') : 'بانتظار معايرة المستوى') + '</span></div>' +
+          '<div class="sj-ready-split">' +
+            '<div><small>الحفظ والاسترجاع</small><b dir="ltr">' + (pred.recallScore != null ? pred.recallScore + '%' : '—') + '</b></div>' +
+            '<div><small>الفهم والاستنتاج</small><b dir="ltr">' + (pred.transferScore != null ? pred.transferScore + '%' : '—') + '</b></div>' +
+          '</div>' +
+        '</div>'
+      : '';
     tabBody =
+      readyCardHtml +
       '<div class="ch-kpis">' +
         '<div><b>' + (avgScore == null ? '—' : avgScore + '%') + '</b>متوسط الاختبارات</div>' +
         '<div><b>' + st.pct + '%</b>نسبة القراءة</div>' +
@@ -252,10 +264,12 @@ function jmtVSubject() {
         : '<div class="box"><small>لا توجد امتحانات قادمة مسجّلة لهذه المادة.</small></div>') +
       '<div class="sec-lbl"><span>إجراءات المادة</span></div>' +
       '<div class="qa-grid">' +
+        '<button type="button" class="qa-tile" onclick="openPastExamsModal(decodeURIComponent(\'' + ek + '\'))"><span><b>تحليل الدورات السابقة</b><small>استخلاص الأنماط والنقاط المهمة</small></span></button>' +
+        '<button type="button" class="qa-tile" onclick="openTimedExamSimulator(decodeURIComponent(\'' + ek + '\'))"><span><b>محاكاة الامتحان المؤقّت</b><small>تدريب بعدّاد زمني لكل سؤال</small></span></button>' +
+        '<button type="button" class="qa-tile" onclick="openLivingCheatSheet(decodeURIComponent(\'' + ek + '\'))"><span><b>ملخّص ليلة الامتحان</b><small>أهم النقاط والمقارنات محلياً</small></span></button>' +
+        '<button type="button" class="qa-tile" onclick="openTeachBackModal(decodeURIComponent(\'' + ek + '\'))"><span><b>اشرح الفكرة بأسلوبك</b><small>تثبيت الفهم والتعليل</small></span></button>' +
         '<button type="button" class="qa-tile" onclick="jmtSubjectTestQuick(decodeURIComponent(\'' + ek + '\'))"><span><b>اختبار المادة</b><small>أسئلة فورية ومخصّصة</small></span></button>' +
-        '<button type="button" class="qa-tile" onclick="openSubjectTimer(decodeURIComponent(\'' + ek + '\'))"><span><b>مؤقّت تركيز</b><small>تُحسب ساعاتك للمادة</small></span></button>' +
-        '<button type="button" class="qa-tile" onclick="openMasteryMap(jmtSubjOpen)"><span><b>خطة الإنقاذ</b><small>خريطة المواضيع والإتقان</small></span></button>' +
-        '<button type="button" class="qa-tile" onclick="openTool(\'oral\')"><span><b>امتحان شفهي</b><small>محاكاة لجنة صوتية</small></span></button>' +
+        '<button type="button" class="qa-tile" onclick="openMasteryMap(jmtSubjOpen)"><span><b>خريطة المواضيع</b><small>تقدّم الفصول والمفاهيم</small></span></button>' +
       '</div>';
   } else {
     tabBody =

@@ -1764,6 +1764,61 @@
 [data-theme="light"] .ap-cs-pg { color: #7c5612; background: rgba(189, 140, 56, 0.18); }
 [data-theme="light"] .ap-cs-empty { color: #64748b; }
 
+/* شريط الوظيفة اليومية النحيف ومؤشّر الجاهزية داخل المادة (v86) */
+.ap-hw-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: right;
+  padding: 12px 15px;
+  margin-top: 10px;
+  border-radius: 16px;
+  background: linear-gradient(155deg, rgba(16, 29, 49, 0.88), rgba(9, 18, 32, 0.94));
+  border: 1px solid rgba(231, 190, 107, 0.24);
+  color: var(--ink);
+  cursor: pointer;
+}
+.ap-hw-strip .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ap-hw-strip b { font-size: 13.5px; font-weight: 800; color: #f5f7fb; }
+.ap-hw-strip small { font-size: 12px; color: rgba(214, 224, 240, 0.72); }
+.sj-ready-card {
+  padding: 14px 15px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  background: linear-gradient(155deg, rgba(16, 29, 49, 0.90), rgba(9, 18, 32, 0.95));
+  border: 1px solid rgba(231, 190, 107, 0.26);
+}
+.sj-ready-card b { font-size: 13.5px; color: #f5f7fb; }
+.sj-ready-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.sj-ready-split > div {
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.sj-ready-split small { font-size: 11.5px; color: rgba(214, 224, 240, 0.72); }
+.sj-ready-split b { font-size: 16px; color: #e7be6b; }
+[data-theme="light"] .ap-hw-strip,
+[data-theme="light"] .sj-ready-card {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(189, 140, 56, 0.34);
+}
+[data-theme="light"] .ap-hw-strip b,
+[data-theme="light"] .sj-ready-card b { color: #0f172a; }
+[data-theme="light"] .ap-hw-strip small,
+[data-theme="light"] .sj-ready-split small { color: #475569; }
+[data-theme="light"] .sj-ready-split > div { background: rgba(15, 23, 42, 0.03); border-color: rgba(15, 23, 42, 0.08); }
+[data-theme="light"] .sj-ready-split b { color: #7c5612; }
+
 /* احترام كامل لتقليل الحركة لراحة العين */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
