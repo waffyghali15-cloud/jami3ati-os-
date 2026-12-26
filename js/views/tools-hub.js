@@ -51,8 +51,8 @@ var _toolsCat = 'all';
 
 function _toolIcon(id, tone) {
   var ic = (typeof uiIcon === 'function')
-    ? uiIcon(TOOL_SVGS[id] || 'tests', 20)
-    : '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>';
+    ? uiIcon(TOOL_SVGS[id] || 'tests', 24)
+    : '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="9"/></svg>';
   return '<span class="tile-ic ' + (tone || '') + '" aria-hidden="true">' + ic + '</span>';
 }
 

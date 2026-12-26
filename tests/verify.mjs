@@ -452,7 +452,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v81'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v81 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v82'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v82 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -939,7 +939,7 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   assert(fs.readFileSync(path.join(root, 'js/views/chats.js'), 'utf8').includes('fxSpin'), 'chats.js missing circular AI indicator');
   const setSrcV78 = fs.readFileSync(path.join(root, 'js/views/settings.js'), 'utf8');
   assert(setSrcV78.includes("ldShow('توليد عيّنة الصوت'") && setSrcV78.includes("ldShow('المزامنة السحابية'"), 'settings.js missing live loader wraps');
-  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v81'"), 'config.js APP_VERSION must be v81');
+  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v82'"), 'config.js APP_VERSION must be v82');
 }
 
 // 4y. v79 Book Reader Deep Overhaul unit checks
@@ -1050,4 +1050,23 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   assert(brV81.includes('id="bsp-pod-wave"') && brV81.includes('startPodWave') && brV81.includes('id="bsp-lang-select"') && brV81.includes('✓ إجابة نموذجية') && brV81.includes('إغلاق الغرفة الأكاديمية'), 'book-reader.js missing v81 waveform canvas, lang select, exemplary badge, or royal back capsule');
 }
 
-console.log('PASS 4: All runtime regression, v57–v81 acceptance tests OK!');
+// 5b. v82 Luxury UI Refactor checks
+{
+  const brV82 = fs.readFileSync(path.join(root, 'js/tools/book-reader.js'), 'utf8');
+  const sjV82 = fs.readFileSync(path.join(root, 'js/views/subjects.js'), 'utf8');
+  const thV82 = fs.readFileSync(path.join(root, 'js/views/tools-hub.js'), 'utf8');
+  const chV82 = fs.readFileSync(path.join(root, 'js/views/chats.js'), 'utf8');
+  const layV82 = fs.readFileSync(path.join(root, 'css/layout.css'), 'utf8');
+  const fxV82 = fs.readFileSync(path.join(root, 'css/fx.css'), 'utf8');
+  assert(brV82.includes('BstOpenStudySettings') && brV82.includes('BstOpenPodcastSheet') && brV82.includes('bsp-compact-bar') && brV82.includes('bsp-pod-mini'), 'book-reader.js missing v82 Sanctuary bar, settings sheet, or mini audio pill');
+  assert(viewsCss.includes('.bsp-sheet::before{display:none}') && viewsCss.includes('.lib-ic[data-rf-act="open-pdf"]{flex:1.25 0 44px;min-width:44px;white-space:nowrap}'), 'views.css missing v82 sanctuary sheet hairline or PDF nowrap fix');
+  assert(viewsCss.includes('width: 46px') && viewsCss.includes('height: 46px') && viewsCss.includes('.sj-pct'), 'views.css missing v82 46px volumetric medallions or .sj-pct');
+  assert(!viewsCss.includes('#2563eb') && !viewsCss.includes('#1d4ed8'), 'Loud neon blue gradient remained in views.css');
+  assert(layV82.includes('calc(120px + env(safe-area-inset-bottom'), 'layout.css missing v82 120px bottom clearance');
+  assert(fxV82.includes('.bsp-pod-mini') && fxV82.includes('.chat-list-safe') && fxV82.includes('.bsp-sheet.bsp-sanctuary'), 'fx.css missing v82 sanctuary/mini-pill/chat-safe rules');
+  assert(sjV82.includes('_JMT_LOUD_COL_RE') && sjV82.includes('dir="ltr"'), 'subjects.js missing v82 palette guard or LTR percentage');
+  assert(chV82.includes('chat-list-safe') && chV82.includes('chat-del-btn') && chV82.includes('chat-row-acts'), 'chats.js missing v82 row alignment or FAB clearance');
+  assert(thV82.includes("uiIcon(TOOL_SVGS[id] || 'tests', 24)"), 'tools-hub.js missing v82 24px medallion SVG');
+}
+
+console.log('PASS 4: All runtime regression, v57–v82 acceptance tests OK!');

@@ -75,7 +75,7 @@ img, svg, canvas, video { max-width: 100%; }
     border: 0;
     box-shadow: none;
   }
-  .view { padding: 18px 24px calc(112px + env(safe-area-inset-bottom, 0px)); }
+  .view { padding: 18px 24px calc(120px + env(safe-area-inset-bottom, 0px)); }
   .bottom-nav { max-width: 680px; margin-inline: auto; }
 }
 
@@ -277,7 +277,7 @@ img, svg, canvas, video { max-width: 100%; }
   width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 14px 16px calc(108px + env(safe-area-inset-bottom, 0px));
+  padding: 14px 16px calc(120px + env(safe-area-inset-bottom, 0px));
   scrollbar-width: thin;
   word-break: break-word;
   scroll-behavior: smooth;
@@ -426,7 +426,7 @@ img, svg, canvas, video { max-width: 100%; }
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 16px 15px calc(28px + env(safe-area-inset-bottom, 0px));
+  padding: 16px 15px calc(120px + env(safe-area-inset-bottom, 0px));
 }
 
 /* طباعة / تصدير PDF احتياطي */

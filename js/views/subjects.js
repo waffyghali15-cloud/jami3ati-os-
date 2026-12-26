@@ -3,7 +3,7 @@
 ============================================================================ */
 var jmtSubjOpen = null, jmtSubjTab = 'lecs', jmtKeep = 0, jmtSubjList = [], jmtFrm = null;
 
-var JMT_SJ_COLORS = ['#1d4670', '#236b55', '#2f5c8a', '#7c5c32', '#9d742b', '#1d6673', '#7f3545', '#344152', '#1f4e5f', '#4e6639'];
+var JMT_SJ_COLORS = ['#183a5c', '#1a5244', '#234a70', '#694e2a', '#7c5d26', '#194e5a', '#632b38', '#2a3748', '#1e4252', '#3f5330'];
 var JMT_SJ_ICONS = {
   book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M8 8h8M8 12h6"/>',
   flask: '<path d="M9 3h6M10 3v6.5L4.6 18.4a2 2 0 0 0 1.7 3.1h11.4a2 2 0 0 0 1.7-3.1L14 9.5V3"/><path d="M7.5 15h9"/>',
@@ -39,7 +39,7 @@ var JMT_SJ_KEYS = [
 ];
 
 function jmtIc(n, size, extra) {
-  return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ' + (extra || '') + '>' + (JMT_SJ_ICONS[n] || JMT_UI_ICONS[n] || JMT_SJ_ICONS.book) + '</svg>';
+  return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ' + (extra || '') + '>' + (JMT_SJ_ICONS[n] || JMT_UI_ICONS[n] || JMT_SJ_ICONS.book) + '</svg>';
 }
 
 function jmtSjHash(t) { var h = 0; for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h; }
@@ -49,6 +49,7 @@ function jmtShade(hex, k) {
   return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
 }
 
+var _JMT_LOUD_COL_RE = /^#(4f46e5|6366f1|7c3aed|4c1d95|2563eb|1d4ed8|3b82f6|8b5cf6|9333ea)$/i;
 function jmtSjMeta(name) {
   var d = getData(), m = (d.subjectMeta && d.subjectMeta[name]) || {}, ic = m.icon, low = String(name).toLowerCase();
   if (!ic || !JMT_SJ_ICONS[ic]) {
@@ -57,7 +58,8 @@ function jmtSjMeta(name) {
       if (JMT_SJ_KEYS[i][1].test(low)) { ic = JMT_SJ_KEYS[i][0]; break; }
     }
   }
-  var col = /^#[0-9a-f]{6}$/i.test(m.color || '') ? m.color : JMT_SJ_COLORS[jmtSjHash(String(name)) % JMT_SJ_COLORS.length];
+  var rawCol = /^#[0-9a-f]{6}$/i.test(m.color || '') ? m.color : '';
+  var col = (rawCol && !_JMT_LOUD_COL_RE.test(rawCol)) ? rawCol : JMT_SJ_COLORS[jmtSjHash(String(name)) % JMT_SJ_COLORS.length];
   return { icon: ic, color: col };
 }
 
@@ -103,12 +105,12 @@ function vLectures() {
     var m = jmtSjMeta(s.name), st = jmtSjStats(s), ex = jmtNextExam(s);
     var att = typeof attCalc === 'function' ? attCalc(s.name) : null;
     var attWarn = att && (att.level === 'danger' || att.level === 'deprived') && att.absentCount > 0;
-    return '<button type="button" class="sj-card" style="background:linear-gradient(155deg,' + m.color + ',' + jmtShade(m.color, 0.56) + ')" onclick="jmtOpenSubj(' + i + ')">' +
-      '<span class="sj-wm">' + jmtIc(m.icon, 120) + '</span>' +
-      '<span class="sj-tile">' + jmtIc(m.icon, 20) + '</span>' +
+    return '<button type="button" class="sj-card" style="background:linear-gradient(155deg,' + m.color + ' 0%,' + jmtShade(m.color, 0.5) + ' 100%)" onclick="jmtOpenSubj(' + i + ')">' +
+      '<span class="sj-wm">' + jmtIc(m.icon, 142) + '</span>' +
+      '<span class="sj-tile">' + jmtIc(m.icon, 22) + '</span>' +
       (ex ? '<span class="sj-ex">' + ex + '</span>' : (attWarn ? '<span class="sj-att-dot" title="تنبيه غياب"></span>' : '')) +
       '<span class="sj-name">' + esc(s.name) + '</span>' +
-      '<span class="sj-meta">' + st.n + ' محاضرة · ' + st.pages + ' صفحة' + (st.pct ? ' · ' + st.pct + '%' : '') + '</span>' +
+      '<span class="sj-meta">' + st.n + ' محاضرة · ' + st.pages + ' صفحة' + (st.pct ? ' · <span class="sj-pct" dir="ltr">' + st.pct + '%</span>' : '') + '</span>' +
       '<span class="sj-bar"><i style="width:' + st.pct + '%"></i></span></button>';
   }).join('');
 
