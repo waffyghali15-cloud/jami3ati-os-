@@ -336,7 +336,7 @@ const viewsCss = fs.readFileSync(path.join(root, 'css/views.css'), 'utf8');
 const campusSrc = fs.readFileSync(path.join(root, 'js/tools/campus-share.js'), 'utf8');
 assert(toolsSrc.includes('TOOLS_GROUPS') && toolsSrc.includes('TOOL_SVGS') && toolsSrc.includes('renderToolsList'), 'Categorized Tools Hub missing');
 assert(setSrc.includes('JMT_SET_TAB') && setSrc.includes('عام والحساب') && setSrc.includes('الذكاء والصوت'), 'Tabbed Settings missing');
-assert(homeSrc.includes('kpi-strip') && (homeSrc.includes('hud-portals') || homeSrc.includes('qa-grid')), 'Refined Home hierarchy missing');
+assert(homeSrc.includes('hud-portals') && homeSrc.includes('hud-subj-bar') && !homeSrc.includes('هدف اليوم · المستوى'), 'Refined v88 Home hierarchy missing or duplicate legacy card present');
 assert(!viewsCss.includes('#4c1d95') && !campusSrc.includes('#7c3aed'), 'Legacy purple-on-dark gradient should be replaced with warm obsidian-terracotta palette');
 
 // 4n. v62 Modern Alarm Engine & native SW notifications
@@ -464,7 +464,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v87'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js') && sw.includes('./js/services/cognitive-engine.js') && sw.includes('./js/services/autopilot-os.js') && sw.includes('./js/services/mentor-ai.js') && sw.includes('./js/tools/stress-arena.js') && sw.includes('./js/tools/study-runner.js'), 'SW v87 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v88'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js') && sw.includes('./js/services/cognitive-engine.js') && sw.includes('./js/services/autopilot-os.js') && sw.includes('./js/services/mentor-ai.js') && sw.includes('./js/tools/stress-arena.js') && sw.includes('./js/tools/study-runner.js'), 'SW v87 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -948,11 +948,11 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   assert(routerJsV78.includes('nav-brand') && routerJsV78.includes("['lib', 'المكتبة']"), 'router.js missing desktop nav-brand or 6th Library tab');
   assert(manifestJson.orientation === 'any', 'manifest.json orientation must be any');
   assert(fs.readFileSync(path.join(root, 'js/core/utils.js'), 'utf8').includes('id="jmt-live-loader"'), 'utils.js missing unified live loader');
-  assert(fs.readFileSync(path.join(root, 'js/views/home.js'), 'utf8').includes('home-desk-grid'), 'home.js missing desktop grid');
+  assert(fs.readFileSync(path.join(root, 'js/views/home.js'), 'utf8').includes('hud-shell'), 'home.js missing v88 hud-shell');
   assert(fs.readFileSync(path.join(root, 'js/views/chats.js'), 'utf8').includes('fxSpin'), 'chats.js missing circular AI indicator');
   const setSrcV78 = fs.readFileSync(path.join(root, 'js/views/settings.js'), 'utf8');
   assert(setSrcV78.includes("ldShow('توليد عيّنة الصوت'") && setSrcV78.includes("ldShow('المزامنة السحابية'"), 'settings.js missing live loader wraps');
-  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v87'"), 'config.js APP_VERSION must be v87');
+  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v88'"), 'config.js APP_VERSION must be v88');
 }
 
 // 4y. v79 Book Reader Deep Overhaul unit checks
@@ -1668,7 +1668,7 @@ await (async () => {
   const missingPrecache = localScripts.concat(['./js/workers/os-worker.js']).filter((s) => !sw.includes(`'${s}'`) && !sw.includes(`"${s}"`));
   chkB4(missingPrecache.length === 0, `SW missing precached scripts: ${missingPrecache.join(', ')}`);
   chkB4(OSKernel.APP_PROTOCOL_VERSION === OSWorker.APP_PROTOCOL_VERSION && OSKernel.APP_PROTOCOL_VERSION === 1, 'Protocol version mismatch between kernel & worker');
-  chkB4(sw.includes("CACHE_NAME = 'jami3ati-v87'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v87'"), 'v87 / jami3ati-v87 version mismatch');
+  chkB4(sw.includes("CACHE_NAME = 'jami3ati-v88'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v88'"), 'v88 / jami3ati-v88 version mismatch');
   chkB4(html.indexOf('./js/services/autopilot-os.js') < html.indexOf('./js/services/mentor-ai.js') && html.indexOf('./js/services/llm.js') < html.indexOf('./js/services/mentor-ai.js'), 'mentor-ai.js load order invalid');
 
   console.log(`PASS 5f: V10 Batch-4 Mentor AI, Timed Exam & Final Parity Suite (${passedB4}/${passedB4} assertions passed, 0 failed)`);
@@ -1757,9 +1757,92 @@ await (async () => {
   chkB5(html.includes('./js/tools/study-runner.js') && sw.includes('./js/tools/study-runner.js'), 'study-runner.js missing from index.html or sw.js');
   chkB5(html.indexOf('./js/tools/study-runner.js') < html.indexOf('./js/views/home.js'), 'study-runner.js must load before home.js');
   chkB5(fs.readFileSync(path.join(root, 'js/app.js'), 'utf8').includes('jmt-sw-banner') && fs.readFileSync(path.join(root, 'js/app.js'), 'utf8').includes('تحديث متاح الآن'), 'app.js missing visible SW update banner');
-  chkB5(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v87'") && sw.includes("CACHE_NAME = 'jami3ati-v87'"), 'v87 / jami3ati-v87 parity mismatch');
+  chkB5(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v88'") && sw.includes("CACHE_NAME = 'jami3ati-v88'"), 'v88 / jami3ati-v88 parity mismatch');
 
   console.log(`PASS 5g: V10 Batch-5 Tactile HUD & StudyRunner Suite (${passedB5}/${passedB5} assertions passed, 0 failed)`);
 }
 
-console.log('PASS 4: All runtime regression, v57–v87, V10 Batch-1..5 Chaos/Fuzz tests OK!');
+// 5h. V10 Batch-6 Subject Isolation, OCR Filter & Paper UI Suite (real imports via createRequire)
+{
+  const OSKernel = require(path.join(root, 'js/core/os-kernel.js'));
+  const CEMod = require(path.join(root, 'js/services/cognitive-engine.js'));
+  const APMod = require(path.join(root, 'js/services/autopilot-os.js'));
+  const MentorMod = require(path.join(root, 'js/services/mentor-ai.js'));
+  const SRMod = require(path.join(root, 'js/tools/study-runner.js'));
+  const CE = CEMod.createCognitiveEngine({ OSKernel });
+  const AP = APMod.createAutopilotOS({ OSKernel, CognitiveEngine: CE });
+  const Mentor = MentorMod.createMentorAI({ OSKernel, CognitiveEngine: CE, AutopilotOS: AP });
+  const SR = SRMod.createStudyRunner({ OSKernel, CognitiveEngine: CE, AutopilotOS: AP });
+
+  let passedB6 = 0;
+  const chkB6 = (cond, msg) => { assert(cond, msg); passedB6++; };
+  const tNow = Date.parse('2026-12-26T22:00:00Z');
+
+  // (1) normalizeSubjectKey + isSameSubject
+  chkB6(OSKernel.isSameSubject('الفِيزِيَاء', 'الفيزياء') === true, 'normalizeSubjectKey must match diacritics');
+  chkB6(OSKernel.isSameSubject('الفيزياء', 'أدب عربي') === false, 'isSameSubject must separate distinct subjects');
+  chkB6(OSKernel.normalizeSubjectKey('عام') === '' && OSKernel.normalizeSubjectKey('كل المواد') === '', 'Generic labels must normalize to empty');
+
+  // (2) Strict Cross-Subject Isolation: Arabic Literature injected with Physics
+  const mixState = OSKernel.migrateDataSchema({
+    cards: [
+      { id: 'ar1', subject: 'أدب عربي', q: 'من قائل معلقة امرئ القيس؟', a: 'امرؤ القيس', due: tNow - 1000 },
+      { id: 'un1', subject: '', q: 'بطاقة بلا مادة', a: 'جواب', due: tNow - 1000 }
+    ],
+    errorLog: [
+      { id: 'ea1', subject: 'أدب عربي', q: 'ما بحر قصيدة المتنبي؟', correctText: 'البسيط', resolved: false },
+      { id: 'ep1', subject: 'الفيزياء', q: 'علي _____ المثوي التي Bball أكمل الفراغ', correctText: 'pr=132gemTM', resolved: false }
+    ],
+    myQuestions: [
+      { id: 'qa1', subject: 'أدب عربي', q: 'سؤال أدب عربي؟', o: ['أ', 'ب', 'ج', 'د'], a: 0, e: 'شرح' }
+    ]
+  });
+  const physHw = Mentor.buildOfflineHomework(mixState, 'الفيزياء', { nowMs: tNow });
+  chkB6(physHw.items.length === 0 && physHw.status === 'empty', `Physics homework leaked Arabic/untagged/corrupt items: ${JSON.stringify(physHw.items)}`);
+  const physCs = AP.buildLivingCheatSheet(mixState, 'الفيزياء');
+  chkB6(physCs.dangerPoints.length === 0 && physCs.criticalFormulas.length === 0, `Physics cheat sheet leaked Arabic/corrupt items: ${JSON.stringify(physCs)}`);
+  const srSess = SR.startSession(mixState, { subject: 'الفيزياء', stages: [] }, { nowMs: tNow, autoStartTimer: false });
+  chkB6(srSess.reviewItems.length === 0 && srSess.quizItems.length === 0, `StudyRunner leaked cross-subject/corrupt items: ${JSON.stringify(srSess)}`);
+
+  // (3) Valid Physics items isolate cleanly and keep Arabic out
+  mixState.myQuestions.push({ id: 'qp1', subject: 'الفيزياء', q: 'ما صيغة معادلة برنولي للسوائل المثالية؟', o: ['P + ½ρv² + ρgh = const', 'F = m/a', 'E = mc', 'PV = m'], a: 0, e: 'حفظ الطاقة في المائع المثالي.' });
+  const physHw2 = Mentor.buildOfflineHomework(mixState, 'الفيزياء', { nowMs: tNow });
+  chkB6(physHw2.items.length === 1 && physHw2.items[0].itemType === 'mcq' && physHw2.items[0].subject === 'الفيزياء', 'Valid Physics MCQ must appear cleanly');
+
+  // (4) OCR corruption filter (reject garbage, accept KaTeX physics formula)
+  chkB6(OSKernel.isCorruptedOcrText('علي _____ المثوي التي Bball أكمل الفراغ') === true, 'Must reject underscore+Bball+أكمل الفراغ OCR junk');
+  chkB6(OSKernel.isCorruptedOcrText('pr=132gemTM') === true, 'Must reject pr=132gemTM');
+  chkB6(OSKernel.isCorruptedOcrText('bel') === true, 'Must reject lone OCR fragment bel');
+  chkB6(OSKernel.isCorruptedOcrText('oly') === true, 'Must reject lone OCR fragment oly');
+  chkB6(OSKernel.isCorruptedOcrText('LT') === true, 'Must reject lone OCR fragment LT');
+  chkB6(OSKernel.isCorruptedOcrText('معادلة برنولي: $P + \\frac{1}{2}\\rho v^2 = \\text{const}$') === false, 'Must accept clean Arabic+KaTeX Bernoulli equation');
+
+  // (5) Teach-Back must never produce anonymous task without explicit subject & conceptTitle
+  const tbEmpty = Mentor.buildTeachBackChecklist('', { subject: 'الفيزياء', requireExplicit: true });
+  chkB6(tbEmpty.requiresConcept === true && tbEmpty.items.length === 0, 'Empty Teach-Back must refuse generic task');
+  const tbNamed = Mentor.buildTeachBackChecklist('ينخفض ضغط المائع المثالي كلما زادت سرعته الأفقية وفق معادلة برنولي.', { subject: 'الفيزياء', conceptTitle: 'معادلة برنولي للسوائل المثالية', requireExplicit: true });
+  chkB6(!tbNamed.requiresConcept && tbNamed.subject === 'الفيزياء' && tbNamed.conceptTitle === 'معادلة برنولي للسوائل المثالية' && tbNamed.prompt.includes('معادلة برنولي للسوائل المثالية'), 'Named Teach-Back must include subject & conceptTitle in prompt');
+
+  // (6) Academic Paper Sheet & v88/jami3ati-v88 parity + no legacy duplicate card in home.js
+  const fxAll = fs.readFileSync(path.join(root, 'css/fx.css'), 'utf8');
+  const homeAll = fs.readFileSync(path.join(root, 'js/views/home.js'), 'utf8');
+  const mentorAll = fs.readFileSync(path.join(root, 'js/services/mentor-ai.js'), 'utf8');
+  const arenaAll = fs.readFileSync(path.join(root, 'js/tools/stress-arena.js'), 'utf8');
+  const srAll = fs.readFileSync(path.join(root, 'js/tools/study-runner.js'), 'utf8');
+  chkB6(fxAll.includes('.jmt-paper-sheet') && fxAll.includes('#FAF8F3') && fxAll.includes('.jmt-paper-night') && fxAll.includes('.jmt-cs-scroll'), 'Missing Academic Paper Sheet CSS tokens');
+  chkB6(!homeAll.includes('home-col-side') && !homeAll.includes('هدف اليوم · المستوى') && homeAll.includes('hud-subj-bar'), 'home.js must drop duplicate legacy side card & include subject selector');
+  chkB6(mentorAll.includes('jmt-paper-opt') && arenaAll.includes('jmt-paper-opt') && srAll.includes('jmt-paper-opt'), 'Paper MCQ UI missing from mentor/arena/study-runner');
+  chkB6(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v88'") && sw.includes("CACHE_NAME = 'jami3ati-v88'"), 'v88 / jami3ati-v88 parity mismatch');
+
+  // Banned UI word guard
+  const bannedB6 = ['غرفة حرب', 'إنقاذ', 'طوارئ', 'كاسر تسويف', 'توأم معرفي', 'باريتو', 'قيادة ذاتية', 'أستاذك', 'استنساخ عقل', 'بصمة الدكتور', 'مبارزة'];
+  const stripC = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  for (const [fn, src] of [['home.js', homeAll], ['mentor-ai.js', mentorAll], ['stress-arena.js', arenaAll], ['study-runner.js', srAll], ['autopilot-os.js', fs.readFileSync(path.join(root, 'js/services/autopilot-os.js'), 'utf8')]]) {
+    const clean = stripC(src);
+    for (const w of bannedB6) chkB6(!clean.includes(w), `Banned UI word "${w}" found in ${fn}`);
+  }
+
+  console.log(`PASS 5h: V10 Batch-6 Subject Isolation, OCR Filter & Paper UI Suite (${passedB6}/${passedB6} assertions passed, 0 failed)`);
+}
+
+console.log('PASS 4: All runtime regression, v57–v88, V10 Batch-1..6 Chaos/Fuzz tests OK!');

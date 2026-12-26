@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jami3ati-v87';
+const CACHE_NAME = 'jami3ati-v88';
 const RUNTIME_CACHE = 'jami3ati-runtime-v1';
 const RUNTIME_HOSTS = new Set([
   'fonts.googleapis.com',

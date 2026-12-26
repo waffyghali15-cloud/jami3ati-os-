@@ -95,7 +95,8 @@
       restoreEpoch: 1,
       bookMeta: {},
       diagnostics: [],
-      lastSeenEpochMs: 0
+      lastSeenEpochMs: 0,
+      activeSubject: ''
     };
   }
 
@@ -114,6 +115,7 @@
       if (!os.bookMeta || typeof os.bookMeta !== 'object') os.bookMeta = {};
       if (!Array.isArray(os.diagnostics)) os.diagnostics = [];
       if (typeof os.lastSeenEpochMs !== 'number' || !Number.isFinite(os.lastSeenEpochMs)) os.lastSeenEpochMs = 0;
+      if (typeof os.activeSubject !== 'string') os.activeSubject = '';
     }
     return data;
   }
@@ -1139,9 +1141,111 @@
     return k + ' ' + (many || few || one);
   }
 
+  /* ---------------- v88: تطبيع اسم المادة وفلتر قمامة OCR ---------------- */
+  function normalizeSubjectKey(name) {
+    var s = String(name == null ? '' : name)
+      .toLowerCase()
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/[^\u0600-\u06FFA-Za-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!s || s === 'عام' || s === 'كل المواد' || s === 'عشوائي') return '';
+    return s;
+  }
+
+  function isSameSubject(a, b) {
+    var na = normalizeSubjectKey(a);
+    var nb = normalizeSubjectKey(b);
+    return !!(na && nb && na === nb);
+  }
+
+  var _SAFE_SCI_LATIN = {
+    'kg':1,'mg':1,'cm':1,'mm':1,'km':1,'nm':1,'um':1,'ml':1,'ev':1,'kev':1,'mev':1,'kpa':1,'mpa':1,'hz':1,'khz':1,'mhz':1,'ghz':1,'db':1,'mol':1,'ph':1,'poh':1,'atm':1,'cal':1,'kcal':1,
+    'nacl':1,'hcl':1,'koh':1,'naoh':1,'co2':1,'h2o':1,'o2':1,'n2':1,'h2':1,'ch4':1,'nh3':1,'so2':1,'no2':1,'h2so4':1,'caco3':1,'ch3cooh':1,'c6h12o6':1,'oh':1,'co':1,'cu':1,'fe':1,'ag':1,'au':1,'zn':1,'al':1,'ca':1,'mg':1,'na':1,'cl':1,'br':1,'he':1,'ar':1,'si':1,
+    'dna':1,'rna':1,'mrna':1,'trna':1,'atp':1,'adp':1,'nadh':1,'ph':1,'ecg':1,'mri':1,'ct':1,'pcr':1,'elisa':1,'bmi':1,'bp':1,'hb':1,'rbc':1,'wbc':1,'cns':1,'pns':1,'gfr':1,'ic':1,'uv':1,'ir':1,'nmr':1,
+    'cpu':1,'ram':1,'rom':1,'gpu':1,'sql':1,'api':1,'url':1,'http':1,'https':1,'html':1,'css':1,'json':1,'xml':1,'pdf':1,'tcp':1,'udp':1,'ip':1,'dns':1,'osi':1,'lan':1,'wan':1,'oop':1,'dom':1,'mvc':1,'ide':1,'git':1,'rest':1,'jwt':1,'ssl':1,'tls':1,'rsa':1,'aes':1,'xor':1,'and':1,'or':1,'not':1,'fifo':1,'lifo':1,'bfs':1,'dfs':1,'dp':1,'np':1,
+    'sin':1,'cos':1,'tan':1,'cot':1,'sec':1,'csc':1,'log':1,'ln':1,'exp':1,'lim':1,'max':1,'min':1,'det':1,'gcd':1,'lcm':1,'mod':1,'const':1,'pi':1,'dx':1,'dy':1,'dt':1,'pv':1,'nrt':1,'ke':1,'pe':1,'em':1,'emf':1,'ac':1,'dc':1,'rpm':1,'rad':1,'deg':1,
+    'gdp':1,'gnp':1,'cpi':1,'roi':1,'npv':1,'irr':1,'iso':1,'un':1,'eu':1,'who':1,'imf':1,'vs':1,'ie':1,'eg':1,'etc':1,'ok':1
+  };
+  var _COMMON_EN_WORDS = {
+    'the':1,'and':1,'for':1,'that':1,'this':1,'with':1,'from':1,'have':1,'are':1,'was':1,'were':1,'not':1,'but':1,'what':1,'when':1,'where':1,'which':1,'who':1,'how':1,'why':1,'all':1,'can':1,'will':1,'into':1,'over':1,'more':1,'than':1,'between':1,'about':1,'after':1,'before':1,'because':1,'while':1,'present':1,'past':1,'simple':1,'tense':1,'verb':1,'noun':1,'rule':1,'grammar':1,'formula':1,'equation':1,'force':1,'energy':1,'mass':1,'speed':1,'rate':1,'time':1,'cell':1,'acid':1,'base':1,'law':1,'state':1,'system':1,'function':1,'method':1,'class':1,'data':1,'number':1,'value':1,'equal':1,'pressure':1,'volume':1,'temperature':1,'conjugation':1,'difference':1,'compare':1,'example':1,'definition':1,'process':1,'reaction':1,'solution':1,'current':1,'voltage':1,'power':1,'work':1,'velocity':1,'acceleration':1,'chapter':1,'section':1,'unit':1,'wave':1,'light':1,'heat':1,'fluid':1,'ideal':1,'gas':1,'circuit':1
+  };
+
+  function isCorruptedOcrText(text) {
+    var raw = String(text == null ? '' : text).trim();
+    if (!raw || raw.length < 3) return true;
+    /* رمز استبدال ترميز تالف أو شرطات فراغ خام متتابعة */
+    if (/\uFFFD/.test(raw)) return true;
+    if (/_{3,}/.test(raw)) return true;
+    if (/\.{5,}|…{2,}/.test(raw)) return true;
+    /* ضجيج OCR ممزوج بأحرف وأرقام ورموز مثل pr=132gemTM */
+    if (/\b[a-z]{1,4}\s*=\s*\d+\s*[a-z]{2,}[A-Z]{1,4}\b/.test(raw)) return true;
+    if (/\b[a-z]{3,}(?:TM|RX|QX|ZX|VX)\b/.test(raw)) return true;
+    /* إزالة كتل KaTeX السليمة قبل فحص الكلمات اللاتينية الغريبة في النثر */
+    var withoutMath = raw
+      .replace(/\$\$[\s\S]*?\$\$/g, ' ')
+      .replace(/(^|[^\\$])\$([^\$\n]+?)\$/g, '$1 ')
+      .replace(/\\(?:frac|sqrt|text|mathrm|ce|rho|alpha|beta|gamma|delta|theta|lambda|mu|sigma|omega|pi|sum|int|lim|cdot|times|rightarrow|leftrightarrow|left|right|vec|hat|bar|overline|mathbf|mathit|sin|cos|tan|log|ln|leq|geq|neq|approx|infty|partial|nabla|pm|mp|div|circ|degree)\b/g, ' ');
+    /* إذا احتوى نص أكمل الفراغ على قمامة لاتينية أو رموز مقطوعة */
+    if (/أكمل\s+الفراغ/.test(withoutMath)) {
+      if (/_{2,}|\.{3,}|[A-Za-z]{2,}/.test(withoutMath)) return true;
+    }
+    var arChars = (withoutMath.match(/[\u0600-\u06FF]/g) || []).length;
+    var latinTokens = withoutMath.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g) || [];
+    var hasValidChemOrEq = /(?:[A-Z][a-z]?\d*|\([A-Za-z0-9]+\)\d*|[₀-₉⁰-⁹]+){2,}|^[A-Za-z]\s*=\s*[A-Za-z0-9·×\s+\-*/^()]+$/.test(withoutMath.trim());
+
+    if (arChars >= 4) {
+      /* نص عربي مهيمن: رصد أي كلمة لاتينية عشوائية ليست وحدة/رمزاً/مصطلحاً علمياً */
+      var badLatin = 0;
+      for (var i = 0; i < latinTokens.length; i++) {
+        var tok = latinTokens[i];
+        var low = tok.toLowerCase();
+        if (tok.length === 1) continue; /* متغيرات رياضية مثل P, v, m, F, a */
+        if (_SAFE_SCI_LATIN[low] || _COMMON_EN_WORDS[low]) continue;
+        /* صيغ كيميائية سليمة أو رموز متعددة الأحرف الكبيرة المعروفة */
+        if (/^(?:[A-Z][a-z]?){2,4}$/.test(tok) && !/^[A-Z]{2}$/.test(tok)) continue;
+        if (/[a-z][A-Z]/.test(tok) || /^(?:bball|bel|oly|lt|gem|tm|qx|zx|pr|xx|yy|zz|foo|bar)$/i.test(low)) {
+          badLatin += 2;
+        } else if (tok.length <= 5 && !/^[A-Z]{3,}$/.test(tok)) {
+          badLatin += 1;
+        }
+      }
+      if (badLatin >= 2) return true;
+      if (badLatin === 1 && latinTokens.some(function (t) { return /^(?:bball|bel|oly|lt|gemtm)$/i.test(t); })) return true;
+    } else if (!hasValidChemOrEq) {
+      /* نص لاتيني بدون عربية كافية */
+      if (/[a-z]=\d+[a-zA-Z]{2,}/.test(raw)) return true;
+      if (latinTokens.length === 1 && !(_SAFE_SCI_LATIN[latinTokens[0].toLowerCase()] || _COMMON_EN_WORDS[latinTokens[0].toLowerCase()])) {
+        if (!/^(?:[A-Z][a-z]?\d*)+$/.test(raw)) return true;
+      }
+      if (latinTokens.length >= 1 && latinTokens.length <= 2) {
+        var knownCount = latinTokens.filter(function (t) {
+          var l = t.toLowerCase();
+          return _SAFE_SCI_LATIN[l] || _COMMON_EN_WORDS[l];
+        }).length;
+        var isMathAssign = /[=+\-*/^]/.test(raw) && !/[a-z]{2,}\d+[a-zA-Z]{2,}/.test(raw) && !/\d+[a-z]{2,}[A-Z]{2,}/.test(raw);
+        if (knownCount === 0 && !isMathAssign && !/[₀-₉⁰-⁹]/.test(raw) && !/\\(?:frac|sqrt|ce|text)/.test(raw)) return true;
+      }
+    }
+
+    /* نسبة الرموز الغريبة المرتفعة خارج معادلات KaTeX */
+    var compact = withoutMath.replace(/\s+/g, '');
+    if (compact.length >= 10) {
+      var junkSyms = (compact.match(/[^A-Za-z0-9\u0600-\u06FF.,،؛:؟!()\[\]{}+\-*/=·×÷٪%<>≤≥≠±'"«»°₀-₉⁰-⁹]/g) || []).length;
+      if (junkSyms / compact.length > 0.28) return true;
+    }
+    return false;
+  }
+
   return {
     APP_PROTOCOL_VERSION: APP_PROTOCOL_VERSION,
     arCount: arCount,
+    normalizeSubjectKey: normalizeSubjectKey,
+    isSameSubject: isSameSubject,
+    isCorruptedOcrText: isCorruptedOcrText,
     migrateDataSchema: migrateDataSchema,
     createEmptyOsState: createEmptyOsState,
     setCurrentUser: setCurrentUser,
