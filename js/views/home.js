@@ -16,6 +16,178 @@ function _homeSvg(name, size) {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 }
 
+function _apModeMeta(mode) {
+  var map = {
+    normal: { label: 'خطة اليوم المركّزة', cls: 'normal' },
+    micro_start: { label: 'مهمة 3 دقائق · إنقاذ', cls: 'micro' },
+    exam_triage_72h: { label: 'طوارئ آخر 72 ساعة', cls: 'triage' },
+    fatigue_recovery: { label: 'استراحة وتعافٍ ذكي', cls: 'recover' },
+    cold_start: { label: 'بداية باردة · معايرة', cls: 'cold' }
+  };
+  return map[mode] || map.normal;
+}
+
+var _lastApMission = null;
+function apSetBudget(mins) {
+  if (typeof AutopilotOS === 'undefined') return;
+  AutopilotOS.setBudgetMinutes(getData(), mins);
+  if (typeof persistData === 'function') persistData();
+  render();
+}
+
+function apRunAction(act) {
+  if (!act || !act.actionType) return;
+  try {
+    if (typeof OSKernel !== 'undefined' && OSKernel.SessionJournal) {
+      OSKernel.SessionJournal.update({ route: 'home:autopilot', lastAction: act.actionType, subject: act.subject || '' });
+      OSKernel.SessionJournal.flush();
+    }
+  } catch (e) {}
+  var t = act.actionType;
+  if (t === 'OPEN_BOOK_PAGES' && act.bookId && typeof openBookStudio === 'function') {
+    openBookStudio(act.bookId, 'read');
+  } else if (t === 'LINK_LOCAL_PDF_OR_REVIEW') {
+    if (typeof go === 'function') go('lib');
+  } else if (t === 'OPEN_LECTURE' && act.lectureId && typeof viewLecture === 'function') {
+    viewLecture(act.lectureId);
+  } else if (t === 'OPEN_ERROR_LOG' && typeof openErrorLog === 'function') {
+    openErrorLog();
+  } else if (t === 'OPEN_CARDS' && typeof openTool === 'function') {
+    openTool('cards');
+  } else if (t === 'OPEN_TESTS' && typeof openTool === 'function') {
+    if (typeof TS !== 'undefined' && act.subject) { TS.mode = 'subject'; TS.sub = act.subject; }
+    openTool('tests');
+  } else if (t === 'OPEN_PODCAST' && typeof openSubjectPodcast === 'function' && act.subject) {
+    openSubjectPodcast(act.subject);
+  } else if (t === 'REST_TIMER' && typeof openTool === 'function') {
+    openTool('timer');
+  } else if (t === 'OPEN_ADD_LECTURE' && typeof lecForm === 'function') {
+    lecForm();
+  } else if (t === 'OPEN_CHEATSHEET') {
+    openLivingCheatSheet(act.subject || '');
+  } else if (typeof openTool === 'function') {
+    openTool('tests');
+  }
+}
+
+function apLaunchPrimary() {
+  if (_lastApMission && _lastApMission.primaryAction) apRunAction(_lastApMission.primaryAction);
+}
+
+function apLaunchStage(idx) {
+  if (_lastApMission && _lastApMission.stages && _lastApMission.stages[idx] && _lastApMission.stages[idx].action) {
+    apRunAction(_lastApMission.stages[idx].action);
+  }
+}
+
+function openLivingCheatSheet(subject) {
+  if (typeof AutopilotOS === 'undefined' || !AutopilotOS.buildLivingCheatSheet) return;
+  var targetSubj = (subject != null) ? subject : ((_lastApMission && _lastApMission.subject) || '');
+  var sheet = AutopilotOS.buildLivingCheatSheet(getData(), targetSubj);
+  var escBox = function (arr, renderFn, emptyMsg) {
+    return arr && arr.length ? arr.map(renderFn).join('') : '<div class="ap-cs-empty">' + emptyMsg + '</div>';
+  };
+  var html =
+    '<div class="ov-head">' +
+      '<button type="button" class="x-btn" onclick="forceCloseOv()">← رجوع</button>' +
+      '<b>ورقة الإنقاذ الحية · ' + esc(sheet.subject) + '</b>' +
+      '<button type="button" class="tb-btn" onclick="window.print()">طباعة</button>' +
+    '</div>' +
+    '<div class="ov-body ap-cs-body">' +
+      '<div class="ap-cs-note">محلية 100% · صفر استدعاءات إنترنت أو ذكاء اصطناعي</div>' +
+      '<section class="ap-cs-sec"><h3>نقاط الخطر والأخطاء المتكررة</h3>' +
+        escBox(sheet.dangerPoints, function (p) {
+          return '<div class="ap-cs-item"><b>' + p.titleHtml + '</b>' + (p.detailHtml ? '<small>' + p.detailHtml + '</small>' : '') + (p.page ? '<span class="ap-cs-pg">ص ' + p.page + '</span>' : '') + '</div>';
+        }, 'لا توجد أخطاء متكررة مسجّلة حتى الآن.') +
+      '</section>' +
+      '<section class="ap-cs-sec"><h3>الالتباسات والجذور الناقصة</h3>' +
+        escBox(sheet.confusionsAndGaps, function (c) {
+          return '<div class="ap-cs-item"><b>' + c.titleHtml + '</b><small>' + c.noteHtml + '</small></div>';
+        }, 'لا توجد التباسات أو فجوات متطلبات مرصودة.') +
+      '</section>' +
+      '<section class="ap-cs-sec"><h3>المعادلات والمفاهيم الحرجة</h3>' +
+        escBox(sheet.criticalFormulas, function (f) {
+          return '<div class="ap-cs-item ap-cs-math" dir="ltr">' + f.html + '</div>';
+        }, 'ستظهر المعادلات والصيغ الحرجة تلقائياً من أخطائك وملاحظاتك.') +
+      '</section>' +
+      (sheet.professorTraps.length
+        ? '<section class="ap-cs-sec"><h3>فخاخ الدكتور</h3>' +
+            sheet.professorTraps.map(function (t) { return '<div class="ap-cs-item">' + t.textHtml + '</div>'; }).join('') +
+          '</section>'
+        : '') +
+    '</div>';
+  openOv(html);
+  if (typeof MathRender !== 'undefined' && MathRender.renderIn) {
+    try { MathRender.renderIn($('ov')); } catch (e) {}
+  }
+}
+
+function renderClassicHomeFallback() {
+  var d = getData();
+  var next = d.exams.filter(isUpcoming).sort(function (a, b) { return examTs(a) - examTs(b); })[0];
+  var due = dueCards().length;
+  var pendingHw = d.hw.filter(function (x) { return !x.done; }).sort(function (a, b) { return hwDueDays(a) - hwDueDays(b); });
+  var last = d.lectures.find(function (l) { return l.id === d.lastLec; }) || d.lectures[d.lectures.length - 1] || null;
+  var lastPct = last ? Math.round(((last.maxPage || 0) / Math.max(1, lecPages(last).length)) * 100) : 0;
+  var heroKicker = next ? (esc(next.kind || 'امتحان قادم') + ' · ' + esc(next.subject)) : (last ? ('متابعة القراءة · ' + esc(last.subject)) : ('تركيز اليوم · المستوى ' + xpLevel(d.xp)));
+  var heroTitle = next ? ('<span data-cd="' + esc(next.date) + '" data-tm="' + esc(next.time || '') + '">' + fullCd(next.date, next.time) + '</span>') : (last ? esc(last.title) : (due ? (due + ' بطاقة جاهزة للمراجعة') : (pendingHw.length ? (pendingHw.length + ' واجب قيد المتابعة') : 'بداية هادئة ليومك الدراسي')));
+  var heroSub = next ? (fmtDate(next.date) + (next.hall ? ' · ' + esc(next.hall) : '')) : (last ? ('صفحة ' + (last.lastPage || 1) + ' من ' + lecPages(last).length + ' · ' + lastPct + '%') : 'أضف أول محاضرة PDF لبدء رحلتك');
+  return '<div class="ui-hero-art"><img src="./assets/art/hero-sanctuary.jpg" alt="" decoding="async" onerror="this.style.display=\'none\'"><div class="ui-hero-scrim"><div><span class="ui-hero-kicker">' + heroKicker + '</span><div class="ui-hero-title">' + heroTitle + '</div><div class="ui-hero-sub">' + heroSub + '</div></div><div class="ui-hero-acts">' +
+    (last ? '<button type="button" class="ui-hero-btn" onclick="viewLecture(\'' + esc(last.id) + '\')">' + _homeSvg('play', 14) + 'تابع المحاضرة</button>' : '<button type="button" class="ui-hero-btn" onclick="lecForm()">' + _homeSvg('plus', 15) + 'إضافة محاضرة</button>') +
+    '<button type="button" class="ui-hero-btn ghost" onclick="openGlobalSearch()">' + _homeSvg('search', 15) + 'بحث شامل</button></div></div></div>';
+}
+
+function renderAutopilotSurface(d) {
+  if (typeof AutopilotOS === 'undefined' || !AutopilotOS.buildTodayMission) {
+    throw new Error('AUTOPILOT_UNAVAILABLE');
+  }
+  var refs = (typeof userLsGet === 'function') ? (userLsGet('JMT_RF', []) || []) : [];
+  var mission = AutopilotOS.buildTodayMission(d, { localRefs: refs });
+  _lastApMission = mission;
+  var meta = _apModeMeta(mission.mode);
+  var curBudget = (AutopilotOS.getBudgetMinutes ? AutopilotOS.getBudgetMinutes(d) : mission.totalMinutes);
+  var predHtml = '';
+  if (mission.prediction && mission.prediction.calibrated) {
+    predHtml = '<div class="ap-pred"><b>' + mission.prediction.score + '%</b><span dir="ltr">±' + mission.prediction.confidenceBand + '%</span><small>توقع المنهج</small></div>';
+  } else {
+    predHtml = '<div class="ap-pred cold"><small>' + esc((mission.prediction && mission.prediction.label) || 'تقدير أولي: غير معاير بعد') + '</small></div>';
+  }
+  var isMissingPdf = mission.primaryAction && mission.primaryAction.actionType === 'LINK_LOCAL_PDF_OR_REVIEW';
+  var primaryLabel = isMissingPdf
+    ? 'اربط ملف PDF على هذا الجهاز'
+    : (mission.mode === 'micro_start' ? 'ابدأ مهمة الـ 3 دقائق' : (mission.mode === 'fatigue_recovery' ? 'ابدأ استراحة التعافي' : 'ابدأ جلسة اليوم الآن'));
+
+  var stagesHtml = mission.stages.map(function (st, i) {
+    return '<button type="button" class="ap-stage" onclick="apLaunchStage(' + i + ')">' +
+      '<span class="ap-st-num">' + (i + 1) + '</span>' +
+      '<span class="ap-st-body"><b>' + esc(st.title) + '</b><small>' + esc(st.detail) + '</small></span>' +
+      '<span class="ap-st-min">' + st.minutes + ' د</span>' +
+    '</button>';
+  }).join('');
+
+  var budgetPills = [20, 45, 90].map(function (b) {
+    return '<button type="button" class="ap-bud' + (curBudget === b ? ' on' : '') + '" onclick="apSetBudget(' + b + ')">' + b + ' د</button>';
+  }).join('');
+
+  return '<section class="ap-card ap-mode-' + meta.cls + '" aria-label="أستاذك اليوم">' +
+    '<div class="ap-top">' +
+      '<span class="ap-badge"><i class="sdot"></i>' + meta.label + '</span>' +
+      '<div class="ap-budgets" aria-label="طاقة اليوم">' + budgetPills + '</div>' +
+    '</div>' +
+    '<div class="ap-head-row">' +
+      '<div class="ap-head-txt"><h2>' + esc(mission.headline) + '</h2><p>' + esc(mission.subline) + '</p></div>' +
+      predHtml +
+    '</div>' +
+    (mission.scoreDecayPts > 0 ? '<div class="ap-warn decay">تآكل متوقع بسبب الانقطاع: <b dir="ltr">−' + mission.scoreDecayPts + '</b> نقطة — خطوة واحدة توقفه فوراً.</div>' : '') +
+    (mission.paretoMode && mission.mode !== 'micro_start' ? '<div class="ap-warn pareto">وضع باريتو مفعّل: حماية أعلى 75% وزناً امتحانياً أولاً.</div>' : '') +
+    '<div class="ap-stages">' + stagesHtml + '</div>' +
+    '<div class="ap-ctas">' +
+      '<button type="button" class="ap-cta-main" onclick="apLaunchPrimary()">' + _homeSvg('play', 16) + esc(primaryLabel) + '</button>' +
+      '<button type="button" class="ap-cta-sec" onclick="openLivingCheatSheet()">' + (isMissingPdf ? 'افتح ورقة الإنقاذ المحلية' : 'ورقة الإنقاذ الحية') + '</button>' +
+    '</div>' +
+  '</section>';
+}
+
 function vHome() {
   var u = STATE.user, d = getData();
   var h = new Date().getHours();
@@ -32,7 +204,6 @@ function vHome() {
     '</div>'
   );
 
-  var next = d.exams.filter(isUpcoming).sort(function (a, b) { return examTs(a) - examTs(b); })[0];
   var avg = d.results.length ? Math.round(d.results.reduce(function (s, r) { return s + r.pct; }, 0) / d.results.length) : null;
 
   var todayK = iso();
@@ -49,41 +220,6 @@ function vHome() {
   var goalXp = d.goal || 100;
   var pctXp = Math.round(Math.min(100, (dx / goalXp) * 100));
   var due = dueCards().length;
-  var pendingHw = d.hw.filter(function (x) { return !x.done; }).sort(function (a, b) { return hwDueDays(a) - hwDueDays(b); });
-
-  var last = d.lectures.find(function (l) { return l.id === d.lastLec; }) || d.lectures[d.lectures.length - 1] || null;
-  var lastPod = (last && typeof GeminiTTS !== 'undefined' && GeminiTTS.getBestProgressForLecture) ? GeminiTTS.getBestProgressForLecture(last.id) : null;
-  var lastPct = last ? Math.round(((last.maxPage || 0) / Math.max(1, lecPages(last).length)) * 100) : 0;
-
-  var hasLife = d.life && d.life.setup;
-  var todayEv = hasLife ? todayEvents().filter(function (v) { return !v.done; }).slice(0, 3) : [];
-
-  var heroKicker, heroTitle, heroSub, heroProg = '', heroActs = '';
-  if (next) {
-    heroKicker = esc(next.kind || 'امتحان قادم') + ' · ' + esc(next.subject);
-    heroTitle = '<span data-cd="' + esc(next.date) + '" data-tm="' + esc(next.time || '') + '">' + fullCd(next.date, next.time) + '</span>';
-    heroSub = fmtDate(next.date) + (next.time ? ' · ' + fmtTime(next.time) : '') + (next.hall ? ' · ' + esc(next.hall) : '');
-    heroActs =
-      (last
-        ? '<button type="button" class="ui-hero-btn" onclick="viewLecture(\'' + esc(last.id) + '\')">' + _homeSvg('play', 14) + 'تابع المحاضرة</button>'
-        : '<button type="button" class="ui-hero-btn" onclick="openTool(\'tests\')">' + _homeSvg('test', 15) + 'اختبر جاهزيتك</button>') +
-      '<button type="button" class="ui-hero-btn ghost" onclick="openGlobalSearch()">' + _homeSvg('search', 15) + 'بحث شامل</button>';
-  } else if (last) {
-    heroKicker = 'متابعة القراءة · ' + esc(last.subject);
-    heroTitle = esc(last.title);
-    heroSub = 'صفحة ' + (last.lastPage || 1) + ' من ' + lecPages(last).length + ' · ' + lastPct + '% مقروء';
-    heroProg = '<div class="ui-hero-prog"><i style="width:' + lastPct + '%"></i></div>';
-    heroActs =
-      '<button type="button" class="ui-hero-btn" onclick="viewLecture(\'' + esc(last.id) + '\')">' + _homeSvg('play', 14) + 'أكمل القراءة</button>' +
-      '<button type="button" class="ui-hero-btn ghost" onclick="openSubjectPodcast(\'' + esc(last.subject) + '\',\'' + esc(last.id) + '\')">' + _homeSvg('pod', 15) + (lastPod && lastPod.pct > 0 ? lastPod.pct + '%' : 'بودكاست') + '</button>';
-  } else {
-    heroKicker = 'تركيز اليوم · المستوى ' + xpLevel(d.xp);
-    heroTitle = due ? (due + ' بطاقة جاهزة للمراجعة') : (pendingHw.length ? (pendingHw.length + ' واجب قيد المتابعة') : 'بداية هادئة ليومك الدراسي');
-    heroSub = 'أضف أول محاضرة PDF أو استعن بالبحث الشامل لبدء رحلتك';
-    heroActs =
-      '<button type="button" class="ui-hero-btn" onclick="lecForm()">' + _homeSvg('plus', 15) + 'إضافة محاضرة</button>' +
-      '<button type="button" class="ui-hero-btn ghost" onclick="openGlobalSearch()">' + _homeSvg('search', 15) + 'بحث شامل</button>';
-  }
 
   var attWarnHtml = (function () {
     if (typeof attCalc !== 'function') return '';
@@ -105,19 +241,9 @@ function vHome() {
     '</button>';
   })();
 
-  var radarHtml = (function () {
-    if (typeof MasteryEngine === 'undefined' || !MasteryEngine.list().length) return '';
-    var subjs = knownSubjects().filter(function (s) { return MasteryEngine.forSubject(s).length > 0; });
-    if (!subjs.length) return '';
-    var top = subjs.map(function (s) { return MasteryEngine.subjectRadar(s); }).sort(function (a, b) { return b.risk - a.risk; })[0];
-    if (!top || top.readiness >= 85) return '';
-    return '<button type="button" class="ui-alert-row warn" onclick="openMasteryMap(decodeURIComponent(\'' + ea(top.subject) + '\'))">' +
-      '<span class="tile-ic bronze">' + _homeSvg('compass', 20) + '</span>' +
-      '<span class="grow"><b>أولوية المراجعة: ' + esc(top.subject) + '</b><small>الجاهزية ' + top.readiness + '%' + (top.daysToExam != null ? ' · متبقي ' + top.daysToExam + ' يوم' : '') + '</small></span>' +
-      '<span class="chip warn">خطر ' + top.risk + '%</span>' +
-      uiChevronSvg() +
-    '</button>';
-  })();
+  var primarySurfaceHtml = (typeof OSKernel !== 'undefined' && OSKernel.withCircuitBreaker)
+    ? OSKernel.withCircuitBreaker('autopilot_home', function () { return renderAutopilotSurface(d); }, renderClassicHomeFallback)
+    : (function () { try { return renderAutopilotSurface(d); } catch (e) { return renderClassicHomeFallback(); } })();
 
   var todayDateLbl = new Date().toLocaleDateString('ar', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -129,30 +255,8 @@ function vHome() {
 
     '<div class="home-desk-grid">' +
       '<div class="home-col-main">' +
-        '<div class="ui-hero-art">' +
-          '<img src="./assets/art/hero-sanctuary.jpg" alt="" decoding="async" onerror="this.style.display=\'none\'">' +
-          '<div class="ui-hero-scrim">' +
-            '<div>' +
-              '<span class="ui-hero-kicker">' + heroKicker + '</span>' +
-              '<div class="ui-hero-title">' + heroTitle + '</div>' +
-              '<div class="ui-hero-sub">' + heroSub + '</div>' +
-              heroProg +
-            '</div>' +
-            '<div class="ui-hero-acts">' + heroActs + '</div>' +
-          '</div>' +
-        '</div>' +
-
+        primarySurfaceHtml +
         attWarnHtml +
-        radarHtml +
-
-        '<div class="sec-lbl"><span>مسار اليوم</span>' +
-          (hasLife ? '<button type="button" class="pill" style="padding:2px 10px;font-size:11px" onclick="openTool(\'life\')">الجدول</button>' : '') +
-        '</div>' +
-        (hasLife
-          ? (todayEv.length
-              ? '<div class="ui-timeline">' + todayEv.map(evRow).join('') + '</div>'
-              : '<div class="ui-row-group"><button type="button" class="ui-row" onclick="openTool(\'life\')"><span class="tile-ic sage">' + _homeSvg('test', 20) + '</span><span class="grow"><b>لا مهام متبقية اليوم</b><small>وقت مثالي لمراجعة خفيفة أو راحة هادئة</small></span>' + uiChevronSvg() + '</button></div>')
-          : '<div class="ui-row-group"><button type="button" class="ui-row" onclick="openTool(\'life\')"><span class="tile-ic bronze">' + _homeSvg('hw', 20) + '</span><span class="grow"><b>رتّب يومك الدراسي</b><small>إعداد سريع للمواعيد والواجبات والتذكيرات</small></span>' + uiChevronSvg() + '</button></div>') +
       '</div>' +
 
       '<div class="home-col-side">' +

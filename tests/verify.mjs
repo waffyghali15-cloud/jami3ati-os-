@@ -464,7 +464,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v84'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js') && sw.includes('./js/services/cognitive-engine.js'), 'SW v84 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v85'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js') && sw.includes('./js/services/cognitive-engine.js') && sw.includes('./js/services/autopilot-os.js'), 'SW v85 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -951,7 +951,7 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   assert(fs.readFileSync(path.join(root, 'js/views/chats.js'), 'utf8').includes('fxSpin'), 'chats.js missing circular AI indicator');
   const setSrcV78 = fs.readFileSync(path.join(root, 'js/views/settings.js'), 'utf8');
   assert(setSrcV78.includes("ldShow('توليد عيّنة الصوت'") && setSrcV78.includes("ldShow('المزامنة السحابية'"), 'settings.js missing live loader wraps');
-  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v84'"), 'config.js APP_VERSION must be v84');
+  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v85'"), 'config.js APP_VERSION must be v85');
 }
 
 // 4y. v79 Book Reader Deep Overhaul unit checks
@@ -1376,9 +1376,136 @@ await (async () => {
   chkB2(fs.readFileSync(path.join(root, 'js/tools/book-reader.js'), 'utf8').includes('createActiveDwellTracker') && fs.readFileSync(path.join(root, 'js/tools/book-reader.js'), 'utf8').includes('registerUnmountHook'), 'Active book-reader.js missing dwell tracker or unmount hook');
   chkB2(fs.readFileSync(path.join(root, 'js/services/sync-engine.js'), 'utf8').includes('os: (d.os && typeof d.os === \'object\') ? d.os : null'), 'sync-engine.js missing explicit stats.os persistence');
   chkB2(fs.readFileSync(path.join(root, 'js/tools/refs.js'), 'utf8').includes('_syncBookMeta') && fs.readFileSync(path.join(root, 'js/tools/refs.js'), 'utf8').includes('computeBookFingerprint'), 'refs.js missing bookMeta/fingerprint closure');
-  chkB2(!fs.existsSync(path.join(root, 'js/services/autopilot-os.js')) && !fs.existsSync(path.join(root, 'js/services/mentor-ai.js')) && !fs.existsSync(path.join(root, 'js/tools/stress-arena.js')), 'Batch 3/4 files must not exist in Batch 2');
+  chkB2(!fs.existsSync(path.join(root, 'js/services/mentor-ai.js')) && !fs.existsSync(path.join(root, 'js/tools/stress-arena.js')), 'Batch 4 files must not exist in Batch 3');
 
   console.log(`PASS 5d: V10 Batch-2 Cognitive Chaos & Fuzz Suite (${passedB2}/${passedB2} assertions passed, 0 failed)`);
 }
 
-console.log('PASS 4: All runtime regression, v57–v84, V10 Batch-1 & Batch-2 Chaos/Fuzz tests OK!');
+// 5e. V10 Batch-3 Autopilot Chaos & Fuzz Suite (real imports via createRequire)
+{
+  const OSKernel = require(path.join(root, 'js/core/os-kernel.js'));
+  const CEMod = require(path.join(root, 'js/services/cognitive-engine.js'));
+  const APMod = require(path.join(root, 'js/services/autopilot-os.js'));
+  const CE = CEMod.createCognitiveEngine({ OSKernel });
+  const AP = APMod.createAutopilotOS({ OSKernel, CognitiveEngine: CE });
+  const apSrc = fs.readFileSync(path.join(root, 'js/services/autopilot-os.js'), 'utf8');
+  const apCode = apSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  let passedB3 = 0;
+  const chkB3 = (cond, msg) => { assert(cond, msg); passedB3++; };
+  const tNow = Date.parse('2026-12-26T10:00:00Z');
+  const fmtIso = (ms) => new Date(ms).toISOString().slice(0, 10);
+
+  // (1) 70/30 review cap: 60 overdue cards + 25 open errors outside 72h -> reviewPct <= 40
+  const capData = OSKernel.migrateDataSchema({
+    lectures: [{ id: 'lec_1', title: 'أساسيات التوازن', subject: 'كيمياء', pages: [{ n: 1 }, { n: 2 }], pdfId: 'pdf_1' }],
+    exams: [{ subject: 'كيمياء', date: fmtIso(tNow + 14 * 86400000), time: '09:00' }],
+    cards: Array.from({ length: 60 }, (_, i) => ({ id: 'c' + i, subject: 'كيمياء', due: tNow - 86400000 })),
+    errorLog: Array.from({ length: 25 }, (_, i) => ({ id: 'e' + i, subject: 'كيمياء', q: 'سؤال ' + i, resolved: false })),
+    studyLog: [{ subject: 'كيمياء', ts: tNow - 12 * 3600000 }]
+  });
+  const capMission = AP.buildTodayMission(capData, { nowMs: tNow, budgetMinutes: 45 });
+  chkB3(capMission.mode === 'normal' && capMission.reviewPct <= 40 && capMission.overflowReviewTags.length > 0, `70/30 review cap violated: mode=${capMission.mode} reviewPct=${capMission.reviewPct}`);
+
+  // (2) Anti-starvation + paretoMode: two exams (5d & 7d), work > budget -> both get allocatedMinutes > 0
+  const antiData = OSKernel.migrateDataSchema({
+    exams: [
+      { subject: 'تشريح', date: fmtIso(tNow + 5 * 86400000), time: '09:00' },
+      { subject: 'فيزيولوجيا', date: fmtIso(tNow + 7 * 86400000), time: '09:00' }
+    ],
+    concepts: [
+      { id: 'a1', subject: 'تشريح', title: 'القلب', importance: 3, mastery: 10 },
+      { id: 'a2', subject: 'تشريح', title: 'الأوعية', importance: 3, mastery: 15 },
+      { id: 'a3', subject: 'تشريح', title: 'الأعصاب', importance: 3, mastery: 5 },
+      { id: 'p1', subject: 'فيزيولوجيا', title: 'التنفس', importance: 3, mastery: 20 },
+      { id: 'p2', subject: 'فيزيولوجيا', title: 'الكلية', importance: 3, mastery: 10 },
+      { id: 'p3', subject: 'فيزيولوجيا', title: 'الغدد', importance: 3, mastery: 10 }
+    ]
+  });
+  const plan = AP.rankSubjectsAndBudget(antiData, { nowMs: tNow, budgetMinutes: 45 });
+  chkB3(plan.paretoMode === true && plan.subjects.length === 2 && plan.subjects.every((s) => s.allocatedMinutes > 0), `Anti-starvation/pareto failed: ${JSON.stringify(plan.subjects.map((s) => ({ s: s.subject, m: s.allocatedMinutes })))} pareto=${plan.paretoMode}`);
+
+  // (3) micro_start after 4-day gap -> mode === 'micro_start', totalMinutes <= 5, scoreDecayPts > 0
+  const microData = OSKernel.migrateDataSchema({
+    lectures: [{ id: 'lec_m', title: 'الفصل الأول', subject: 'فيزياء', pages: [{ n: 1 }], pdfId: 'p_m' }],
+    exams: [{ subject: 'فيزياء', date: fmtIso(tNow + 20 * 86400000), time: '09:00' }],
+    studyLog: [{ subject: 'فيزياء', ts: tNow - 4 * 86400000 }]
+  });
+  const microMission = AP.buildTodayMission(microData, { nowMs: tNow, daysSinceLastStudy: 4 });
+  chkB3(microMission.mode === 'micro_start' && microMission.totalMinutes <= 5 && microMission.scoreDecayPts > 0, `micro_start failed: ${JSON.stringify({ mode: microMission.mode, min: microMission.totalMinutes, decay: microMission.scoreDecayPts })}`);
+
+  // (4) exam_triage_72h (exam in 48h) -> low-weight topics frozen in frozenLowWeight
+  const triData = OSKernel.migrateDataSchema({
+    exams: [{ subject: 'رياضيات', date: fmtIso(tNow + 2 * 86400000), time: '10:00' }],
+    os: {
+      twin: {
+        nodes: {
+          n_hi: { id: 'n_hi', subject: 'رياضيات', title: 'التكامل', weight: 3, readiness: 0.2, transferMastery: 0.2 },
+          n_lo: { id: 'n_lo', subject: 'رياضيات', title: 'هامش', weight: 0.4, readiness: 0.7, transferMastery: 0.7 }
+        }
+      }
+    }
+  });
+  const triMission = AP.buildTodayMission(triData, { nowMs: tNow, budgetMinutes: 45 });
+  chkB3(triMission.mode === 'exam_triage_72h' && triMission.frozenLowWeight.includes('n_lo'), `exam_triage_72h failed: ${JSON.stringify({ mode: triMission.mode, frozen: triMission.frozenLowWeight })}`);
+
+  // (5) Fail-open retrieval gate + recordFirstTimeSkip (0.1) + scaffolding fade
+  const gateState = OSKernel.migrateDataSchema({});
+  const offlineGate = AP.evaluateRetrievalGate(gateState, { conceptId: 'bk1:l1', isOnline: false, hasCachedQuestions: false });
+  chkB3(offlineGate.bypass === true && offlineGate.required === false, `Offline retrieval gate must fail-open: ${JSON.stringify(offlineGate)}`);
+  const skipRes = AP.recordFirstTimeSkip(gateState, 'كيمياء', 'bk1:l1', tNow);
+  chkB3(skipRes.priorKnowledge === 0.1 && gateState.os.twin.nodes['bk1:l1'].priorKnowledge === 0.1, `recordFirstTimeSkip must set priorKnowledge=0.1: ${JSON.stringify(skipRes)}`);
+  chkB3(AP.getScaffoldingPolicy(5).allowHintBeforeAttempt === false && AP.getScaffoldingPolicy(20).allowHintBeforeAttempt === true, 'Scaffolding policy fade invalid');
+
+  // (6) hasLocalPdf === false dead-task guard -> LINK_LOCAL_PDF_OR_REVIEW (never OPEN_BOOK_PAGES)
+  const syncBookData = OSKernel.migrateDataSchema({
+    os: {
+      bookMeta: {
+        bk_remote: { id: 'bk_remote', title: 'الجيولوجيا البنيوية', subject: 'جيولوجيا', pages: 120, updatedAt: tNow }
+      }
+    }
+  });
+  const syncBookMission = AP.buildTodayMission(syncBookData, { nowMs: tNow, localRefs: [] });
+  chkB3(syncBookMission.primaryAction.actionType === 'LINK_LOCAL_PDF_OR_REVIEW', `Missing local PDF must emit LINK_LOCAL_PDF_OR_REVIEW, got ${syncBookMission.primaryAction.actionType}`);
+
+  // (7) buildLivingCheatSheet: offline, zero fetch/XHR, XSS neutralized, Cu2+ < Fe3+ & $$...$$ preserved
+  chkB3(!/\bfetch\s*\(/.test(apCode) && !/\bXMLHttpRequest\b/.test(apCode), 'autopilot-os.js must contain ZERO fetch or XMLHttpRequest calls');
+  const csData = OSKernel.migrateDataSchema({
+    errorLog: [{
+      id: 'er_xss', subject: 'كيمياء', pg: 12, wrongCount: 3, resolved: false,
+      q: '<script>alert(1)</script> قارن Cu2+ < Fe3+ و $$Cu_2CO_3(OH)_2$$',
+      correctText: '$$Cu_2CO_3(OH)_2$$'
+    }],
+    os: { twin: { nodes: { c_conf: { id: 'c_conf', subject: 'كيمياء', title: 'الاتزان الأيوني', weight: 2, transferMastery: 0.3, confusionErrors: 2, prereqGapErrors: 0 } } } }
+  });
+  const cheat = AP.buildLivingCheatSheet(csData, 'كيمياء');
+  const dangerHtml = cheat.dangerPoints[0] ? cheat.dangerPoints[0].titleHtml : '';
+  chkB3(cheat.offline === true && cheat.dangerPoints.length >= 1 && cheat.confusionsAndGaps.length === 1, `CheatSheet missing errors/confusions: ${JSON.stringify(cheat)}`);
+  chkB3(!dangerHtml.includes('<script>') && dangerHtml.includes('&lt;script&gt;alert(1)&lt;/script&gt;') && dangerHtml.includes('Cu2+ &lt; Fe3+') && dangerHtml.includes('$$Cu_2CO_3(OH)_2$$'), `CheatSheet XSS/KaTeX guard failed: ${dangerHtml}`);
+
+  // (8) Proactivity budget: maxPerSession=1, denied during active input, allowed on backtracks>=3, 2nd denied
+  AP.resetProactivitySession();
+  const nBusy = AP.evaluateProactiveNudge(csData, { isActiveInput: true, backtracks: 5 });
+  const nFirst = AP.evaluateProactiveNudge(csData, { isActiveInput: false, backtracks: 3 });
+  const nSecond = AP.evaluateProactiveNudge(csData, { isActiveInput: false, backtracks: 4 });
+  chkB3(nBusy.allowed === false && nFirst.allowed === true && nFirst.maxPerSession === 1 && nSecond.allowed === false, `Proactivity budget failed: busy=${nBusy.allowed} first=${nFirst.allowed} second=${nSecond.allowed}`);
+
+  // (9) Circuit breaker on autopilot_home falls back cleanly without throwing
+  const cbOut = OSKernel.withCircuitBreaker('autopilot_home', () => { throw new Error('BOOM'); }, () => 'CLASSIC_FALLBACK');
+  chkB3(cbOut === 'CLASSIC_FALLBACK', `Circuit breaker must invoke fallback on autopilot_home error, got ${cbOut}`);
+
+  // (10) Asset, load-order, CSS token & version parity + home global handlers + no Batch-4 files
+  const homeSrc = fs.readFileSync(path.join(root, 'js/views/home.js'), 'utf8');
+  const fxSrcV85 = fs.readFileSync(path.join(root, 'css/fx.css'), 'utf8');
+  const lecSrcV85 = fs.readFileSync(path.join(root, 'js/views/lectures.js'), 'utf8');
+  const brSrcV85 = fs.readFileSync(path.join(root, 'js/tools/book-reader.js'), 'utf8');
+  chkB3(html.includes('./js/services/autopilot-os.js') && sw.includes('./js/services/autopilot-os.js'), 'autopilot-os.js missing from index.html or sw.js');
+  chkB3(html.indexOf('./js/services/mastery-engine.js') < html.indexOf('./js/services/autopilot-os.js') && html.indexOf('./js/services/autopilot-os.js') < html.indexOf('./js/views/home.js'), 'Script load order invalid for autopilot-os.js');
+  chkB3(homeSrc.indexOf('function apSetBudget(') < homeSrc.indexOf('function vHome(') && homeSrc.indexOf('function openLivingCheatSheet(') < homeSrc.indexOf('function vHome('), 'home.js Autopilot handlers must be declared at top-level outside vHome()');
+  chkB3(lecSrcV85.includes('_lecDwell.setPage(n)') && brSrcV85.includes('BstSkipRetrievalGate'), 'Missing lecture dwell setPage or book-reader Fail-Open retrieval gate');
+  chkB3(!fxSrcV85.includes('#4c1d95') && !fxSrcV85.includes('#7c3aed') && !fxSrcV85.includes('#2563eb') && !fxSrcV85.includes('#1d4ed8') && fxSrcV85.includes('.ap-card'), 'fx.css missing .ap-card or contains banned purple/neon-blue hex');
+  chkB3(!fs.existsSync(path.join(root, 'js/services/mentor-ai.js')) && !fs.existsSync(path.join(root, 'js/tools/stress-arena.js')), 'Batch-4 files must not exist in Batch 3');
+
+  console.log(`PASS 5e: V10 Batch-3 Autopilot Chaos & Fuzz Suite (${passedB3}/${passedB3} assertions passed, 0 failed)`);
+}
+
+console.log('PASS 4: All runtime regression, v57–v85, V10 Batch-1, Batch-2 & Batch-3 Chaos/Fuzz tests OK!');

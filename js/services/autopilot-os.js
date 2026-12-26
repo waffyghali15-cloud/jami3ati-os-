@@ -1,0 +1,761 @@
+/* ============================================================================
+   جامعتي OS — محرك القيادة الذاتية وورقة الإنقاذ الحية (V10 Batch 3)
+   - حتمي 100% أوفلاين — صفر استدعاءات شبكة أو LLM
+   - UMD + DI (`globalThis.JMT.AutopilotOS` + Node require via `createAutopilotOS`)
+   - 5 أنماط تشغيل، سقف مراجعة 70/30، منع تجويع المواد، وضع باريتو، بوابة Fail-Open
+   ============================================================================ */
+(function (root, factory) {
+  var osKernel = (root.JMT && root.JMT.OSKernel) || root.OSKernel || null;
+  var cog = (root.JMT && root.JMT.CognitiveEngine) || root.CognitiveEngine || null;
+  var fsrsRef = (typeof root.fsrsNext === 'function') ? { fsrsNext: root.fsrsNext } : null;
+  var api = factory({ OSKernel: osKernel, CognitiveEngine: cog, FSRS: fsrsRef });
+  root.JMT = root.JMT || {};
+  root.JMT.AutopilotOS = api;
+  root.AutopilotOS = api;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (defaultDeps) {
+  'use strict';
+
+  var DEFAULT_BUDGET_MIN = 45;
+  var ALLOWED_BUDGETS = [20, 45, 90];
+  var DEFAULT_REVIEW_RATIO = 0.30;
+  var HARD_MAX_REVIEW_RATIO = 0.40;
+  var PARETO_PROTECT_RATIO = 0.75;
+  var TRIAGE_HOURS = 72;
+  var TRIAGE_DAYS = 3;
+  var MICRO_START_GAP_DAYS = 3;
+  var MICRO_START_MIN = 3;
+  var MAX_PROACTIVE_PER_SESSION = 1;
+
+  function createAutopilotOS(deps) {
+    deps = deps || {};
+    var K = deps.OSKernel || null;
+    var CE = deps.CognitiveEngine || null;
+    var nowFn = (typeof deps.nowMsFn === 'function') ? deps.nowMsFn : Date.now;
+    var _sessionNudgesShown = 0;
+
+    function _now(nowMs) {
+      return (typeof nowMs === 'number' && Number.isFinite(nowMs)) ? nowMs : nowFn();
+    }
+
+    function _finite(x, fb) {
+      var n = Number(x);
+      return Number.isFinite(n) ? n : (fb == null ? 0 : fb);
+    }
+
+    function _localDateKey(nowMs, tzOffsetMin) {
+      if (K && typeof K.localDateKey === 'function') return K.localDateKey(new Date(nowMs), tzOffsetMin);
+      var d = new Date(nowMs);
+      return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    }
+
+    function _safeElapsedDays(prevMs, nowMs) {
+      if (K && typeof K.safeElapsedDays === 'function') return K.safeElapsedDays(prevMs, nowMs);
+      var p = Number(prevMs), n = Number(nowMs);
+      if (!Number.isFinite(p) || !Number.isFinite(n) || n <= p) return 0;
+      return Math.min(3650, Math.max(0, (n - p) / 86400000));
+    }
+
+    function _escapeKatex(raw) {
+      if (K && typeof K.escapeHtmlPreserveKatex === 'function') return K.escapeHtmlPreserveKatex(raw);
+      return String(raw == null ? '' : raw)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function _ensureState(state) {
+      if (!state || typeof state !== 'object') state = {};
+      if (K && typeof K.migrateDataSchema === 'function') K.migrateDataSchema(state);
+      else {
+        if (!state.os || typeof state.os !== 'object') state.os = {};
+        if (!Array.isArray(state.os.events)) state.os.events = [];
+      }
+      if (!state.os.twin || typeof state.os.twin !== 'object') {
+        state.os.twin = (CE && CE.createEmptyTwin) ? CE.createEmptyTwin() : {};
+      }
+      var tw = state.os.twin;
+      if (!tw.nodes || typeof tw.nodes !== 'object') tw.nodes = {};
+      if (!tw.predictions || typeof tw.predictions !== 'object') tw.predictions = {};
+      if (!tw.calibration || typeof tw.calibration !== 'object') tw.calibration = { factor: 1, history: [], bySubject: {} };
+      if (!tw.profile || typeof tw.profile !== 'object') tw.profile = { lastStudyBySubject: {}, recentMistakes: [], recentResponses: [] };
+      if (!tw.paceBySubject || typeof tw.paceBySubject !== 'object') tw.paceBySubject = {};
+      if (!tw.dwell || typeof tw.dwell !== 'object') tw.dwell = { byPage: {}, totalActiveMs: 0, backtracks: 0 };
+      if (!state.os.autopilot || typeof state.os.autopilot !== 'object') {
+        state.os.autopilot = { dailyBudgetMinutes: DEFAULT_BUDGET_MIN };
+      }
+      return state;
+    }
+
+    function getBudgetMinutes(state, overrideMin) {
+      if (overrideMin != null && Number.isFinite(Number(overrideMin)) && Number(overrideMin) >= 10) {
+        return Math.min(180, Math.max(10, Math.round(Number(overrideMin))));
+      }
+      var st = _ensureState(state);
+      var saved = Number(st.os.autopilot.dailyBudgetMinutes);
+      if (Number.isFinite(saved) && saved >= 10) return Math.min(180, Math.round(saved));
+      var samples = (st.os.twin.profile && Array.isArray(st.os.twin.profile.focusSamples)) ? st.os.twin.profile.focusSamples : [];
+      if (samples.length >= 3) {
+        var avg = samples.reduce(function (a, b) { return a + _finite(b, 45); }, 0) / samples.length;
+        if (avg >= 15) return Math.min(90, Math.max(20, Math.round(avg / 5) * 5));
+      }
+      return DEFAULT_BUDGET_MIN;
+    }
+
+    function setBudgetMinutes(state, mins) {
+      var st = _ensureState(state);
+      var clean = Math.min(180, Math.max(10, Math.round(_finite(mins, DEFAULT_BUDGET_MIN))));
+      st.os.autopilot.dailyBudgetMinutes = clean;
+      return clean;
+    }
+
+    function _daysUntilExam(ex, nowMs) {
+      var raw = String((ex && (ex.date || ex.starts_at)) || '').slice(0, 10);
+      if (!raw) return null;
+      var tm = (ex && ex.time) ? String(ex.time).slice(0, 5) : '09:00';
+      var ts = Date.parse(raw + 'T' + tm + ':00');
+      if (!Number.isFinite(ts)) ts = Date.parse(raw + 'T09:00:00');
+      if (!Number.isFinite(ts)) return null;
+      var diff = (ts - nowMs) / 86400000;
+      return diff >= -0.2 ? Math.max(0, diff) : null;
+    }
+
+    function _getUnified(state, localRefs) {
+      if (K && typeof K.getUnifiedContent === 'function') {
+        try { return K.getUnifiedContent(state, localRefs || []); } catch (e) {}
+      }
+      return (Array.isArray(state.lectures) ? state.lectures : []).map(function (l) {
+        return { id: l.id, kind: 'lecture', title: l.title || '', subject: l.subject || '', pages: Array.isArray(l.pages) ? l.pages.length : 1, hasLocalPdf: !!l.pdfId, pdfId: l.pdfId || null };
+      });
+    }
+
+    function _dueCardsList(state, nowMs) {
+      return (Array.isArray(state.cards) ? state.cards : []).filter(function (c) {
+        if (!c) return false;
+        var due = typeof c.due === 'number' ? c.due : Date.parse(c.due || '');
+        return !Number.isFinite(due) || due <= nowMs;
+      });
+    }
+
+    function _openErrorsList(state) {
+      return (Array.isArray(state.errorLog) ? state.errorLog : []).filter(function (e) { return e && !e.resolved; });
+    }
+
+    function _lastStudyMs(state, subject) {
+      var twin = state.os && state.os.twin;
+      var ls = (twin && twin.profile && twin.profile.lastStudyBySubject) || {};
+      var best = subject ? _finite(ls[subject], 0) : 0;
+      if (!subject) {
+        Object.keys(ls).forEach(function (k) { best = Math.max(best, _finite(ls[k], 0)); });
+      }
+      var log = Array.isArray(state.studyLog) ? state.studyLog : [];
+      log.forEach(function (row) {
+        if (!row) return;
+        if (subject && row.subject && row.subject !== subject) return;
+        var ts = _finite(row.ts || row.at || Date.parse(row.date || ''), 0);
+        if (ts > best) best = ts;
+      });
+      var res = Array.isArray(state.results) ? state.results : [];
+      res.forEach(function (r) {
+        if (!r) return;
+        if (subject && r.subject && r.subject !== subject) return;
+        var ts = _finite(r.at || r.ts, 0);
+        if (ts > best) best = ts;
+      });
+      return best;
+    }
+
+    /* ---------------- 1. التوزيع متعدد المواد ووضع باريتو ---------------- */
+    function rankSubjectsAndBudget(state, opts) {
+      opts = opts || {};
+      var st = _ensureState(state);
+      var now = _now(opts.nowMs);
+      var budget = getBudgetMinutes(st, opts.budgetMinutes);
+      var unified = _getUnified(st, opts.localRefs);
+      var twinNodes = (st.os.twin && st.os.twin.nodes) || {};
+      var dueCards = _dueCardsList(st, now);
+      var openErrs = _openErrorsList(st);
+
+      var subjSet = {};
+      function addSubj(s) {
+        var k = String(s || '').trim();
+        if (k && k !== 'عشوائي') subjSet[k] = 1;
+      }
+      (Array.isArray(st.exams) ? st.exams : []).forEach(function (e) { if (e && !e.done) addSubj(e.subject || e.title); });
+      Object.keys(st.subjectMeta || {}).forEach(addSubj);
+      unified.forEach(function (u) { addSubj(u.subject); });
+      Object.keys(twinNodes).forEach(function (id) { addSubj(twinNodes[id] && twinNodes[id].subject); });
+      dueCards.forEach(function (c) { addSubj(c.subject); });
+      openErrs.forEach(function (e) { addSubj(e.subject); });
+      if (Array.isArray(opts.subjects)) opts.subjects.forEach(addSubj);
+
+      var rows = Object.keys(subjSet).map(function (subj) {
+        var minDays = Infinity;
+        (Array.isArray(st.exams) ? st.exams : []).forEach(function (ex) {
+          if (!ex || ex.done) return;
+          if ((ex.subject || ex.title) !== subj) return;
+          var d = _daysUntilExam(ex, now);
+          if (d !== null && d < minDays) minDays = d;
+        });
+        var daysToExam = minDays === Infinity ? null : Math.round(minDays * 100) / 100;
+        var effDays = daysToExam == null ? 30 : Math.max(1, daysToExam);
+
+        var nodes = Object.keys(twinNodes).map(function (k) { return twinNodes[k]; }).filter(function (n) { return n && n.subject === subj; });
+        var legacyConcepts = (Array.isArray(st.concepts) ? st.concepts : []).filter(function (c) { return c && c.subject === subj && !twinNodes[c.id]; });
+        var contentItems = unified.filter(function (u) { return u.subject === subj; });
+        var sErrs = openErrs.filter(function (e) { return e.subject === subj; });
+        var sDue = dueCards.filter(function (c) { return c.subject === subj; });
+
+        var unmasteredWeight = 0;
+        var totalWeight = 0;
+        var remMinutes = 0;
+        var rankedConcepts = [];
+
+        nodes.forEach(function (n) {
+          var w = Math.max(0.2, _finite(n.weight, 1));
+          var r = (CE && CE.computeNodeReadiness) ? CE.computeNodeReadiness(n, now, 0).readiness : _finite(n.readiness, 0);
+          totalWeight += w;
+          if (r < 0.85) {
+            unmasteredWeight += w * (1 - r);
+            remMinutes += Math.max(10, Math.round((0.85 - r) * 38 * w));
+            rankedConcepts.push({ id: n.id, title: n.title || n.id, weight: w, readiness: r, impact: w * (1 - r), lectureId: n.lectureId || null, bookId: n.bookId || '' });
+          }
+        });
+        legacyConcepts.forEach(function (c) {
+          var w = Math.max(0.5, _finite(c.importance, 1));
+          var r = Math.max(0, Math.min(1, _finite(c.mastery, 0) / 100));
+          totalWeight += w;
+          if (r < 0.85) {
+            unmasteredWeight += w * (1 - r);
+            remMinutes += Math.max(10, Math.round((0.85 - r) * 32 * w));
+            rankedConcepts.push({ id: c.id, title: c.title || c.id, weight: w, readiness: r, impact: w * (1 - r), lectureId: c.lectureId || null, bookId: '' });
+          }
+        });
+
+        /* حساب عمل متبقٍ للمحاضرات والكتب إن لم تُسجَّل عقد بعد */
+        if (!nodes.length && !legacyConcepts.length && contentItems.length) {
+          remMinutes += contentItems.length * 25;
+          unmasteredWeight += contentItems.length;
+          totalWeight += contentItems.length;
+        }
+        remMinutes += sErrs.length * 4 + sDue.length * 2;
+        if (remMinutes === 0 && (contentItems.length || sErrs.length || sDue.length)) remMinutes = 10;
+
+        var dailyNeeded = remMinutes / effDays;
+        var urgency = remMinutes / effDays;
+        rankedConcepts.sort(function (a, b) { return b.impact - a.impact; });
+
+        return {
+          subject: subj,
+          daysToExam: daysToExam,
+          effDays: effDays,
+          remainingMinutes: Math.round(remMinutes),
+          dailyNeededMinutes: Math.round(dailyNeeded * 10) / 10,
+          urgency: Math.round(urgency * 100) / 100,
+          totalWeight: Math.round(totalWeight * 100) / 100,
+          dueCardsCount: sDue.length,
+          openErrorsCount: sErrs.length,
+          contentItems: contentItems,
+          rankedConcepts: rankedConcepts,
+          paretoProtected: [],
+          allocatedMinutes: 0
+        };
+      });
+
+      rows.sort(function (a, b) { return b.urgency - a.urgency; });
+
+      var totalDailyNeeded = rows.reduce(function (s, r) { return s + r.dailyNeededMinutes; }, 0);
+      var paretoMode = totalDailyNeeded > budget;
+
+      /* توزيع عادل مانع للتجويع: وزن = sqrt(urgency) مع ضمان حصة دنيا لأي مادة لها امتحان قريب */
+      if (rows.length) {
+        var weights = rows.map(function (r) {
+          var base = Math.sqrt(Math.max(0.5, r.urgency));
+          if (r.daysToExam != null && r.daysToExam <= 10) base *= 1.15;
+          return base;
+        });
+        var wSum = weights.reduce(function (a, b) { return a + b; }, 0) || 1;
+        var remainingBudget = budget;
+        rows.forEach(function (r, idx) {
+          var share = Math.round((weights[idx] / wSum) * budget);
+          /* ضمان حد أدنى عادل لمنع تجويع المواد المجاورة ذات العمل الفعلي */
+          var minFloor = (rows.length > 1 && r.remainingMinutes > 0 && budget >= rows.length * 8) ? Math.min(10, Math.floor(budget * 0.2)) : 0;
+          r.allocatedMinutes = Math.max(minFloor, share);
+        });
+        var sumAlloc = rows.reduce(function (s, r) { return s + r.allocatedMinutes; }, 0);
+        if (sumAlloc > 0 && sumAlloc !== budget) {
+          var diff = budget - sumAlloc;
+          rows[0].allocatedMinutes = Math.max(0, rows[0].allocatedMinutes + diff);
+        }
+        remainingBudget = rows.reduce(function (s, r) { return s + r.allocatedMinutes; }, 0);
+        if (remainingBudget > budget && rows[0]) rows[0].allocatedMinutes -= (remainingBudget - budget);
+
+        if (paretoMode) {
+          rows.forEach(function (r) {
+            var targetW = r.totalWeight * PARETO_PROTECT_RATIO;
+            var acc = 0;
+            for (var ci = 0; ci < r.rankedConcepts.length; ci++) {
+              r.paretoProtected.push(r.rankedConcepts[ci]);
+              acc += r.rankedConcepts[ci].weight;
+              if (targetW > 0 && acc >= targetW) break;
+            }
+          });
+        }
+      }
+
+      return {
+        dailyBudgetMinutes: budget,
+        totalDailyNeeded: Math.round(totalDailyNeeded * 10) / 10,
+        paretoMode: paretoMode,
+        paretoProtectRatio: PARETO_PROTECT_RATIO,
+        paretoWarning: paretoMode
+          ? ('العمل اليومي المطلوب (' + Math.round(totalDailyNeeded) + ' د) يتجاوز سقفك المتاح (' + budget + ' د) — تم تفعيل وضع باريتو لحماية أعلى 75% وزناً امتحانياً وتوزيع الوقت بعدالة.')
+          : '',
+        subjects: rows
+      };
+    }
+
+    /* ---------------- 2. حارس المهام الميتة (hasLocalPdf) ---------------- */
+    function _makeContentAction(item, fallbackSubject, pageStart, pageEnd) {
+      if (!item) {
+        return { actionType: 'OPEN_CHEATSHEET', subject: fallbackSubject || '', label: 'افتح ورقة الإنقاذ الحية', hasLocalPdf: false };
+      }
+      if (item.kind === 'book') {
+        if (!item.hasLocalPdf) {
+          return {
+            actionType: 'LINK_LOCAL_PDF_OR_REVIEW',
+            fallbackAction: 'CHEATSHEET',
+            bookId: item.id,
+            title: item.title || 'كتاب متزامن',
+            subject: item.subject || fallbackSubject || '',
+            hasLocalPdf: false,
+            label: 'اربط ملف PDF محلياً أو افتح ورقة الإنقاذ'
+          };
+        }
+        return {
+          actionType: 'OPEN_BOOK_PAGES',
+          bookId: item.id,
+          pageStart: pageStart || 1,
+          pageEnd: pageEnd || Math.min(Math.max(1, item.pages || 5), (pageStart || 1) + 4),
+          title: item.title || '',
+          subject: item.subject || fallbackSubject || '',
+          hasLocalPdf: true,
+          label: 'افتح الكتاب (ص ' + (pageStart || 1) + '–' + (pageEnd || Math.min(Math.max(1, item.pages || 5), (pageStart || 1) + 4)) + ')'
+        };
+      }
+      return {
+        actionType: 'OPEN_LECTURE',
+        lectureId: item.id,
+        title: item.title || '',
+        subject: item.subject || fallbackSubject || '',
+        hasLocalPdf: !!item.hasLocalPdf,
+        label: 'افتح المحاضرة: ' + (item.title || '')
+      };
+    }
+
+    /* ---------------- 3. باني مهمة اليوم المغلقة (5 أنماط + سقف 70/30) ---------------- */
+    function buildTodayMission(state, opts) {
+      opts = opts || {};
+      var st = _ensureState(state);
+      var now = _now(opts.nowMs);
+      var dateKey = _localDateKey(now, opts.tzOffsetMin);
+      var plan = rankSubjectsAndBudget(st, opts);
+      var top = plan.subjects[0] || null;
+      var primarySubject = (opts.subject || (top && top.subject) || '');
+      var unified = _getUnified(st, opts.localRefs);
+      var openErrs = _openErrorsList(st);
+      var dueCards = _dueCardsList(st, now);
+
+      var pred = (CE && primarySubject)
+        ? CE.predictScore(st, primarySubject, { nowMs: now })
+        : { calibrated: false, label: 'تقدير أولي: غير معاير بعد', score: null, confidenceBand: null };
+
+      /* حساب الانقطاع وإعادة الحساب التلقائي GPS Recalculating */
+      var lastAnyStudy = opts.lastStudyMs != null ? _finite(opts.lastStudyMs, 0) : _lastStudyMs(st, primarySubject || null);
+      var daysSince = opts.daysSinceLastStudy != null
+        ? Math.max(0, _finite(opts.daysSinceLastStudy, 0))
+        : (lastAnyStudy > 0 ? _safeElapsedDays(lastAnyStudy, now) : 0);
+      var recalculated = daysSince >= 1;
+
+      /* فحص الإرهاق مزدوج الشرط */
+      var fatigueRes = (CE && CE.evaluateFatigue)
+        ? CE.evaluateFatigue({
+            activeSessionMinutes: _finite(opts.activeSessionMinutes, 0),
+            localHour: opts.localHour != null ? opts.localHour : new Date(now).getHours(),
+            highJitter: !!opts.highJitter,
+            responseSamples: (st.os.twin.profile && st.os.twin.profile.recentResponses) || [],
+            recentMistakes: (st.os.twin.profile && st.os.twin.profile.recentMistakes) || []
+          })
+        : { fatigued: false };
+
+      /* أقرب امتحان */
+      var nearestExam = null;
+      (Array.isArray(st.exams) ? st.exams : []).forEach(function (ex) {
+        if (!ex || ex.done) return;
+        var d = _daysUntilExam(ex, now);
+        if (d !== null && (!nearestExam || d < nearestExam.daysToExam)) {
+          nearestExam = { subject: ex.subject || ex.title || primarySubject, daysToExam: d, title: ex.kind || ex.title || 'امتحان' };
+        }
+      });
+
+      var hasTriage72h = !!(nearestExam && nearestExam.daysToExam <= TRIAGE_DAYS);
+      var hasAnyContent = unified.length > 0 || (Array.isArray(st.concepts) && st.concepts.length > 0) || Object.keys(st.os.twin.nodes || {}).length > 0;
+      var totalObs = Object.keys(st.os.twin.nodes || {}).reduce(function (s, k) {
+        var n = st.os.twin.nodes[k];
+        return s + _finite(n && n.attempts, 0) + _finite(n && n.recallReps, 0);
+      }, 0);
+
+      var primaryItem = unified.find(function (u) { return u.subject === primarySubject; }) || unified[0] || null;
+      var baseAction = _makeContentAction(primaryItem, primarySubject, 1, primaryItem ? Math.min(Math.max(1, primaryItem.pages || 5), 5) : 5);
+      var totalMin = plan.dailyBudgetMinutes;
+
+      /* اختيار النمط من الأنماط الـ 5 المتبادلة */
+      var mode = 'normal';
+      var headline = '';
+      var subline = '';
+      var stages = [];
+      var frozenLowWeight = [];
+      var overflowReviewTags = [];
+      var scoreDecayPts = 0;
+
+      if (fatigueRes.fatigued) {
+        mode = 'fatigue_recovery';
+        totalMin = 10;
+        headline = 'وقفة تعافٍ ذكية — 10 دقائق';
+        subline = 'رُصد إجهاد معرفي مع تذبذب في الأداء؛ الأفضل الآن استراحة قصيرة أو استماع صوتي خفيف لحفظ ما ثبّتّه.';
+        stages = [
+          { key: 'recover', title: 'استراحة وإعادة تركيز', minutes: 5, detail: 'تنفّس هادئ بعيداً عن الشاشة لإعادة شحن الذاكرة العاملة.', action: { actionType: 'REST_TIMER', minutes: 5, label: 'مؤقت استراحة 5 د' } },
+          { key: 'audio', title: 'استماع صوتي خفيف', minutes: 5, detail: 'مراجعة صوتية سلبية دون حل مسائل ثقيلة.', action: { actionType: 'OPEN_PODCAST', subject: primarySubject, label: 'تشغيل استماع هادئ' } }
+        ];
+      } else if (hasTriage72h) {
+        mode = 'exam_triage_72h';
+        var triageSubj = nearestExam.subject;
+        var triageRow = plan.subjects.find(function (r) { return r.subject === triageSubj; }) || top;
+        var allC = (triageRow && triageRow.rankedConcepts) || [];
+        var critical = allC.filter(function (c) { return c.weight >= 1.5 || c.impact >= 0.8; });
+        if (!critical.length) critical = allC.slice(0, 3);
+        frozenLowWeight = allC.filter(function (c) { return critical.indexOf(c) < 0; }).map(function (c) { return c.id; });
+        var triageErrs = openErrs.filter(function (e) { return e.subject === triageSubj; });
+        var hrsLeft = Math.max(1, Math.round(nearestExam.daysToExam * 24));
+        headline = 'طوارئ آخر 72 ساعة · ' + triageSubj;
+        subline = 'متبقٍ ~' + hrsLeft + ' ساعة للامتحان — جُمّدت المواضيع منخفضة الوزن للتركيز حصراً على العقد عالية الأثر والأخطاء الحرجة.';
+        var m1 = Math.max(10, Math.round(totalMin * 0.45));
+        var m2 = Math.max(10, totalMin - m1);
+        var triageItem = unified.find(function (u) { return u.subject === triageSubj; }) || primaryItem;
+        stages = [
+          { key: 'critical_errors', title: 'حسم الأخطاء المفتوحة والنقاط الحرجة', minutes: m1, count: triageErrs.length, detail: triageErrs.length ? (triageErrs.length + ' خطأ مفتوح في ' + triageSubj + ' + مراجعة سريعة للمركزيات.') : 'تثبيت أعلى المفاهيم وزناً امتحانياً.', action: triageErrs.length ? { actionType: 'OPEN_ERROR_LOG', subject: triageSubj, label: 'معالجة الأخطاء' } : _makeContentAction(triageItem, triageSubj, 1, 5) },
+          { key: 'high_weight', title: 'اختبار سريع للعقد عالية الوزن فقط', minutes: m2, frozenCount: frozenLowWeight.length, concepts: critical.slice(0, 4).map(function (c) { return c.title; }), detail: 'ممنوع فتح فصول جديدة منخفضة الوزن الآن (' + frozenLowWeight.length + ' موضوع مجمّد مؤقتاً).', action: { actionType: 'OPEN_TESTS', subject: triageSubj, label: 'اختبار إنقاذ سريع' } }
+        ];
+      } else if (daysSince >= MICRO_START_GAP_DAYS && hasAnyContent) {
+        mode = 'micro_start';
+        totalMin = MICRO_START_MIN;
+        /* حساب تآكل العلامة المتوقعة بالأرقام من طول الانقطاع */
+        scoreDecayPts = Math.round(Math.min(28, Math.max(2, (1 - Math.exp(-daysSince / 14)) * 35)) * 10) / 10;
+        headline = 'مهمة إنقاذ سريعة — 3 دقائق فقط';
+        subline = 'بعد انقطاع ' + Math.floor(daysSince) + ' أيام، يُقدّر تآكل الذاكرة بنحو −' + scoreDecayPts + ' نقطة. خطوة واحدة خفيفة تعيد الزخم فوراً.';
+        var msAction = (primaryItem && primaryItem.kind === 'book' && !primaryItem.hasLocalPdf)
+          ? baseAction
+          : (openErrs.length ? { actionType: 'OPEN_ERROR_LOG', subject: primarySubject, label: 'صحّح خطأً واحداً (3 د)' } : (dueCards.length ? { actionType: 'OPEN_CARDS', subject: primarySubject, limit: 3, label: 'راجع 3 بطاقات (3 د)' } : baseAction));
+        stages = [
+          { key: 'micro', title: 'كسر الجمود في 3 دقائق', minutes: 3, detail: 'هدف واحد صغير لإيقاف تآكل الذاكرة (−' + scoreDecayPts + ' نقطة متوقعة).', action: msAction }
+        ];
+      } else if (!hasAnyContent || (!pred.calibrated && totalObs === 0 && !dueCards.length && !openErrs.length)) {
+        mode = 'cold_start';
+        totalMin = 10;
+        headline = 'بداية باردة — معايرة سريعة لمستواك';
+        subline = hasAnyContent
+          ? 'لم تُسجّل اختبارات معايرة بعد. ابدأ بأول درس أو 5 أسئلة سريعة ليبدأ التوأم المعرفي بحساب علامتك الحقيقية.'
+          : 'أضف أول كتاب PDF أو محاضرة ليصمّم لك «جامعتي OS» خطة يومية دقيقة أوتوماتيكياً.';
+        stages = [
+          { key: 'onboard', title: hasAnyContent ? 'فتح أول درس أو 5 أسئلة معايرة' : 'إضافة أول مادة / محاضرة', minutes: 10, detail: 'خطوة واحدة نظيفة لبناء خط الأساس دون تعقيد.', action: hasAnyContent ? baseAction : { actionType: 'OPEN_ADD_LECTURE', label: 'أضف محاضرة أو كتاباً' } }
+        ];
+      } else {
+        /* النمط القياسي: 3 مراحل + سقف المراجعة الصارم 70/30 (بحد أقصى 40%) */
+        mode = 'normal';
+        var reviewDebt = dueCards.length + openErrs.length;
+        var rawRevRatio = reviewDebt > 0 ? Math.min(HARD_MAX_REVIEW_RATIO, DEFAULT_REVIEW_RATIO + (reviewDebt > 15 ? 0.08 : 0)) : 0.20;
+        var clampedRevRatio = Math.min(HARD_MAX_REVIEW_RATIO, Math.max(0.15, rawRevRatio));
+        var s1Min = Math.max(5, Math.floor(totalMin * clampedRevRatio));
+        /* ضمان حتمي ألا تتجاوز المراجعة 40% إطلاقاً */
+        if (s1Min > Math.floor(totalMin * HARD_MAX_REVIEW_RATIO)) {
+          s1Min = Math.floor(totalMin * HARD_MAX_REVIEW_RATIO);
+        }
+        var remaining = Math.max(6, totalMin - s1Min);
+        var s2Min = Math.max(4, Math.round(remaining * 0.72));
+        var s3Min = Math.max(2, remaining - s2Min);
+
+        var maxReviewCards = Math.max(3, Math.floor(s1Min / 1.5));
+        if (dueCards.length > maxReviewCards) {
+          overflowReviewTags = dueCards.slice(maxReviewCards, maxReviewCards + 8).map(function (c) { return c.subject || c.id; });
+        }
+        if (openErrs.length > 5) {
+          overflowReviewTags = overflowReviewTags.concat(openErrs.slice(5, 10).map(function (e) { return e.subject || e.id; }));
+        }
+
+        var pgStart = 1;
+        var pgEnd = primaryItem ? Math.min(Math.max(1, primaryItem.pages || 5), 5) : 5;
+        if (primaryItem && primaryItem.kind === 'book' && st.os.bookMeta && st.os.bookMeta[primaryItem.id]) {
+          var rs = st.os.bookMeta[primaryItem.id].resumeState;
+          if (rs && rs.page) { pgStart = Math.max(1, Math.floor(_finite(rs.page, 1))); pgEnd = Math.min(Math.max(pgStart, primaryItem.pages || pgStart), pgStart + 4); }
+        }
+        var targetAction = _makeContentAction(primaryItem, primarySubject, pgStart, pgEnd);
+
+        headline = 'خطة اليوم المركّزة' + (primarySubject ? (' · ' + primarySubject) : '');
+        subline = (recalculated ? 'أُعيد حساب المسار تلقائياً حسب المتاح اليوم — ' : '') +
+          (plan.paretoMode ? plan.paretoWarning : ('متابعة متوازنة لـ ' + Math.max(1, plan.subjects.length) + ' مادة ضمن ' + totalMin + ' دقيقة.'));
+
+        stages = [
+          {
+            key: 'recall_repair',
+            title: 'إغلاق ثغرة الأمس',
+            minutes: s1Min,
+            detail: (openErrs.length ? (Math.min(5, openErrs.length) + ' أخطاء مفتوحة · ') : '') + Math.min(maxReviewCards, dueCards.length) + ' بطاقة مراجعة' + (overflowReviewTags.length ? ' (الفائض مدمج كخلط في المرحلة 3)' : ''),
+            action: openErrs.length ? { actionType: 'OPEN_ERROR_LOG', subject: primarySubject, label: 'مراجعة الأخطاء' } : { actionType: 'OPEN_CARDS', subject: primarySubject, label: 'مراجعة البطاقات' }
+          },
+          {
+            key: 'targeted_new',
+            title: 'التقدم الموجّه بالفقرة',
+            minutes: s2Min,
+            detail: targetAction.actionType === 'LINK_LOCAL_PDF_OR_REVIEW'
+              ? ('الكتاب «' + (targetAction.title || primarySubject) + '» غير موجود محلياً على هذا الجهاز.')
+              : (primaryItem ? (primaryItem.kind === 'book' ? ('قراءة «' + primaryItem.title + '» ص ' + pgStart + '–' + pgEnd) : ('متابعة «' + primaryItem.title + '»')) : 'جلسة تعلّم مركّزة'),
+            action: targetAction
+          },
+          {
+            key: 'lock_in',
+            title: 'التثبيت والخلط',
+            minutes: s3Min,
+            detail: 'اختبار مدمج يخلط الجديد بقديم متشابه' + (overflowReviewTags.length ? (' + ' + overflowReviewTags.length + ' وسم خلط سريع') : ''),
+            overflowCount: overflowReviewTags.length,
+            action: { actionType: 'OPEN_TESTS', subject: primarySubject, interleaved: true, label: 'اختبار تثبيت سريع' }
+          }
+        ];
+      }
+
+      var primaryCta = (stages[1] && stages[1].action && stages[1].action.actionType === 'LINK_LOCAL_PDF_OR_REVIEW')
+        ? stages[1].action
+        : (stages[0] && stages[0].action ? stages[0].action : baseAction);
+
+      var reviewMinutes = mode === 'normal' ? stages[0].minutes : (mode === 'exam_triage_72h' ? stages[0].minutes : 0);
+      var reviewPct = totalMin > 0 ? Math.round((reviewMinutes / totalMin) * 100) : 0;
+
+      return {
+        dateKey: dateKey,
+        mode: mode,
+        subject: primarySubject,
+        headline: headline,
+        subline: subline,
+        totalMinutes: totalMin,
+        reviewMinutes: reviewMinutes,
+        reviewPct: reviewPct,
+        recalculated: recalculated,
+        daysSinceLastStudy: Math.round(daysSince * 10) / 10,
+        scoreDecayPts: scoreDecayPts,
+        prediction: pred,
+        paretoMode: plan.paretoMode,
+        paretoWarning: plan.paretoWarning,
+        subjects: plan.subjects,
+        frozenLowWeight: frozenLowWeight,
+        overflowReviewTags: overflowReviewTags,
+        stages: stages,
+        primaryAction: primaryCta,
+        scaffolding: getScaffoldingPolicy(nearestExam ? nearestExam.daysToExam : null)
+      };
+    }
+
+    /* ---------------- 4. بوابة الاستدعاء Fail-Open وتلاشي المساعدة ---------------- */
+    function evaluateRetrievalGate(state, context) {
+      context = context || {};
+      var isOnline = context.isOnline !== false;
+      var hasCached = !!context.hasCachedQuestions;
+      if (!isOnline && !hasCached) {
+        return { required: false, bypass: true, reason: 'fail_open_offline' };
+      }
+      var st = _ensureState(state);
+      var cid = String(context.conceptId || '');
+      var node = cid && st.os.twin.nodes ? st.os.twin.nodes[cid] : null;
+      if (node && (_finite(node.attempts, 0) > 0 || node.skippedFirstTime)) {
+        return { required: false, bypass: false, reason: 'already_seen' };
+      }
+      return {
+        required: true,
+        bypass: false,
+        allowSkipFirstTime: true,
+        skipLabel: 'أول مرة أقرأه — ابدأ الشرح',
+        reason: 'new_concept_probe'
+      };
+    }
+
+    function recordFirstTimeSkip(state, subject, conceptId, nowMs) {
+      var st = _ensureState(state);
+      var now = _now(nowMs);
+      var cid = String(conceptId || (subject || 'gen') + ':intro');
+      var nodes = st.os.twin.nodes = st.os.twin.nodes || {};
+      var prev = nodes[cid] || { id: cid, subject: String(subject || ''), title: cid, weight: 1, recallStability: 0, recallDifficulty: 5, recallReps: 0, recallRetrievability: 0, transferMastery: 0, bktPL: 0.1, readiness: 0, attempts: 0, correct: 0, wrong: 0, untimedCorrect: 0, unseenPassed: false, lastTs: now, lastRecallTs: 0, lastDwellMs: 0, backtracks: 0, hasteErrors: 0, pressureErrors: 0, confusionErrors: 0, prereqGapErrors: 0, distractorCounts: {}, prereqs: [] };
+      prev.priorKnowledge = 0.1;
+      prev.bktPL = Math.min(_finite(prev.bktPL, 0.1), 0.1);
+      prev.skippedFirstTime = true;
+      prev.lastTs = now;
+      nodes[cid] = prev;
+      if (K && typeof K.appendEvent === 'function') {
+        K.appendEvent(st, 'autopilot:first_time_skip', { subject: subject, conceptId: cid, priorKnowledge: 0.1 }, undefined, now);
+      }
+      return { conceptId: cid, priorKnowledge: 0.1, skipped: true };
+    }
+
+    function getScaffoldingPolicy(daysToExam) {
+      if (daysToExam == null || !Number.isFinite(Number(daysToExam)) || Number(daysToExam) > 14) {
+        return { level: 'full', allowHintBeforeAttempt: true, maxHints: 3 };
+      }
+      var d = Number(daysToExam);
+      if (d > 7) {
+        return { level: 'reduced', allowHintBeforeAttempt: true, maxHints: 1 };
+      }
+      return { level: 'minimal', allowHintBeforeAttempt: false, maxHints: 0 };
+    }
+
+    /* ---------------- 5. ميزانية المبادرة الجراحية (<= 1 لكل جلسة) ---------------- */
+    function resetProactivitySession() {
+      _sessionNudgesShown = 0;
+    }
+
+    function evaluateProactiveNudge(state, runtimeCtx) {
+      runtimeCtx = runtimeCtx || {};
+      if (runtimeCtx.isActiveInput === true) {
+        return { allowed: false, reason: 'active_input' };
+      }
+      var alreadyShown = runtimeCtx.shownInSession != null ? Number(runtimeCtx.shownInSession) : _sessionNudgesShown;
+      if (alreadyShown >= MAX_PROACTIVE_PER_SESSION) {
+        return { allowed: false, reason: 'budget_exhausted' };
+      }
+      var backtracks = _finite(runtimeCtx.backtracks, 0);
+      var repeatedErrors = _finite(runtimeCtx.repeatedErrors, 0);
+      if (backtracks < 3 && repeatedErrors < 2) {
+        return { allowed: false, reason: 'no_proven_struggle' };
+      }
+      if (runtimeCtx.shownInSession == null) _sessionNudgesShown += 1;
+      return {
+        allowed: true,
+        maxPerSession: MAX_PROACTIVE_PER_SESSION,
+        reason: backtracks >= 3 ? 'repeated_backtracks' : 'repeated_errors',
+        message: backtracks >= 3
+          ? 'لاحظت رجوعك لهذه الفقرة عدة مرات — هل تريد تلخيصها في جدول مقارنة سريع؟'
+          : 'تكرّر خطأ مشابه هنا — عرض السبب الجذري في ورقة الإنقاذ؟'
+      };
+    }
+
+    /* ---------------- 6. ورقة الإنقاذ الحية (100% محلي، صفر API، XSS/KaTeX محمي) ---------------- */
+    function buildLivingCheatSheet(state, subject) {
+      var st = _ensureState(state);
+      var subj = String(subject || '').trim();
+      var twinNodes = (st.os.twin && st.os.twin.nodes) || {};
+      var errors = (Array.isArray(st.errorLog) ? st.errorLog : []).filter(function (e) {
+        return e && (!subj || e.subject === subj);
+      });
+      var nodes = Object.keys(twinNodes).map(function (k) { return twinNodes[k]; }).filter(function (n) {
+        return n && (!subj || n.subject === subj);
+      });
+
+      var dangerPoints = [];
+      errors.slice().sort(function (a, b) { return (_finite(b.wrongCount, 1) - _finite(a.wrongCount, 1)); }).slice(0, 8).forEach(function (er) {
+        dangerPoints.push({
+          titleRaw: er.q || '',
+          titleHtml: _escapeKatex(er.q || ''),
+          detailRaw: er.correctText || er.e || '',
+          detailHtml: _escapeKatex(er.correctText || er.e || ''),
+          wrongCount: Math.max(1, _finite(er.wrongCount, 1)),
+          page: er.pg || 0
+        });
+      });
+      nodes.filter(function (n) { return _finite(n.transferMastery, 0) < 0.6; })
+        .sort(function (a, b) { return (_finite(b.weight, 1) - _finite(a.weight, 1)); })
+        .slice(0, 6)
+        .forEach(function (n) {
+          dangerPoints.push({
+            titleRaw: n.title || n.id,
+            titleHtml: _escapeKatex(n.title || n.id),
+            detailRaw: 'إتقان الفهم: ' + Math.round(_finite(n.transferMastery, 0) * 100) + '%',
+            detailHtml: _escapeKatex('إتقان الفهم: ' + Math.round(_finite(n.transferMastery, 0) * 100) + '%'),
+            wrongCount: _finite(n.wrong, 0),
+            page: n.pageStart || 0
+          });
+        });
+
+      var confusionsAndGaps = [];
+      nodes.filter(function (n) { return _finite(n.confusionErrors, 0) > 0 || _finite(n.prereqGapErrors, 0) > 0; })
+        .forEach(function (n) {
+          var kind = _finite(n.prereqGapErrors, 0) > 0 ? 'prerequisite_gap' : 'confusion';
+          var note = kind === 'prerequisite_gap'
+            ? ('فجوة متطلب سابق' + (Array.isArray(n.prereqs) && n.prereqs.length ? (' (' + n.prereqs.join('، ') + ')') : ''))
+            : 'التباس مفاهيمي متكرر — يُنصح بجدول مقارنة';
+          confusionsAndGaps.push({
+            kind: kind,
+            titleRaw: n.title || n.id,
+            titleHtml: _escapeKatex(n.title || n.id),
+            noteRaw: note,
+            noteHtml: _escapeKatex(note)
+          });
+        });
+
+      /* فخاخ الدكتور من الدفعة 4 (فارغة بأمان الآن إن لم توجد) */
+      var profDna = (st.os.professorDna && subj && Array.isArray(st.os.professorDna[subj])) ? st.os.professorDna[subj] : [];
+      var professorTraps = profDna.map(function (tr) {
+        var txt = typeof tr === 'string' ? tr : (tr && (tr.text || tr.title || ''));
+        return { textRaw: txt, textHtml: _escapeKatex(txt) };
+      });
+
+      /* المعادلات والمفاهيم الحرجة من الأخطاء والأسئلة والعقد */
+      var criticalFormulas = [];
+      var seenFormula = {};
+      function addFormula(raw) {
+        var txt = String(raw || '').trim();
+        if (!txt || seenFormula[txt]) return;
+        if (/\$\$|\$|[_^]|[₀-₉⁰-⁹]|[<>]/.test(txt) || /صيغة|معادلة|قانون/.test(txt)) {
+          seenFormula[txt] = 1;
+          criticalFormulas.push({ raw: txt, html: _escapeKatex(txt) });
+        }
+      }
+      errors.forEach(function (er) { addFormula(er.correctText || ''); addFormula(er.q || ''); });
+      (Array.isArray(st.myQuestions) ? st.myQuestions : []).forEach(function (q) {
+        if (q && (!subj || q.subject === subj)) addFormula(q.q || '');
+      });
+      nodes.forEach(function (n) { addFormula(n.title || ''); });
+
+      return {
+        subject: subj || 'كل المواد',
+        offline: true,
+        generatedAt: _now(),
+        dangerPoints: dangerPoints,
+        confusionsAndGaps: confusionsAndGaps,
+        professorTraps: professorTraps,
+        criticalFormulas: criticalFormulas.slice(0, 12)
+      };
+    }
+
+    return {
+      DEFAULT_BUDGET_MIN: DEFAULT_BUDGET_MIN,
+      ALLOWED_BUDGETS: ALLOWED_BUDGETS,
+      DEFAULT_REVIEW_RATIO: DEFAULT_REVIEW_RATIO,
+      HARD_MAX_REVIEW_RATIO: HARD_MAX_REVIEW_RATIO,
+      PARETO_PROTECT_RATIO: PARETO_PROTECT_RATIO,
+      getBudgetMinutes: getBudgetMinutes,
+      setBudgetMinutes: setBudgetMinutes,
+      rankSubjectsAndBudget: rankSubjectsAndBudget,
+      buildTodayMission: buildTodayMission,
+      evaluateRetrievalGate: evaluateRetrievalGate,
+      recordFirstTimeSkip: recordFirstTimeSkip,
+      getScaffoldingPolicy: getScaffoldingPolicy,
+      evaluateProactiveNudge: evaluateProactiveNudge,
+      resetProactivitySession: resetProactivitySession,
+      buildLivingCheatSheet: buildLivingCheatSheet
+    };
+  }
+
+  var singleton = createAutopilotOS(defaultDeps || {});
+  singleton.createAutopilotOS = createAutopilotOS;
+  return singleton;
+});

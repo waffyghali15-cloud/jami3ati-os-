@@ -337,7 +337,23 @@ function viewLecture(id, n) {
       '<button type="button" class="x-btn" onclick="lecPage(\'' + id + '\',CUR.n-1)">‹</button>' +
     '</div>'
   );
+  _lecStartDwell(id, CUR.n, l.subject || '');
   lecPage(id, CUR.n);
+}
+
+var _lecDwell = null, _lecDwellTm = null, _lecDwellUnreg = null;
+function _lecStopDwell() {
+  if (_lecDwellTm) { clearInterval(_lecDwellTm); _lecDwellTm = null; }
+  if (_lecDwellUnreg) { try { _lecDwellUnreg(); } catch (e) {} _lecDwellUnreg = null; }
+  if (_lecDwell) { try { _lecDwell.stop(typeof getData === 'function' ? getData() : null); } catch (e) {} _lecDwell = null; }
+}
+function _lecStartDwell(id, pg, subj) {
+  _lecStopDwell();
+  if (typeof CognitiveEngine === 'undefined' || !CognitiveEngine.createActiveDwellTracker) return;
+  _lecDwell = CognitiveEngine.createActiveDwellTracker();
+  _lecDwell.start(id, pg, subj);
+  _lecDwellTm = setInterval(function () { if (_lecDwell) _lecDwell.tick(); }, 1000);
+  if (typeof registerUnmountHook === 'function') _lecDwellUnreg = registerUnmountHook(_lecStopDwell);
 }
 
 function lecSliderGo(id, v) {
@@ -434,6 +450,7 @@ async function lecPage(id, n, fromSlider) {
   var N = Math.max(1, P.length, (PDF_VIEWER.doc && PDF_VIEWER.pdfId === l.pdfId) ? PDF_VIEWER.numPages : 0);
   n = Math.max(1, Math.min(N, n));
   CUR.n = n;
+  if (_lecDwell) { try { _lecDwell.setPage(n); } catch (e) {} }
   if (n > (l.maxPage || 0)) {
     l.maxPage = n;
     var nowMs = Date.now();
