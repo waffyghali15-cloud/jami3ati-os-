@@ -1505,6 +1505,19 @@ await (async () => {
   chkB3(!fxSrcV85.includes('#4c1d95') && !fxSrcV85.includes('#7c3aed') && !fxSrcV85.includes('#2563eb') && !fxSrcV85.includes('#1d4ed8') && fxSrcV85.includes('.ap-card'), 'fx.css missing .ap-card or contains banned purple/neon-blue hex');
   chkB3(!fs.existsSync(path.join(root, 'js/services/mentor-ai.js')) && !fs.existsSync(path.join(root, 'js/tools/stress-arena.js')), 'Batch-4 files must not exist in Batch 3');
 
+  // (11) Strict academic UI language guard (zero dramatic/jargon words in visible copy)
+  const bannedWords = ['غرفة حرب', 'إنقاذ', 'طوارئ', 'كاسر تسويف', 'توأم معرفي', 'باريتو', 'قيادة ذاتية', 'أستاذك'];
+  const homeCode = homeSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const gateSlice = brSrcV85.slice(brSrcV85.indexOf('bst-ret-gate') - 80, brSrcV85.indexOf('global.BstSkipRetrievalGate') + 260).replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const w of bannedWords) {
+    chkB3(!apCode.includes(w), `Banned dramatic UI word "${w}" found in autopilot-os.js`);
+    chkB3(!homeCode.includes(w), `Banned dramatic UI word "${w}" found in home.js`);
+    chkB3(!gateSlice.includes(w), `Banned dramatic UI word "${w}" found in book-reader.js retrieval gate`);
+  }
+  chkB3(JSON.stringify(capMission.stages.map((s) => s.title)) === JSON.stringify(['1. مراجعة سابقة', '2. دراسة جديدة', '3. تثبيت واختبار']), `Normal stage titles mismatch: ${JSON.stringify(capMission.stages.map((s) => s.title))}`);
+  chkB3(AP.evaluateRetrievalGate(OSKernel.migrateDataSchema({}), { conceptId: 'bk2:l1', isOnline: true }).skipLabel === 'أول مرة أقرأ هذا الدرس — ابدأ الشرح', 'Retrieval gate skipLabel mismatch');
+  chkB3(homeSrc.includes('خطة اليوم الدراسية') && homeSrc.includes('ملخّص ليلة الامتحان') && homeSrc.includes('ابدأ دراسة اليوم') && homeSrc.includes('apCopyCheatSheet'), 'home.js missing required academic Arabic labels or copy button');
+
   console.log(`PASS 5e: V10 Batch-3 Autopilot Chaos & Fuzz Suite (${passedB3}/${passedB3} assertions passed, 0 failed)`);
 }
 

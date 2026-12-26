@@ -1657,7 +1657,9 @@
   color: #eef2f9;
 }
 
-/* ورقة الإنقاذ الحية (Living Cheat Sheet) */
+/* ملخّص ليلة الامتحان (Living Cheat Sheet) */
+.ap-cs-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ap-cs-acts .tb-btn { justify-content: center; min-height: 40px; }
 .ap-cs-body {
   display: flex;
   flex-direction: column;
