@@ -1726,9 +1726,34 @@
         '</div>'
       : '';
 
-    st.innerHTML = compactBar + '<div id="bsp-pod-mini-slot">' + getMiniPodcastHtml() + '</div>' + sheetHtml + pageNav;
+    var gateBar = '';
+    if (typeof AutopilotOS !== 'undefined' && AutopilotOS.evaluateRetrievalGate && pages.length) {
+      var gRes = AutopilotOS.evaluateRetrievalGate(typeof getData === 'function' ? getData() : {}, {
+        conceptId: ST.bookId + ':' + les.id,
+        isOnline: (typeof navigator === 'undefined') ? true : navigator.onLine !== false,
+        hasCachedQuestions: !!(ST.wsData && Array.isArray(ST.wsData.questions) && ST.wsData.questions.length)
+      });
+      if (gRes && gRes.required) {
+        gateBar = '<div id="bst-ret-gate" class="ap-ret-gate">' +
+          '<span>تهيئة سريعة قبل القراءة المتعمّقة</span>' +
+          '<button type="button" class="bsp-chip" onclick="BstSkipRetrievalGate()">' + escHtml(gRes.skipLabel || 'أول مرة أقرأه — ابدأ الشرح') + '</button>' +
+        '</div>';
+      }
+    }
+
+    st.innerHTML = compactBar + gateBar + '<div id="bsp-pod-mini-slot">' + getMiniPodcastHtml() + '</div>' + sheetHtml + pageNav;
     applyMathNow(st);
   }
+
+  global.BstSkipRetrievalGate = function () {
+    var les = ST.flatLessons[ST.lessonIdx];
+    if (les && typeof AutopilotOS !== 'undefined' && AutopilotOS.recordFirstTimeSkip) {
+      AutopilotOS.recordFirstTimeSkip(typeof getData === 'function' ? getData() : {}, (ST.rec && ST.rec.subject) || ST.meta.title || '', ST.bookId + ':' + les.id);
+      if (typeof persistData === 'function') persistData();
+    }
+    var el = document.getElementById('bst-ret-gate');
+    if (el) el.remove();
+  };
 
   /* ============================================================================
      تدقيق الأسئلة + إعادة تصميم بطاقات الأسئلة الفاخرة (KaTeX + أ/ب/ج/د + تعليل)
