@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 
+const require = createRequire(import.meta.url);
 const root = process.cwd();
 
 // 1. Check JS syntax on all files under js/ and sw.js
@@ -24,16 +26,26 @@ console.log(`PASS 1: Syntax check OK (${jsFiles.length} JS files)`);
 // 2. Manifest & Service Worker coverage
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
 for (const ic of manifest.icons || []) {
-  assert(ic.src.endsWith('.png'), `Expected PNG icon in manifest.json, got ${ic.src}`);
-  assert(fs.existsSync(path.join(root, ic.src.replace(/^\.\//, ''))), `Missing icon file ${ic.src}`);
+  assert(ic.src.endsWith('.png') || ic.src.endsWith('.svg'), `Expected PNG/SVG icon in manifest.json, got ${ic.src}`);
+  const icPath = path.join(root, ic.src.replace(/^\.\//, ''));
+  assert(fs.existsSync(icPath), `Missing icon file ${ic.src}`);
+  if (ic.src.endsWith('.png')) {
+    const buf = fs.readFileSync(icPath);
+    assert(buf.slice(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), `Invalid PNG signature: ${ic.src}`);
+    const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
+    const [ew, eh] = ic.sizes.split('x').map(Number);
+    assert.equal(w, ew, `${ic.src} width mismatch: got ${w}, expected ${ew}`);
+    assert.equal(h, eh, `${ic.src} height mismatch: got ${h}, expected ${eh}`);
+  }
 }
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 const refs = [...html.matchAll(/(?:src|href)="\.\/([^"]+)"/g)].map((m) => m[1]);
 const missing = refs.filter((r) => !sw.includes('./' + r));
 assert.deepEqual(missing, [], `Assets missing from sw.js: ${missing.join(', ')}`);
-assert(sw.includes('./icon-192.png') && sw.includes('./icon-512.png'), 'Icons missing from sw.js');
-console.log(`PASS 2: Manifest & SW coverage OK (${refs.length} linked assets + icons)`);
+assert(sw.includes('./icon-192.png') && sw.includes('./icon-512.png') && sw.includes('./favicon.svg'), 'Icons missing from sw.js');
+assert(sw.includes('./js/core/os-kernel.js') && sw.includes('./js/workers/os-worker.js'), 'V10 kernel/worker missing from sw.js precache');
+console.log(`PASS 2: Manifest & SW coverage OK (${refs.length} linked assets + icons + worker)`);
 
 // 3. No leftover legacy Supabase project ID outside SQL warning comment
 const oldId = 'pkgolwkbfryxrhkpczye';
@@ -452,7 +464,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v82'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v82 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v83'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js'), 'SW v83 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -939,7 +951,7 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   assert(fs.readFileSync(path.join(root, 'js/views/chats.js'), 'utf8').includes('fxSpin'), 'chats.js missing circular AI indicator');
   const setSrcV78 = fs.readFileSync(path.join(root, 'js/views/settings.js'), 'utf8');
   assert(setSrcV78.includes("ldShow('توليد عيّنة الصوت'") && setSrcV78.includes("ldShow('المزامنة السحابية'"), 'settings.js missing live loader wraps');
-  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v82'"), 'config.js APP_VERSION must be v82');
+  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v83'"), 'config.js APP_VERSION must be v83');
 }
 
 // 4y. v79 Book Reader Deep Overhaul unit checks
@@ -1069,4 +1081,182 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   assert(thV82.includes("uiIcon(TOOL_SVGS[id] || 'tests', 24)"), 'tools-hub.js missing v82 24px medallion SVG');
 }
 
-console.log('PASS 4: All runtime regression, v57–v82 acceptance tests OK!');
+// 5c. V10 Batch-1 Chaos & Fuzz Suite (real imports via createRequire)
+await (async () => {
+  const OSKernel = require(path.join(root, 'js/core/os-kernel.js'));
+  const OSWorker = require(path.join(root, 'js/workers/os-worker.js'));
+  const workerSrc = fs.readFileSync(path.join(root, 'js/workers/os-worker.js'), 'utf8');
+
+  // Protocol & worker isolation checks
+  assert.equal(OSKernel.APP_PROTOCOL_VERSION, 1, 'OSKernel APP_PROTOCOL_VERSION must be 1');
+  assert.equal(OSWorker.APP_PROTOCOL_VERSION, OSKernel.APP_PROTOCOL_VERSION, 'Protocol version mismatch between kernel and worker');
+  const workerCode = workerSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  assert(!/\bdocument\./.test(workerCode) && !/\blocalStorage\b/.test(workerCode) && !/createElement/.test(workerCode), 'os-worker.js must have zero DOM/Canvas/localStorage');
+
+  // (1) escapeHtmlPreserveKatex: neutralize XSS, keep Cu2+ < Fe3+ > Zn2+ visible, keep $$Cu_2CO_3(OH)_2$$ intact
+  const xssMixed = '<script>alert(1)</script> Cu2+ < Fe3+ > Zn2+ $$Cu_2CO_3(OH)_2$$ $x < y$';
+  const safeOut = OSKernel.escapeHtmlPreserveKatex(xssMixed);
+  assert(!safeOut.includes('<script>') && safeOut.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), `XSS not neutralized: ${safeOut}`);
+  assert(safeOut.includes('Cu2+ &lt; Fe3+ &gt; Zn2+'), `Chem inequality swallowed as HTML: ${safeOut}`);
+  assert(safeOut.includes('$$Cu_2CO_3(OH)_2$$'), `Display KaTeX corrupted: ${safeOut}`);
+
+  // (2) canonicalizeFormula: Unicode subscripts/superscripts, Arabic digits, strict _ vs ^ preservation
+  assert.equal(
+    OSKernel.canonicalizeFormula('Cu₂CO₃(OH)₂'),
+    OSKernel.canonicalizeFormula('Cu_2_CO_3(OH)_2'),
+    'Cu₂CO₃(OH)₂ must match Cu_2_CO_3(OH)_2'
+  );
+  assert.equal(
+    OSKernel.canonicalizeFormula('Cu₂CO₃(OH)₂'),
+    OSKernel.canonicalizeFormula('\\mathrm{Cu}_2\\mathrm{CO}_3(\\mathrm{OH})_2'),
+    'Formatting tags must be stripped cleanly'
+  );
+  assert.equal(
+    OSKernel.canonicalizeFormula('Cu٢CO٣(OH)٢'),
+    OSKernel.canonicalizeFormula('Cu2CO3(OH)2'),
+    'Arabic-Indic digits must match Latin digits'
+  );
+  assert.equal(OSKernel.canonicalizeFormula('10^٢'), OSKernel.canonicalizeFormula('10^2'), 'Arabic-Indic exponent must match Latin exponent');
+  assert.notEqual(
+    OSKernel.canonicalizeFormula('Cu₂CO₃(OH)₂'),
+    OSKernel.canonicalizeFormula('Cu₃CO₃(OH)₂'),
+    'Cu₂CO₃ must NOT match Cu₃CO₃'
+  );
+  assert.notEqual(OSKernel.canonicalizeFormula('10^2'), OSKernel.canonicalizeFormula('102'), '10^2 must NOT match 102');
+  assert.notEqual(OSKernel.canonicalizeFormula('x^2'), OSKernel.canonicalizeFormula('x_2'), 'x^2 must NOT match x_2');
+  assert.notEqual(OSKernel.canonicalizeFormula('Fe²⁺'), OSKernel.canonicalizeFormula('Fe₂⁺'), 'Fe²⁺ must NOT match Fe₂⁺');
+
+  // (3) Schema migration, event compaction, watermarks, tombstones & restoreEpoch
+  const tBase = Date.parse('2026-12-25T12:00:00Z');
+  const dLocal = OSKernel.migrateDataSchema({ lectures: [{ id: 'l1', title: 'L1', updatedAt: tBase - 1000 }], xp: 50 });
+  assert.equal(dLocal.schemaVersion, 1, 'schemaVersion must be 1');
+  assert.equal(dLocal.os.restoreEpoch, 1, 'restoreEpoch must initialize to 1');
+  assert.equal(dLocal.xp, 50, 'migrateDataSchema must preserve legacy fields');
+  // Idempotent migration
+  const migAgain = OSKernel.migrateDataSchema(dLocal);
+  assert.equal(migAgain.os.restoreEpoch, 1, 'migrateDataSchema must be idempotent');
+
+  // Append 205 events on dev_a then compact
+  for (let i = 0; i < 205; i++) {
+    OSKernel.appendEvent(dLocal, 'study:tick', { i }, 'dev_a', tBase + i * 10);
+  }
+  dLocal.os.tombstones['lecture:old_dead'] = { kind: 'lecture', id: 'old_dead', deletedAt: tBase - 100 * 86400000 };
+  const compRes = OSKernel.compactEvents(dLocal, tBase + 5000);
+  assert(compRes.folded >= 5 && dLocal.os.deviceWatermarks.dev_a >= 5, `compactEvents failed: ${JSON.stringify(compRes)} wm=${dLocal.os.deviceWatermarks.dev_a}`);
+  assert.equal(compRes.cleanedTombstones, 1, 'Old tombstone (>90d) must be purged');
+
+  // Record active tombstone & test mergePayloads against zombie event + deleted entity resurrection
+  OSKernel.applyDomainEvent(dLocal, 'lecture:deleted', { lectureId: 'l_del' }, 'dev_a', tBase + 6000);
+  const dCloud = OSKernel.migrateDataSchema({
+    lectures: [
+      { id: 'l1', title: 'L1', updatedAt: tBase - 1000 },
+      { id: 'l_del', title: 'Zombie Lecture', updatedAt: tBase - 500 }
+    ],
+    os: {
+      restoreEpoch: 1,
+      deviceWatermarks: { dev_a: 2 },
+      events: [
+        { id: 'zombie_1', deviceId: 'dev_a', seq: 1, ts: tBase, type: 'study:tick', payload: { z: 1 } },
+        { id: 'zombie_wm', deviceId: 'dev_a', seq: dLocal.os.deviceWatermarks.dev_a, ts: tBase + 50, type: 'study:tick', payload: { z: 2 } },
+        { id: 'fresh_b', deviceId: 'dev_b', seq: 1, ts: tBase + 7000, type: 'study:tick', payload: { b: 1 } }
+      ]
+    }
+  });
+  const mergedRes = OSKernel.mergePayloads(dLocal, dCloud);
+  assert.equal(mergedRes.status, 'OK', 'Matching restoreEpoch must merge');
+  assert(!mergedRes.merged.lectures.some((x) => x.id === 'l_del'), 'Tombstoned lecture must NOT resurrect');
+  assert(!mergedRes.merged.os.events.some((e) => e.id === 'zombie_1' || e.id === 'zombie_wm'), 'Events with seq <= watermark must be dropped');
+  assert(mergedRes.merged.os.events.some((e) => e.id === 'fresh_b'), 'Fresh event from dev_b must survive');
+
+  // restoreEpoch conflict guard
+  const dRestored = JSON.parse(JSON.stringify(dLocal));
+  OSKernel.applyDomainEvent(dRestored, 'backup:restored', { mode: 'replace' }, 'dev_a', tBase + 8000);
+  assert.equal(dRestored.os.restoreEpoch, 2, 'backup:restored must increment restoreEpoch');
+  const conflictRes = OSKernel.mergePayloads(dRestored, dCloud);
+  assert.equal(conflictRes.status, 'RESTORE_CONFLICT', 'Mismatched restoreEpoch must return RESTORE_CONFLICT');
+
+  // (4) ClockSkewGuard, localDateKey & CircuitBreaker
+  assert.equal(OSKernel.safeElapsedDays(tBase + 5000, tBase), 0, 'Backward clock jump must return 0');
+  assert.equal(OSKernel.safeElapsedDays(NaN, tBase), 0, 'NaN timestamp must return 0');
+  assert.equal(OSKernel.safeElapsedDays(0, 999999999999999), 3650, 'Extreme elapsed days must clamp to 3650');
+  assert.equal(OSKernel.localDateKey(new Date('2026-12-25T22:30:00Z'), -180), '2026-12-26', 'localDateKey UTC+3 rollover failed');
+
+  OSKernel.resetCircuitBreaker('fuzz_mod');
+  let fnCalls = 0, fbCalls = 0;
+  for (let i = 0; i < 4; i++) {
+    const out = OSKernel.withCircuitBreaker('fuzz_mod', () => { fnCalls++; throw new Error('boom_' + i); }, () => { fbCalls++; return 'SAFE_FALLBACK'; }, () => 10000 + i * 100);
+    assert.equal(out, 'SAFE_FALLBACK', 'Circuit breaker must invoke fallbackFn');
+  }
+  assert.equal(fnCalls, 3, 'Circuit breaker must stop calling fn after 3 errors in 10s');
+  assert.equal(fbCalls, 4, 'fallbackFn must run on all 3 failures + isolated 4th call');
+  assert(OSKernel.getDiagnostics().length <= 50, 'Diagnostics cap exceeded 50');
+
+  // Deterministic SHA-256 PDF fingerprint
+  const head = new TextEncoder().encode('%PDF-1.7 head sample data');
+  const tail = new TextEncoder().encode('%%EOF tail sample data');
+  const fp1 = await OSKernel.computeBookFingerprint(123456, head, tail);
+  const fp2 = await OSKernel.computeBookFingerprint(123456, head, tail);
+  const fp3 = await OSKernel.computeBookFingerprint(123457, head, tail);
+  assert(/^[0-9a-f]{64}$/.test(fp1), `Invalid SHA-256 fingerprint: ${fp1}`);
+  assert.equal(fp1, fp2, 'computeBookFingerprint must be deterministic');
+  assert.notEqual(fp1, fp3, 'Different PDF size must yield different fingerprint');
+
+  // ContentAdapter: unified view & subject rename
+  OSKernel.applyDomainEvent(dLocal, 'subject:renamed', { oldName: 'فيزياء', newName: 'فيزياء حديثة' }, 'dev_a', tBase + 9000);
+  dLocal.os.bookMeta.bk_1 = { title: 'Physics Book', subject: 'فيزياء', totalPages: 50, updatedAt: tBase };
+  OSKernel.applyDomainEvent(dLocal, 'subject:renamed', { oldName: 'فيزياء', newName: 'فيزياء حديثة' }, 'dev_a', tBase + 9001);
+  assert.equal(dLocal.os.bookMeta.bk_1.subject, 'فيزياء حديثة', 'subject:renamed must update bookMeta');
+  const unified = OSKernel.getUnifiedContent(dLocal, [{ id: 'bk_1', pdfId: 'p1', numPages: 50 }]);
+  assert(unified.some((x) => x.id === 'bk_1' && x.hasLocalPdf === true), 'getUnifiedContent must set hasLocalPdf=true when ref exists');
+
+  // (5) os-worker.js: Arabic normalization, Hybrid BM25 + Proximity + Alias Map, OCR detector, atomic chunker, DAG
+  assert.equal(OSWorker.normalizeArabic('الأَزورِيتُ'), OSWorker.normalizeArabic('الازوريت'), 'normalizeArabic diacritics/hamza mismatch');
+  assert(OSWorker.detectNeedsOcr('ص 12   '), 'Short page (<40 chars) must set needsOCR=true');
+  assert(!OSWorker.detectNeedsOcr('تُعدّ معادن الكربونات مثل الأزوريت والملاكيت من أهم الخامات الفلزية الطبيعية في القشرة الأرضية'), 'Rich page must set needsOCR=false');
+
+  const bigEq = '$$\n' + 'x_1 + x_2 + x_3 + '.repeat(25) + 'x_n = \\text{Cu}_2\\text{CO}_3(\\text{OH})_2\n$$';
+  const bigPage = { n: 1, text: 'مقدمة تمهيدية طويلة عن الكيمياء والمعادن.\n\n' + bigEq + '\n\nخاتمة بعد المعادلة.' };
+  const chunkOut = OSWorker.chunkPagesStreaming([bigPage], { maxChars: 280, userId: 'u1', bookId: 'b1' });
+  const eqChunks = chunkOut.chunks.filter((c) => c.text.includes('$$'));
+  assert.equal(eqChunks.length, 1, 'Long $$...$$ block must NEVER be split across two chunks');
+  assert(eqChunks[0].text.startsWith('$$') || (eqChunks[0].text.match(/\$\$/g) || []).length === 2, 'Atomic $$...$$ block incomplete');
+
+  const searchChunks = [
+    { chunkId: 'far', text: 'المعدن الأزرق يتكون بعيداً هنا ' + 'كلمة '.repeat(20) + 'الكربونات النحاسية' },
+    { chunkId: 'near', text: 'الأزوريت هو معدن كربونات نحاس زرقاء نادر.' },
+    { chunkId: 'alias', text: 'تتشكّل بلورات ازوريت مع خام azurite في مناطق الأكسدة.' }
+  ];
+  const s1 = OSWorker.searchHybrid('الازوريت', searchChunks, {});
+  assert(s1.some((h) => h.chunk.chunkId === 'alias'), 'Query "الازوريت" must match "ازوريت" / "أزوريت"');
+  const sProx = OSWorker.searchHybrid('معدن كربونات', searchChunks, {});
+  assert.equal(sProx[0].chunk.chunkId, 'near', 'Adjacent terms chunk must outrank distant terms chunk');
+  const sAlias = OSWorker.searchHybrid('ازوريت', [{ chunkId: 'syn', text: 'صيغة خام azurite الزرقاء في الطبيعة' }], { 'ازوريت': ['azurite', 'كربونات النحاس الزرقاء'] });
+  assert.equal(sAlias.length, 1 && sAlias[0].chunk.chunkId === 'syn' ? 1 : 0, 'Alias Map must retrieve offline synonym');
+
+  // DAG cycle breaking & depth <= 2 prerequisites
+  const cyclicDag = OSWorker.validateAndBreakDagCycles(
+    [
+      { id: 'A', bookId: 'b1', pageStart: 1, pageEnd: 5, title: 'Node A' },
+      { id: 'B', bookId: 'b1', pageStart: 6, pageEnd: 10, title: 'Node B' },
+      { id: 'C', bookId: 'b1', pageStart: 11, pageEnd: 15, title: 'Node C' },
+      { id: 'D', bookId: 'b1', pageStart: 16, pageEnd: 20, title: 'Node D' }
+    ],
+    [
+      { from: 'A', to: 'A' },
+      { from: 'A', to: 'B' },
+      { from: 'B', to: 'C' },
+      { from: 'C', to: 'A' },
+      { from: 'C', to: 'D' }
+    ]
+  );
+  assert(cyclicDag.isValidDag && cyclicDag.removedEdges.length === 2, `DAG cycle breaker failed: ${JSON.stringify(cyclicDag.removedEdges)}`);
+  const prereqsD = OSWorker.getPrerequisites(cyclicDag, 'D', 5);
+  assert(prereqsD.length === 2 && prereqsD.every((p) => p.depth <= 2), `Prerequisites must be strictly capped at depth<=2: ${JSON.stringify(prereqsD)}`);
+
+  // Router unmount hooks & SW non-forced update + manifest dark midnight colors check
+  assert(fs.readFileSync(path.join(root, 'js/core/router.js'), 'utf8').includes('function registerUnmountHook') && fs.readFileSync(path.join(root, 'js/core/router.js'), 'utf8').includes('_runUnmountHooks()'), 'router.js missing unmount hooks');
+  assert(fs.readFileSync(path.join(root, 'js/app.js'), 'utf8').includes('window._jmtSwUpdatePending') && fs.readFileSync(path.join(root, 'js/app.js'), 'utf8').includes('SESSION_TIMEOUT'), 'app.js missing safe SW update or 2.5s offline boot race');
+  assert(manifest.background_color === '#070e1b' && manifest.theme_color === '#0d1a30', 'manifest.json colors must match Deep Midnight Observatory splash');
+})();
+
+console.log('PASS 4: All runtime regression, v57–v83 & V10 Batch-1 Chaos/Fuzz tests OK!');

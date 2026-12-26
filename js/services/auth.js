@@ -79,9 +79,25 @@ function enterGuestMode() {
   });
 }
 
+function _applyMergedAuthData(userObj, mergedData, cloudRow) {
+  STATE.data = Object.assign(emptyUserData(), mergedData || {});
+  if (typeof OSKernel !== 'undefined' && OSKernel.migrateDataSchema) OSKernel.migrateDataSchema(STATE.data);
+  if (cloudRow && cloudRow.profile && cloudRow.profile.name) {
+    STATE.user = Object.assign(STATE.user, cloudRow.profile);
+    localStorage.setItem('jmt_user_cache', JSON.stringify(STATE.user));
+  }
+  IDB.set('jmt_data_' + userObj.id, STATE.data, 'kv');
+  STATE.syncState = 'synced';
+}
+
 function finishAuthSession(userObj) {
   STATE.user = userObj;
   localStorage.setItem('jmt_user_cache', JSON.stringify(userObj));
+  if (typeof OSKernel !== 'undefined') {
+    OSKernel.setCurrentUser(userObj.id);
+    if (OSKernel.SessionJournal) OSKernel.SessionJournal.start(userObj.id, { route: 'home' });
+    if (OSKernel.safeStoragePersist) OSKernel.safeStoragePersist().catch(function () {});
+  }
   return Promise.all([
     IDB.get('jmt_data_' + userObj.id, 'kv'),
     userObj.localOnly ? Promise.resolve(null) : pullFromCloud(userObj.id)
@@ -89,35 +105,67 @@ function finishAuthSession(userObj) {
     var localData = res[0];
     var cloudRow = res[1];
     var pullFailed = !!(cloudRow && cloudRow.error);
-    if (!pullFailed && cloudRow && cloudRow.payload && (!localData || (cloudRow.payload.updatedAt || 0) > (localData.updatedAt || 0))) {
-      STATE.data = Object.assign(emptyUserData(), cloudRow.payload);
-      if (localData && Array.isArray(localData.lectures)) {
-        (STATE.data.lectures || []).forEach(function (cl) {
-          var loc = localData.lectures.find(function (x) {
-            return x.id === cl.id || (x.title === cl.title && (x.subject || '') === (cl.subject || ''));
-          });
-          if (loc) {
-            cl.pdfId = cl.pdfId || loc.pdfId || null;
-            cl.thumb = cl.thumb || loc.thumb || null;
-            cl.img = cl.img || loc.img || null;
-            cl.hl = Object.assign({}, loc.hl || {}, cl.hl || {});
-            cl.chat = (cl.chat && cl.chat.length) ? cl.chat : (loc.chat || []);
+    if (localData && typeof OSKernel !== 'undefined' && OSKernel.migrateDataSchema) OSKernel.migrateDataSchema(localData);
+    if (cloudRow && cloudRow.payload && typeof OSKernel !== 'undefined' && OSKernel.migrateDataSchema) OSKernel.migrateDataSchema(cloudRow.payload);
+
+    if (!pullFailed && cloudRow && cloudRow.payload) {
+      if (typeof OSKernel !== 'undefined' && OSKernel.mergePayloads && localData) {
+        var mr = OSKernel.mergePayloads(localData, cloudRow.payload);
+        if (mr.status === 'RESTORE_CONFLICT') {
+          STATE.data = Object.assign(emptyUserData(), localData);
+          STATE.syncState = 'offline';
+          enterApp();
+          if (typeof openConfirmModal === 'function') {
+            openConfirmModal({
+              title: 'تعارض استعادة نسخة احتياطية',
+              message: 'يختلف جيل الاستعادة بين هذا الجهاز (' + mr.localEpoch + ') والسحابة (' + mr.cloudEpoch + '). هل تريد استخدام النسخة السحابية أم الاحتفاظ بالتعديلات المحلية؟',
+              confirmText: 'النسخة السحابية',
+              cancelText: 'الاحتفاظ بالمحلية',
+              danger: false,
+              onConfirm: function () {
+                _applyMergedAuthData(userObj, mr.cloud, cloudRow);
+                if (typeof render === 'function') render();
+              },
+              onCancel: function () {
+                STATE.data = Object.assign(emptyUserData(), mr.local);
+                STATE.data.os.restoreEpoch = Math.max(mr.localEpoch, mr.cloudEpoch);
+                persistData();
+              }
+            });
           }
-        });
+          return;
+        }
+        var merged = mr.merged;
+        if (Array.isArray(localData.lectures) && Array.isArray(merged.lectures)) {
+          merged.lectures.forEach(function (cl) {
+            var loc = localData.lectures.find(function (x) {
+              return x.id === cl.id || (x.title === cl.title && (x.subject || '') === (cl.subject || ''));
+            });
+            if (loc) {
+              cl.pdfId = cl.pdfId || loc.pdfId || null;
+              cl.thumb = cl.thumb || loc.thumb || null;
+              cl.img = cl.img || loc.img || null;
+              cl.hl = Object.assign({}, loc.hl || {}, cl.hl || {});
+              cl.chat = (cl.chat && cl.chat.length) ? cl.chat : (loc.chat || []);
+            }
+          });
+        }
+        _applyMergedAuthData(userObj, merged, cloudRow);
+        enterApp();
+        return;
       }
-      if (cloudRow.profile && cloudRow.profile.name) {
-        STATE.user = Object.assign(STATE.user, cloudRow.profile);
-        localStorage.setItem('jmt_user_cache', JSON.stringify(STATE.user));
+      if (!localData || (cloudRow.payload.updatedAt || 0) > (localData.updatedAt || 0)) {
+        _applyMergedAuthData(userObj, cloudRow.payload, cloudRow);
+        enterApp();
+        return;
       }
-      IDB.set('jmt_data_' + userObj.id, STATE.data, 'kv');
-      STATE.syncState = 'synced';
-    } else {
-      STATE.data = Object.assign(emptyUserData(), localData || {});
-      if (pullFailed) {
-        STATE.syncState = 'offline';
-      } else if (!userObj.localOnly && (STATE.data.lectures.length || STATE.data.cards.length || STATE.data.exams.length || STATE.data.chats.length || STATE.data.myQuestions.length)) {
-        scheduleCloudSync();
-      }
+    }
+    STATE.data = Object.assign(emptyUserData(), localData || {});
+    if (typeof OSKernel !== 'undefined' && OSKernel.migrateDataSchema) OSKernel.migrateDataSchema(STATE.data);
+    if (pullFailed) {
+      STATE.syncState = 'offline';
+    } else if (!userObj.localOnly && (STATE.data.lectures.length || STATE.data.cards.length || STATE.data.exams.length || STATE.data.chats.length || STATE.data.myQuestions.length)) {
+      scheduleCloudSync();
     }
     enterApp();
   });
@@ -178,6 +226,7 @@ function logout() {
     onConfirm: function () {
       if (typeof killQuiz === 'function') killQuiz();
       if (typeof stopSpeaking === 'function') stopSpeaking();
+      if (typeof OSKernel !== 'undefined' && OSKernel.onLogout) OSKernel.onLogout();
       if (sb) { try { sb.auth.signOut(); } catch (e) {} }
       STATE.user = null;
       STATE.data = null;

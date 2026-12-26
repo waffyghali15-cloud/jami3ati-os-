@@ -687,6 +687,9 @@ function delLecture(id) {
         d.myQuestions.forEach(function (q) { if (q.lecId === id) SyncEngine.trackDelete('question', q.id); });
         if (Array.isArray(d.concepts)) d.concepts.forEach(function (c) { if (c.lectureId === id) SyncEngine.trackDelete('concept', c.id); });
       }
+      if (typeof OSKernel !== 'undefined' && OSKernel.applyDomainEvent) {
+        OSKernel.applyDomainEvent(d, 'lecture:deleted', { lectureId: id });
+      }
       d.lectures = d.lectures.filter(function (x) { return x.id !== id; });
       d.myQuestions = d.myQuestions.filter(function (q) { return q.lecId !== id; });
       if (Array.isArray(d.concepts)) d.concepts = d.concepts.filter(function (c) { return c.lectureId !== id; });

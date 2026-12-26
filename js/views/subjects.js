@@ -337,6 +337,9 @@ function jmtSubjSave() {
     if (typeof cmpRenameSubject === 'function') cmpRenameSubject(old, name);
     delete d.subjectMeta[old];
     if (typeof SyncEngine !== 'undefined' && SyncEngine.trackDelete) SyncEngine.trackDelete('subject', old);
+    if (typeof OSKernel !== 'undefined' && OSKernel.applyDomainEvent) {
+      OSKernel.applyDomainEvent(d, 'subject:renamed', { oldName: old, newName: name });
+    }
     jmtSubjOpen = name;
   }
   d.subjectMeta[name] = Object.assign({}, prevMeta, { icon: jmtFrm.icon, color: jmtFrm.color });

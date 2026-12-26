@@ -65,8 +65,26 @@ function openOv(html, exitGuard) {
   pushHistoryGuard();
 }
 
+var _unmountHooks = [];
+function registerUnmountHook(fn) {
+  if (typeof fn !== 'function') return function () {};
+  if (_unmountHooks.indexOf(fn) < 0) _unmountHooks.push(fn);
+  return function () { unregisterUnmountHook(fn); };
+}
+function unregisterUnmountHook(fn) {
+  var i = _unmountHooks.indexOf(fn);
+  if (i >= 0) _unmountHooks.splice(i, 1);
+}
+function _runUnmountHooks() {
+  var snap = _unmountHooks.slice();
+  for (var i = 0; i < snap.length; i++) {
+    try { snap[i](); } catch (e) {}
+  }
+}
+
 function forceCloseOv() {
   OV_EXIT_GUARD = null;
+  _runUnmountHooks();
   $('ov').innerHTML = '';
   if (typeof stopCam === 'function') stopCam();
   if (typeof stopSpeaking === 'function') stopSpeaking();
@@ -115,6 +133,7 @@ function go(t, toolId) {
 }
 
 function _doGo(t, toolId) {
+  _runUnmountHooks();
   if (t === 'lec') {
     if (window.jmtKeep) window.jmtKeep = 0;
     else window.jmtSubjOpen = null;
