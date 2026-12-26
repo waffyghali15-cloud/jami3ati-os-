@@ -159,9 +159,8 @@ function renderRefsList() {
       '<div class="lib-cover" data-rf-act="' + openAct + '" data-id="' + esc(r.id) + '">' +
         '<img id="lib-cov-' + esc(r.id) + '" alt="' + esc(r.title) + '"' + (cachedCov ? ' src="' + esc(cachedCov) + '"' : ' style="display:none"') + '>' +
         '<div class="lib-cover-fb"' + (cachedCov ? ' style="display:none"' : '') + '>' +
-          '<span style="font-size:10px;color:#93c5fd;font-weight:700">' + esc(domLbl) + '</span>' +
           '<b>' + esc(r.title) + '</b>' +
-          '<span style="font-size:10.5px;color:#94a3b8">' + esc(r.author || (numP ? (numP + ' صفحة') : 'PDF')) + '</span>' +
+          (r.author ? '<span class="lib-cover-auth">' + esc(r.author) + '</span>' : (!isBook && numP ? '<span class="lib-cover-auth">' + esc(numP + ' صفحة') + '</span>' : '')) +
         '</div>' +
         '<div class="lib-cover-scrim"></div>' +
         '<div class="lib-cover-top">' +

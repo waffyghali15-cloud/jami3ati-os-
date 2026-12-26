@@ -49,14 +49,17 @@ function chatList() {
     (g[k] = g[k] || []).push(c);
   });
   var ks = ['اليوم', 'أمس', 'آخر 7 أيام', 'أقدم'].filter(function (k) { return g[k]; });
+  $('cl').className = 'chat-list-safe';
   $('cl').innerHTML = ks.length ? ks.map(function (k) {
     return '<div class="sec-lbl"><span>' + k + '</span><span>' + g[k].length + '</span></div>' +
       '<div class="ui-row-group">' + g[k].map(function (c) {
-        return '<div class="ui-row" onclick="openChat(\'' + c.id + '\')">' +
-          '<span class="chat-ic" aria-hidden="true">' + uiIcon('assistant', 18) + '</span>' +
+        return '<div class="ui-row chat-row" onclick="openChat(\'' + c.id + '\')">' +
+          '<span class="tile-ic chat-medallion" aria-hidden="true">' + uiIcon('assistant', 22) + '</span>' +
           '<span class="grow"><b>' + esc(c.title) + '</b><small>' + esc((c.messages[c.messages.length - 1].content || '').replace(/\n/g, ' ').slice(0, 62)) + '</small></span>' +
-          '<button type="button" class="x-btn danger" style="min-width:30px;height:30px;padding:0;border:0;background:transparent;box-shadow:none" onclick="event.stopPropagation();delChat(\'' + c.id + '\')" aria-label="حذف">' + uiIcon('trash', 16) + '</button>' +
-          uiChevronSvg() +
+          '<span class="chat-row-acts">' +
+            '<button type="button" class="chat-del-btn" onclick="event.stopPropagation();delChat(\'' + c.id + '\')" aria-label="حذف">' + uiIcon('trash', 16) + '</button>' +
+            uiChevronSvg() +
+          '</span>' +
         '</div>';
       }).join('') + '</div>';
   }).join('') : uiEmptyArt(
