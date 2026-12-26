@@ -1736,7 +1736,7 @@
       if (gRes && gRes.required) {
         gateBar = '<div id="bst-ret-gate" class="ap-ret-gate">' +
           '<span>تهيئة سريعة قبل القراءة المتعمّقة</span>' +
-          '<button type="button" class="bsp-chip" onclick="BstSkipRetrievalGate()">' + escHtml(gRes.skipLabel || 'أول مرة أقرأه — ابدأ الشرح') + '</button>' +
+          '<button type="button" class="bsp-chip" onclick="BstSkipRetrievalGate()">' + escHtml(gRes.skipLabel || 'أول مرة أقرأ هذا الدرس — ابدأ الشرح') + '</button>' +
         '</div>';
       }
     }

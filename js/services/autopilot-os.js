@@ -1,8 +1,8 @@
 /* ============================================================================
-   جامعتي OS — محرك القيادة الذاتية وورقة الإنقاذ الحية (V10 Batch 3)
+   جامعتي OS — محرك خطة اليوم وملخّص ليلة الامتحان (V10 Batch 3)
    - حتمي 100% أوفلاين — صفر استدعاءات شبكة أو LLM
    - UMD + DI (`globalThis.JMT.AutopilotOS` + Node require via `createAutopilotOS`)
-   - 5 أنماط تشغيل، سقف مراجعة 70/30، منع تجويع المواد، وضع باريتو، بوابة Fail-Open
+   - 5 أنماط تشغيل، سقف مراجعة 70/30، توزيع عادل للمواد، التركيز على الأولويات، تهيئة Fail-Open
    ============================================================================ */
 (function (root, factory) {
   var osKernel = (root.JMT && root.JMT.OSKernel) || root.OSKernel || null;
@@ -169,7 +169,7 @@
       return best;
     }
 
-    /* ---------------- 1. التوزيع متعدد المواد ووضع باريتو ---------------- */
+    /* ---------------- 1. التوزيع متعدد المواد والتركيز على الأولويات ---------------- */
     function rankSubjectsAndBudget(state, opts) {
       opts = opts || {};
       var st = _ensureState(state);
@@ -313,16 +313,16 @@
         paretoMode: paretoMode,
         paretoProtectRatio: PARETO_PROTECT_RATIO,
         paretoWarning: paretoMode
-          ? ('العمل اليومي المطلوب (' + Math.round(totalDailyNeeded) + ' د) يتجاوز سقفك المتاح (' + budget + ' د) — تم تفعيل وضع باريتو لحماية أعلى 75% وزناً امتحانياً وتوزيع الوقت بعدالة.')
+          ? ('الوقت المتاح محدود (' + budget + ' د مقابل ' + Math.round(totalDailyNeeded) + ' د مطلوبة)؛ تم ترتيب المواضيع الأعلى أهمية أولاً.')
           : '',
         subjects: rows
       };
     }
 
-    /* ---------------- 2. حارس المهام الميتة (hasLocalPdf) ---------------- */
+    /* ---------------- 2. حماية الروابط المفقودة (hasLocalPdf) ---------------- */
     function _makeContentAction(item, fallbackSubject, pageStart, pageEnd) {
       if (!item) {
-        return { actionType: 'OPEN_CHEATSHEET', subject: fallbackSubject || '', label: 'افتح ورقة الإنقاذ الحية', hasLocalPdf: false };
+        return { actionType: 'OPEN_CHEATSHEET', subject: fallbackSubject || '', label: 'افتح ملخّص ليلة الامتحان', hasLocalPdf: false };
       }
       if (item.kind === 'book') {
         if (!item.hasLocalPdf) {
@@ -333,7 +333,7 @@
             title: item.title || 'كتاب متزامن',
             subject: item.subject || fallbackSubject || '',
             hasLocalPdf: false,
-            label: 'اربط ملف PDF محلياً أو افتح ورقة الإنقاذ'
+            label: 'اختر ملف PDF على هذا الجهاز أو افتح ملخّص ليلة الامتحان'
           };
         }
         return {
@@ -357,7 +357,7 @@
       };
     }
 
-    /* ---------------- 3. باني مهمة اليوم المغلقة (5 أنماط + سقف 70/30) ---------------- */
+    /* ---------------- 3. باني خطة اليوم (5 أنماط + سقف 70/30) ---------------- */
     function buildTodayMission(state, opts) {
       opts = opts || {};
       var st = _ensureState(state);
@@ -372,7 +372,10 @@
 
       var pred = (CE && primarySubject)
         ? CE.predictScore(st, primarySubject, { nowMs: now })
-        : { calibrated: false, label: 'تقدير أولي: غير معاير بعد', score: null, confidenceBand: null };
+        : { calibrated: false, label: 'بانتظار معايرة المستوى', score: null, confidenceBand: null };
+      if (pred && !pred.calibrated) {
+        pred = Object.assign({}, pred, { label: 'بانتظار معايرة المستوى' });
+      }
 
       /* حساب الانقطاع وإعادة الحساب التلقائي GPS Recalculating */
       var lastAnyStudy = opts.lastStudyMs != null ? _finite(opts.lastStudyMs, 0) : _lastStudyMs(st, primarySubject || null);
@@ -425,11 +428,11 @@
       if (fatigueRes.fatigued) {
         mode = 'fatigue_recovery';
         totalMin = 10;
-        headline = 'وقفة تعافٍ ذكية — 10 دقائق';
-        subline = 'رُصد إجهاد معرفي مع تذبذب في الأداء؛ الأفضل الآن استراحة قصيرة أو استماع صوتي خفيف لحفظ ما ثبّتّه.';
+        headline = 'استراحة قصيرة — 10 دقائق';
+        subline = 'رُصد إرهاق خفيف وتذبذب في الأداء؛ يُفضّل أخذ استراحة قصيرة أو الاستماع إلى مراجعة صوتية هادئة الآن.';
         stages = [
-          { key: 'recover', title: 'استراحة وإعادة تركيز', minutes: 5, detail: 'تنفّس هادئ بعيداً عن الشاشة لإعادة شحن الذاكرة العاملة.', action: { actionType: 'REST_TIMER', minutes: 5, label: 'مؤقت استراحة 5 د' } },
-          { key: 'audio', title: 'استماع صوتي خفيف', minutes: 5, detail: 'مراجعة صوتية سلبية دون حل مسائل ثقيلة.', action: { actionType: 'OPEN_PODCAST', subject: primarySubject, label: 'تشغيل استماع هادئ' } }
+          { key: 'recover', title: 'استراحة بعيداً عن الشاشة', minutes: 5, detail: 'استراحة هادئة لاستعادة التركيز قبل متابعة الدراسة.', action: { actionType: 'REST_TIMER', minutes: 5, label: 'مؤقت استراحة 5 د' } },
+          { key: 'audio', title: 'مراجعة صوتية خفيفة', minutes: 5, detail: 'استماع هادئ دون حل مسائل مطوّلة.', action: { actionType: 'OPEN_PODCAST', subject: primarySubject, label: 'تشغيل مراجعة صوتية' } }
         ];
       } else if (hasTriage72h) {
         mode = 'exam_triage_72h';
@@ -441,40 +444,40 @@
         frozenLowWeight = allC.filter(function (c) { return critical.indexOf(c) < 0; }).map(function (c) { return c.id; });
         var triageErrs = openErrs.filter(function (e) { return e.subject === triageSubj; });
         var hrsLeft = Math.max(1, Math.round(nearestExam.daysToExam * 24));
-        headline = 'طوارئ آخر 72 ساعة · ' + triageSubj;
-        subline = 'متبقٍ ~' + hrsLeft + ' ساعة للامتحان — جُمّدت المواضيع منخفضة الوزن للتركيز حصراً على العقد عالية الأثر والأخطاء الحرجة.';
+        headline = 'مراجعة ما قبل الامتحان · ' + triageSubj;
+        subline = 'متبقٍ قرابة ' + hrsLeft + ' ساعة للامتحان — تم تأجيل المواضيع منخفضة الأهمية للتركيز على المواضيع عالية الوزن والأخطاء المفتوحة فقط.';
         var m1 = Math.max(10, Math.round(totalMin * 0.45));
         var m2 = Math.max(10, totalMin - m1);
         var triageItem = unified.find(function (u) { return u.subject === triageSubj; }) || primaryItem;
         stages = [
-          { key: 'critical_errors', title: 'حسم الأخطاء المفتوحة والنقاط الحرجة', minutes: m1, count: triageErrs.length, detail: triageErrs.length ? (triageErrs.length + ' خطأ مفتوح في ' + triageSubj + ' + مراجعة سريعة للمركزيات.') : 'تثبيت أعلى المفاهيم وزناً امتحانياً.', action: triageErrs.length ? { actionType: 'OPEN_ERROR_LOG', subject: triageSubj, label: 'معالجة الأخطاء' } : _makeContentAction(triageItem, triageSubj, 1, 5) },
-          { key: 'high_weight', title: 'اختبار سريع للعقد عالية الوزن فقط', minutes: m2, frozenCount: frozenLowWeight.length, concepts: critical.slice(0, 4).map(function (c) { return c.title; }), detail: 'ممنوع فتح فصول جديدة منخفضة الوزن الآن (' + frozenLowWeight.length + ' موضوع مجمّد مؤقتاً).', action: { actionType: 'OPEN_TESTS', subject: triageSubj, label: 'اختبار إنقاذ سريع' } }
+          { key: 'critical_errors', title: 'مراجعة الأخطاء والنقاط الأساسية', minutes: m1, count: triageErrs.length, detail: triageErrs.length ? (triageErrs.length + ' خطأ مفتوح في ' + triageSubj + ' ومراجعة سريعة للنقاط الأساسية.') : 'تثبيت أعلى المفاهيم وزناً امتحانياً.', action: triageErrs.length ? { actionType: 'OPEN_ERROR_LOG', subject: triageSubj, label: 'مراجعة الأخطاء' } : _makeContentAction(triageItem, triageSubj, 1, 5) },
+          { key: 'high_weight', title: 'اختبار سريع للمواضيع عالية الوزن', minutes: m2, frozenCount: frozenLowWeight.length, concepts: critical.slice(0, 4).map(function (c) { return c.title; }), detail: 'تم تأجيل ' + frozenLowWeight.length + ' موضوع منخفض الأهمية مؤقتاً للتركيز على الأهم.', action: { actionType: 'OPEN_TESTS', subject: triageSubj, label: 'اختبار سريع' } }
         ];
       } else if (daysSince >= MICRO_START_GAP_DAYS && hasAnyContent) {
         mode = 'micro_start';
         totalMin = MICRO_START_MIN;
-        /* حساب تآكل العلامة المتوقعة بالأرقام من طول الانقطاع */
+        /* حساب أثر الانقطاع على العلامة المتوقّعة */
         scoreDecayPts = Math.round(Math.min(28, Math.max(2, (1 - Math.exp(-daysSince / 14)) * 35)) * 10) / 10;
-        headline = 'مهمة إنقاذ سريعة — 3 دقائق فقط';
-        subline = 'بعد انقطاع ' + Math.floor(daysSince) + ' أيام، يُقدّر تآكل الذاكرة بنحو −' + scoreDecayPts + ' نقطة. خطوة واحدة خفيفة تعيد الزخم فوراً.';
+        headline = 'مراجعة سريعة (3 دقائق)';
+        subline = 'مضى ' + Math.floor(daysSince) + ' أيام على آخر جلسة دراسة؛ الأثر المتوقّع على العلامة نحو −' + scoreDecayPts + ' نقطة. خطوة قصيرة واحدة تحافظ على مستواك.';
         var msAction = (primaryItem && primaryItem.kind === 'book' && !primaryItem.hasLocalPdf)
           ? baseAction
           : (openErrs.length ? { actionType: 'OPEN_ERROR_LOG', subject: primarySubject, label: 'صحّح خطأً واحداً (3 د)' } : (dueCards.length ? { actionType: 'OPEN_CARDS', subject: primarySubject, limit: 3, label: 'راجع 3 بطاقات (3 د)' } : baseAction));
         stages = [
-          { key: 'micro', title: 'كسر الجمود في 3 دقائق', minutes: 3, detail: 'هدف واحد صغير لإيقاف تآكل الذاكرة (−' + scoreDecayPts + ' نقطة متوقعة).', action: msAction }
+          { key: 'micro', title: 'مراجعة سريعة (3 دقائق)', minutes: 3, detail: 'خطوة واحدة هادئة للعودة إلى الدراسة وتثبيت معلوماتك.', action: msAction }
         ];
       } else if (!hasAnyContent || (!pred.calibrated && totalObs === 0 && !dueCards.length && !openErrs.length)) {
         mode = 'cold_start';
         totalMin = 10;
-        headline = 'بداية باردة — معايرة سريعة لمستواك';
+        headline = 'خطة اليوم الدراسية';
         subline = hasAnyContent
-          ? 'لم تُسجّل اختبارات معايرة بعد. ابدأ بأول درس أو 5 أسئلة سريعة ليبدأ التوأم المعرفي بحساب علامتك الحقيقية.'
-          : 'أضف أول كتاب PDF أو محاضرة ليصمّم لك «جامعتي OS» خطة يومية دقيقة أوتوماتيكياً.';
+          ? 'بانتظار معايرة المستوى. ابدأ بأول درس أو 5 أسئلة تمهيدية ليحسب التطبيق تقديرك الدراسي بدقة.'
+          : 'أضف أول كتاب PDF أو محاضرة ليجهّز لك التطبيق خطة دراسة يومية واضحة ومنظّمة.';
         stages = [
-          { key: 'onboard', title: hasAnyContent ? 'فتح أول درس أو 5 أسئلة معايرة' : 'إضافة أول مادة / محاضرة', minutes: 10, detail: 'خطوة واحدة نظيفة لبناء خط الأساس دون تعقيد.', action: hasAnyContent ? baseAction : { actionType: 'OPEN_ADD_LECTURE', label: 'أضف محاضرة أو كتاباً' } }
+          { key: 'onboard', title: hasAnyContent ? 'فتح أول درس أو 5 أسئلة تمهيدية' : 'إضافة أول مادة أو محاضرة', minutes: 10, detail: 'خطوة واحدة لتقدير مستواك الحالي وبناء خطتك اليومية.', action: hasAnyContent ? baseAction : { actionType: 'OPEN_ADD_LECTURE', label: 'أضف محاضرة أو كتاباً' } }
         ];
       } else {
-        /* النمط القياسي: 3 مراحل + سقف المراجعة الصارم 70/30 (بحد أقصى 40%) */
+        /* الخطة اليومية القياسية: 3 مراحل + سقف المراجعة الصارم 70/30 (بحد أقصى 40%) */
         mode = 'normal';
         var reviewDebt = dueCards.length + openErrs.length;
         var rawRevRatio = reviewDebt > 0 ? Math.min(HARD_MAX_REVIEW_RATIO, DEFAULT_REVIEW_RATIO + (reviewDebt > 15 ? 0.08 : 0)) : 0.20;
@@ -504,34 +507,34 @@
         }
         var targetAction = _makeContentAction(primaryItem, primarySubject, pgStart, pgEnd);
 
-        headline = 'خطة اليوم المركّزة' + (primarySubject ? (' · ' + primarySubject) : '');
-        subline = (recalculated ? 'أُعيد حساب المسار تلقائياً حسب المتاح اليوم — ' : '') +
-          (plan.paretoMode ? plan.paretoWarning : ('متابعة متوازنة لـ ' + Math.max(1, plan.subjects.length) + ' مادة ضمن ' + totalMin + ' دقيقة.'));
+        headline = 'خطة اليوم الدراسية' + (primarySubject ? (' · ' + primarySubject) : '');
+        subline = (recalculated ? 'تم إعادة توزيع المتبقي تلقائياً على الأيام القادمة — ' : '') +
+          (plan.paretoMode ? plan.paretoWarning : ('دراسة متوازنة لـ ' + Math.max(1, plan.subjects.length) + ' مادة ضمن ' + totalMin + ' دقيقة.'));
 
         stages = [
           {
             key: 'recall_repair',
-            title: 'إغلاق ثغرة الأمس',
+            title: '1. مراجعة سابقة',
             minutes: s1Min,
-            detail: (openErrs.length ? (Math.min(5, openErrs.length) + ' أخطاء مفتوحة · ') : '') + Math.min(maxReviewCards, dueCards.length) + ' بطاقة مراجعة' + (overflowReviewTags.length ? ' (الفائض مدمج كخلط في المرحلة 3)' : ''),
+            detail: (openErrs.length ? (Math.min(5, openErrs.length) + ' أخطاء مفتوحة · ') : '') + Math.min(maxReviewCards, dueCards.length) + ' بطاقة مستحقة' + (overflowReviewTags.length ? ' (الفائض مدمج كأسئلة سريعة في الخطوة 3)' : ''),
             action: openErrs.length ? { actionType: 'OPEN_ERROR_LOG', subject: primarySubject, label: 'مراجعة الأخطاء' } : { actionType: 'OPEN_CARDS', subject: primarySubject, label: 'مراجعة البطاقات' }
           },
           {
             key: 'targeted_new',
-            title: 'التقدم الموجّه بالفقرة',
+            title: '2. دراسة جديدة',
             minutes: s2Min,
             detail: targetAction.actionType === 'LINK_LOCAL_PDF_OR_REVIEW'
               ? ('الكتاب «' + (targetAction.title || primarySubject) + '» غير موجود محلياً على هذا الجهاز.')
-              : (primaryItem ? (primaryItem.kind === 'book' ? ('قراءة «' + primaryItem.title + '» ص ' + pgStart + '–' + pgEnd) : ('متابعة «' + primaryItem.title + '»')) : 'جلسة تعلّم مركّزة'),
+              : (primaryItem ? (primaryItem.kind === 'book' ? ('قراءة «' + primaryItem.title + '» ص ' + pgStart + '–' + pgEnd) : ('متابعة «' + primaryItem.title + '»')) : 'جلسة دراسة جديدة'),
             action: targetAction
           },
           {
             key: 'lock_in',
-            title: 'التثبيت والخلط',
+            title: '3. تثبيت واختبار',
             minutes: s3Min,
-            detail: 'اختبار مدمج يخلط الجديد بقديم متشابه' + (overflowReviewTags.length ? (' + ' + overflowReviewTags.length + ' وسم خلط سريع') : ''),
+            detail: 'اختبار قصير يمزج الجديد بمفاهيم سابقة متقاربة' + (overflowReviewTags.length ? (' + ' + overflowReviewTags.length + ' سؤال مراجعة سريع') : ''),
             overflowCount: overflowReviewTags.length,
-            action: { actionType: 'OPEN_TESTS', subject: primarySubject, interleaved: true, label: 'اختبار تثبيت سريع' }
+            action: { actionType: 'OPEN_TESTS', subject: primarySubject, interleaved: true, label: 'اختبار قصير' }
           }
         ];
       }
@@ -585,7 +588,7 @@
         required: true,
         bypass: false,
         allowSkipFirstTime: true,
-        skipLabel: 'أول مرة أقرأه — ابدأ الشرح',
+        skipLabel: 'أول مرة أقرأ هذا الدرس — ابدأ الشرح',
         reason: 'new_concept_probe'
       };
     }
@@ -618,7 +621,7 @@
       return { level: 'minimal', allowHintBeforeAttempt: false, maxHints: 0 };
     }
 
-    /* ---------------- 5. ميزانية المبادرة الجراحية (<= 1 لكل جلسة) ---------------- */
+    /* ---------------- 5. ضبط الإشعارات داخل الجلسة (<= 1 لكل جلسة) ---------------- */
     function resetProactivitySession() {
       _sessionNudgesShown = 0;
     }
@@ -643,12 +646,12 @@
         maxPerSession: MAX_PROACTIVE_PER_SESSION,
         reason: backtracks >= 3 ? 'repeated_backtracks' : 'repeated_errors',
         message: backtracks >= 3
-          ? 'لاحظت رجوعك لهذه الفقرة عدة مرات — هل تريد تلخيصها في جدول مقارنة سريع؟'
-          : 'تكرّر خطأ مشابه هنا — عرض السبب الجذري في ورقة الإنقاذ؟'
+          ? 'لاحظت عودتك لهذه الفقرة أكثر من مرة — هل تريد عرض مقارنة سريعة لها؟'
+          : 'تكرّر سؤال مشابه لهذا الخطأ — هل تريد فتح ملخّص ليلة الامتحان؟'
       };
     }
 
-    /* ---------------- 6. ورقة الإنقاذ الحية (100% محلي، صفر API، XSS/KaTeX محمي) ---------------- */
+    /* ---------------- 6. ملخّص ليلة الامتحان (100% محلي، صفر API، XSS/KaTeX محمي) ---------------- */
     function buildLivingCheatSheet(state, subject) {
       var st = _ensureState(state);
       var subj = String(subject || '').trim();
@@ -678,8 +681,8 @@
           dangerPoints.push({
             titleRaw: n.title || n.id,
             titleHtml: _escapeKatex(n.title || n.id),
-            detailRaw: 'إتقان الفهم: ' + Math.round(_finite(n.transferMastery, 0) * 100) + '%',
-            detailHtml: _escapeKatex('إتقان الفهم: ' + Math.round(_finite(n.transferMastery, 0) * 100) + '%'),
+            detailRaw: 'مستوى الفهم: ' + Math.round(_finite(n.transferMastery, 0) * 100) + '%',
+            detailHtml: _escapeKatex('مستوى الفهم: ' + Math.round(_finite(n.transferMastery, 0) * 100) + '%'),
             wrongCount: _finite(n.wrong, 0),
             page: n.pageStart || 0
           });
@@ -690,8 +693,8 @@
         .forEach(function (n) {
           var kind = _finite(n.prereqGapErrors, 0) > 0 ? 'prerequisite_gap' : 'confusion';
           var note = kind === 'prerequisite_gap'
-            ? ('فجوة متطلب سابق' + (Array.isArray(n.prereqs) && n.prereqs.length ? (' (' + n.prereqs.join('، ') + ')') : ''))
-            : 'التباس مفاهيمي متكرر — يُنصح بجدول مقارنة';
+            ? ('أساس سابق يحتاج مراجعة' + (Array.isArray(n.prereqs) && n.prereqs.length ? (' (' + n.prereqs.join('، ') + ')') : ''))
+            : 'تشابه مفاهيمي متكرر — يُنصح بجدول مقارنة';
           confusionsAndGaps.push({
             kind: kind,
             titleRaw: n.title || n.id,
@@ -701,14 +704,14 @@
           });
         });
 
-      /* فخاخ الدكتور من الدفعة 4 (فارغة بأمان الآن إن لم توجد) */
+      /* ملاحظات من الدورات السابقة (تُضاف في الدفعة 4 — فارغة بأمان الآن) */
       var profDna = (st.os.professorDna && subj && Array.isArray(st.os.professorDna[subj])) ? st.os.professorDna[subj] : [];
       var professorTraps = profDna.map(function (tr) {
         var txt = typeof tr === 'string' ? tr : (tr && (tr.text || tr.title || ''));
         return { textRaw: txt, textHtml: _escapeKatex(txt) };
       });
 
-      /* المعادلات والمفاهيم الحرجة من الأخطاء والأسئلة والعقد */
+      /* المعادلات والمفاهيم الأساسية من الأخطاء والأسئلة والمواضيع */
       var criticalFormulas = [];
       var seenFormula = {};
       function addFormula(raw) {

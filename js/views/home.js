@@ -18,21 +18,46 @@ function _homeSvg(name, size) {
 
 function _apModeMeta(mode) {
   var map = {
-    normal: { label: 'خطة اليوم المركّزة', cls: 'normal' },
-    micro_start: { label: 'مهمة 3 دقائق · إنقاذ', cls: 'micro' },
-    exam_triage_72h: { label: 'طوارئ آخر 72 ساعة', cls: 'triage' },
-    fatigue_recovery: { label: 'استراحة وتعافٍ ذكي', cls: 'recover' },
-    cold_start: { label: 'بداية باردة · معايرة', cls: 'cold' }
+    normal: { label: 'خطة اليوم الدراسية', cls: 'normal' },
+    micro_start: { label: 'مراجعة سريعة (3 دقائق)', cls: 'micro' },
+    exam_triage_72h: { label: 'مراجعة ما قبل الامتحان', cls: 'triage' },
+    fatigue_recovery: { label: 'استراحة قصيرة', cls: 'recover' },
+    cold_start: { label: 'بداية جديدة', cls: 'cold' }
   };
   return map[mode] || map.normal;
 }
 
 var _lastApMission = null;
+var _lastApSheetText = '';
 function apSetBudget(mins) {
   if (typeof AutopilotOS === 'undefined') return;
   AutopilotOS.setBudgetMinutes(getData(), mins);
   if (typeof persistData === 'function') persistData();
   render();
+}
+
+function apCopyCheatSheet() {
+  var txt = _lastApSheetText || '';
+  if (!txt) return;
+  var done = function () { if (typeof toast === 'function') toast('تم نسخ ملخّص ليلة الامتحان.'); };
+  var fb = function () {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      done();
+    } catch (e) {}
+  };
+  if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(done).catch(fb);
+  } else {
+    fb();
+  }
 }
 
 function apRunAction(act) {
@@ -84,37 +109,59 @@ function openLivingCheatSheet(subject) {
   if (typeof AutopilotOS === 'undefined' || !AutopilotOS.buildLivingCheatSheet) return;
   var targetSubj = (subject != null) ? subject : ((_lastApMission && _lastApMission.subject) || '');
   var sheet = AutopilotOS.buildLivingCheatSheet(getData(), targetSubj);
+  var lines = ['ملخّص ليلة الامتحان · ' + sheet.subject];
+  if (sheet.dangerPoints.length) {
+    lines.push('', 'نقاط تحتاج مراجعة:');
+    sheet.dangerPoints.forEach(function (p) { lines.push('- ' + p.titleRaw + (p.detailRaw ? ' — ' + p.detailRaw : '')); });
+  }
+  if (sheet.confusionsAndGaps.length) {
+    lines.push('', 'مقارنات وأساسيات مرتبطة:');
+    sheet.confusionsAndGaps.forEach(function (c) { lines.push('- ' + c.titleRaw + ' — ' + c.noteRaw); });
+  }
+  if (sheet.professorTraps.length) {
+    lines.push('', 'ملاحظات من الدورات السابقة:');
+    sheet.professorTraps.forEach(function (t) { lines.push('- ' + t.textRaw); });
+  }
+  if (sheet.criticalFormulas.length) {
+    lines.push('', 'المعادلات والمفاهيم الأساسية:');
+    sheet.criticalFormulas.forEach(function (f) { lines.push('- ' + f.raw); });
+  }
+  _lastApSheetText = lines.join('\n');
+
   var escBox = function (arr, renderFn, emptyMsg) {
     return arr && arr.length ? arr.map(renderFn).join('') : '<div class="ap-cs-empty">' + emptyMsg + '</div>';
   };
   var html =
     '<div class="ov-head">' +
       '<button type="button" class="x-btn" onclick="forceCloseOv()">← رجوع</button>' +
-      '<b>ورقة الإنقاذ الحية · ' + esc(sheet.subject) + '</b>' +
-      '<button type="button" class="tb-btn" onclick="window.print()">طباعة</button>' +
+      '<b>ملخّص ليلة الامتحان</b>' +
     '</div>' +
     '<div class="ov-body ap-cs-body">' +
-      '<div class="ap-cs-note">محلية 100% · صفر استدعاءات إنترنت أو ذكاء اصطناعي</div>' +
-      '<section class="ap-cs-sec"><h3>نقاط الخطر والأخطاء المتكررة</h3>' +
+      '<div class="ap-cs-note">ملخّص محلي 100% · ' + esc(sheet.subject) + ' · يعمل بدون إنترنت</div>' +
+      '<div class="ap-cs-acts">' +
+        '<button type="button" class="tb-btn" onclick="apCopyCheatSheet()">نسخ الملخّص</button>' +
+        '<button type="button" class="tb-btn" onclick="window.print()">طباعة</button>' +
+      '</div>' +
+      '<section class="ap-cs-sec"><h3>نقاط تحتاج مراجعة</h3>' +
         escBox(sheet.dangerPoints, function (p) {
           return '<div class="ap-cs-item"><b>' + p.titleHtml + '</b>' + (p.detailHtml ? '<small>' + p.detailHtml + '</small>' : '') + (p.page ? '<span class="ap-cs-pg">ص ' + p.page + '</span>' : '') + '</div>';
         }, 'لا توجد أخطاء متكررة مسجّلة حتى الآن.') +
       '</section>' +
-      '<section class="ap-cs-sec"><h3>الالتباسات والجذور الناقصة</h3>' +
+      '<section class="ap-cs-sec"><h3>مقارنات وأساسيات مرتبطة</h3>' +
         escBox(sheet.confusionsAndGaps, function (c) {
           return '<div class="ap-cs-item"><b>' + c.titleHtml + '</b><small>' + c.noteHtml + '</small></div>';
-        }, 'لا توجد التباسات أو فجوات متطلبات مرصودة.') +
-      '</section>' +
-      '<section class="ap-cs-sec"><h3>المعادلات والمفاهيم الحرجة</h3>' +
-        escBox(sheet.criticalFormulas, function (f) {
-          return '<div class="ap-cs-item ap-cs-math" dir="ltr">' + f.html + '</div>';
-        }, 'ستظهر المعادلات والصيغ الحرجة تلقائياً من أخطائك وملاحظاتك.') +
+        }, 'لا توجد مقارنات أو أساسيات مرتبطة تحتاج مراجعة حالياً.') +
       '</section>' +
       (sheet.professorTraps.length
-        ? '<section class="ap-cs-sec"><h3>فخاخ الدكتور</h3>' +
+        ? '<section class="ap-cs-sec"><h3>ملاحظات من الدورات السابقة</h3>' +
             sheet.professorTraps.map(function (t) { return '<div class="ap-cs-item">' + t.textHtml + '</div>'; }).join('') +
           '</section>'
         : '') +
+      '<section class="ap-cs-sec"><h3>المعادلات والمفاهيم الأساسية</h3>' +
+        escBox(sheet.criticalFormulas, function (f) {
+          return '<div class="ap-cs-item ap-cs-math" dir="ltr">' + f.html + '</div>';
+        }, 'ستظهر المعادلات والمفاهيم الأساسية تلقائياً من أخطائك وملاحظاتك.') +
+      '</section>' +
     '</div>';
   openOv(html);
   if (typeof MathRender !== 'undefined' && MathRender.renderIn) {
@@ -131,7 +178,7 @@ function renderClassicHomeFallback() {
   var lastPct = last ? Math.round(((last.maxPage || 0) / Math.max(1, lecPages(last).length)) * 100) : 0;
   var heroKicker = next ? (esc(next.kind || 'امتحان قادم') + ' · ' + esc(next.subject)) : (last ? ('متابعة القراءة · ' + esc(last.subject)) : ('تركيز اليوم · المستوى ' + xpLevel(d.xp)));
   var heroTitle = next ? ('<span data-cd="' + esc(next.date) + '" data-tm="' + esc(next.time || '') + '">' + fullCd(next.date, next.time) + '</span>') : (last ? esc(last.title) : (due ? (due + ' بطاقة جاهزة للمراجعة') : (pendingHw.length ? (pendingHw.length + ' واجب قيد المتابعة') : 'بداية هادئة ليومك الدراسي')));
-  var heroSub = next ? (fmtDate(next.date) + (next.hall ? ' · ' + esc(next.hall) : '')) : (last ? ('صفحة ' + (last.lastPage || 1) + ' من ' + lecPages(last).length + ' · ' + lastPct + '%') : 'أضف أول محاضرة PDF لبدء رحلتك');
+  var heroSub = next ? (fmtDate(next.date) + (next.hall ? ' · ' + esc(next.hall) : '')) : (last ? ('صفحة ' + (last.lastPage || 1) + ' من ' + lecPages(last).length + ' · ' + lastPct + '%') : 'أضف أول محاضرة PDF لبدء الدراسة');
   return '<div class="ui-hero-art"><img src="./assets/art/hero-sanctuary.jpg" alt="" decoding="async" onerror="this.style.display=\'none\'"><div class="ui-hero-scrim"><div><span class="ui-hero-kicker">' + heroKicker + '</span><div class="ui-hero-title">' + heroTitle + '</div><div class="ui-hero-sub">' + heroSub + '</div></div><div class="ui-hero-acts">' +
     (last ? '<button type="button" class="ui-hero-btn" onclick="viewLecture(\'' + esc(last.id) + '\')">' + _homeSvg('play', 14) + 'تابع المحاضرة</button>' : '<button type="button" class="ui-hero-btn" onclick="lecForm()">' + _homeSvg('plus', 15) + 'إضافة محاضرة</button>') +
     '<button type="button" class="ui-hero-btn ghost" onclick="openGlobalSearch()">' + _homeSvg('search', 15) + 'بحث شامل</button></div></div></div>';
@@ -148,19 +195,20 @@ function renderAutopilotSurface(d) {
   var curBudget = (AutopilotOS.getBudgetMinutes ? AutopilotOS.getBudgetMinutes(d) : mission.totalMinutes);
   var predHtml = '';
   if (mission.prediction && mission.prediction.calibrated) {
-    predHtml = '<div class="ap-pred"><b>' + mission.prediction.score + '%</b><span dir="ltr">±' + mission.prediction.confidenceBand + '%</span><small>توقع المنهج</small></div>';
+    predHtml = '<div class="ap-pred"><b>' + mission.prediction.score + '%</b><span dir="ltr">±' + mission.prediction.confidenceBand + '%</span><small>التقدير المتوقّع</small></div>';
   } else {
-    predHtml = '<div class="ap-pred cold"><small>' + esc((mission.prediction && mission.prediction.label) || 'تقدير أولي: غير معاير بعد') + '</small></div>';
+    predHtml = '<div class="ap-pred cold"><small>' + esc((mission.prediction && mission.prediction.label) || 'بانتظار معايرة المستوى') + '</small></div>';
   }
   var isMissingPdf = mission.primaryAction && mission.primaryAction.actionType === 'LINK_LOCAL_PDF_OR_REVIEW';
   var primaryLabel = isMissingPdf
-    ? 'اربط ملف PDF على هذا الجهاز'
-    : (mission.mode === 'micro_start' ? 'ابدأ مهمة الـ 3 دقائق' : (mission.mode === 'fatigue_recovery' ? 'ابدأ استراحة التعافي' : 'ابدأ جلسة اليوم الآن'));
+    ? 'اختر ملف PDF على هذا الجهاز'
+    : (mission.mode === 'micro_start' ? 'ابدأ المراجعة السريعة' : (mission.mode === 'fatigue_recovery' ? 'ابدأ الاستراحة القصيرة' : 'ابدأ دراسة اليوم'));
 
   var stagesHtml = mission.stages.map(function (st, i) {
+    var cleanTitle = String(st.title || '').replace(/^\d+\.\s*/, '');
     return '<button type="button" class="ap-stage" onclick="apLaunchStage(' + i + ')">' +
       '<span class="ap-st-num">' + (i + 1) + '</span>' +
-      '<span class="ap-st-body"><b>' + esc(st.title) + '</b><small>' + esc(st.detail) + '</small></span>' +
+      '<span class="ap-st-body"><b>' + esc(cleanTitle) + '</b><small>' + esc(st.detail) + '</small></span>' +
       '<span class="ap-st-min">' + st.minutes + ' د</span>' +
     '</button>';
   }).join('');
@@ -169,21 +217,21 @@ function renderAutopilotSurface(d) {
     return '<button type="button" class="ap-bud' + (curBudget === b ? ' on' : '') + '" onclick="apSetBudget(' + b + ')">' + b + ' د</button>';
   }).join('');
 
-  return '<section class="ap-card ap-mode-' + meta.cls + '" aria-label="أستاذك اليوم">' +
+  return '<section class="ap-card ap-mode-' + meta.cls + '" aria-label="خطة اليوم الدراسية">' +
     '<div class="ap-top">' +
       '<span class="ap-badge"><i class="sdot"></i>' + meta.label + '</span>' +
-      '<div class="ap-budgets" aria-label="طاقة اليوم">' + budgetPills + '</div>' +
+      '<div class="ap-budgets" aria-label="الوقت المتاح اليوم">' + budgetPills + '</div>' +
     '</div>' +
     '<div class="ap-head-row">' +
       '<div class="ap-head-txt"><h2>' + esc(mission.headline) + '</h2><p>' + esc(mission.subline) + '</p></div>' +
       predHtml +
     '</div>' +
-    (mission.scoreDecayPts > 0 ? '<div class="ap-warn decay">تآكل متوقع بسبب الانقطاع: <b dir="ltr">−' + mission.scoreDecayPts + '</b> نقطة — خطوة واحدة توقفه فوراً.</div>' : '') +
-    (mission.paretoMode && mission.mode !== 'micro_start' ? '<div class="ap-warn pareto">وضع باريتو مفعّل: حماية أعلى 75% وزناً امتحانياً أولاً.</div>' : '') +
+    (mission.scoreDecayPts > 0 ? '<div class="ap-warn decay">أثر الانقطاع على العلامة المتوقّعة: <b dir="ltr">−' + mission.scoreDecayPts + '</b> نقطة — مراجعة قصيرة تحافظ على مستواك.</div>' : '') +
+    (mission.paretoMode && mission.mode !== 'micro_start' ? '<div class="ap-warn pareto">التركيز على الأولويات: الوقت المتاح محدود؛ تم ترتيب المواضيع الأعلى أهمية أولاً.</div>' : '') +
     '<div class="ap-stages">' + stagesHtml + '</div>' +
     '<div class="ap-ctas">' +
       '<button type="button" class="ap-cta-main" onclick="apLaunchPrimary()">' + _homeSvg('play', 16) + esc(primaryLabel) + '</button>' +
-      '<button type="button" class="ap-cta-sec" onclick="openLivingCheatSheet()">' + (isMissingPdf ? 'افتح ورقة الإنقاذ المحلية' : 'ورقة الإنقاذ الحية') + '</button>' +
+      '<button type="button" class="ap-cta-sec" onclick="openLivingCheatSheet()">' + (isMissingPdf ? 'افتح ملخّص ليلة الامتحان' : 'ملخّص ليلة الامتحان') + '</button>' +
     '</div>' +
   '</section>';
 }
