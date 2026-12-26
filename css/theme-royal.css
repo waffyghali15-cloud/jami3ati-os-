@@ -1,0 +1,1173 @@
+/* ============================================================================
+   جامعتي OS v89 — Dark Emerald & Champagne Gold Glassmorphism (Unified Theme)
+   يُحمَّل أخيراً بعد css/fx.css لتوحيد 100% من الشاشات والأزرار والأدوات والخلفيات
+   مع الحفاظ على الورقة الجامعية العاجية (.jmt-paper-sheet) داخل شاشات الدراسة والاختبار.
+   ============================================================================ */
+
+/* --- 1. متغيرات الهوية الملكية (Dark Emerald & Champagne Gold) --- */
+:root,
+[data-theme="dark"] {
+  --bg: #061114;
+  --bg-2: #0a1d21;
+  --bg-3: #07131a;
+  --card: rgba(15, 31, 38, 0.74);
+  --card-2: rgba(19, 39, 47, 0.82);
+  --c3: rgba(255, 255, 255, 0.08);
+  --ink: #f3f0e6;
+  --ink-2: rgba(232, 228, 214, 0.76);
+  --m: rgba(198, 212, 214, 0.64);
+  --line: rgba(255, 255, 255, 0.10);
+  --line-strong: rgba(212, 175, 55, 0.24);
+  --a: #18a57a;
+  --a-soft: rgba(24, 165, 122, 0.16);
+  --b: #e5c168;
+  --gold: #e5c168;
+  --gold-2: #f6dc8c;
+  --gold-deep: #b88a2e;
+  --gold-soft: rgba(229, 193, 104, 0.16);
+  --emerald: #25b889;
+  --emerald-deep: #118261;
+  --ok: #25b889;
+  --ok-soft: rgba(37, 184, 137, 0.16);
+  --warn: #e5c168;
+  --warn-soft: rgba(229, 193, 104, 0.15);
+  --bad: #f87171;
+  --bad-soft: rgba(153, 27, 27, 0.35);
+  --bar-bg: #061114;
+  --brand-glow: rgba(37, 184, 137, 0.28);
+  --glass-bg: rgba(15, 31, 38, 0.74);
+  --glass-bg-hi: rgba(21, 42, 50, 0.84);
+  --glass-border: rgba(212, 175, 55, 0.24);
+  --glass-border-soft: rgba(255, 255, 255, 0.10);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 10px 28px rgba(0, 0, 0, 0.38);
+  --shadow-sm: 0 6px 16px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.38);
+  --shadow-3d: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 16px 38px rgba(0, 0, 0, 0.48);
+  --r-card: 20px;
+}
+
+/* --- 2. الخلفية الكونية الزمردية المتوهجة عبر كامل التطبيق --- */
+html[data-theme="dark"],
+[data-theme="dark"] body,
+[data-theme="dark"] .app-shell,
+[data-theme="dark"] .ov {
+  background:
+    radial-gradient(620px 360px at 88% 0%, rgba(229, 193, 104, 0.15), transparent 68%),
+    radial-gradient(680px 420px at 14% 4%, rgba(24, 165, 122, 0.22), transparent 66%),
+    radial-gradient(540px 340px at 50% 92%, rgba(17, 130, 97, 0.14), transparent 72%),
+    linear-gradient(180deg, #061114 0%, #0a1d21 44%, #07131a 100%) !important;
+  color: var(--ink);
+}
+
+[data-theme="dark"] body::before,
+[data-theme="dark"] body::after {
+  opacity: 0.45 !important;
+}
+
+[data-theme="dark"] .view {
+  padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+[data-theme="dark"] .ov-body {
+  padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* الحفاظ على دعم أنماط الأجواء المخصّصة دون كسر الزمردي */
+[data-theme="dark"] body[data-bg="aurora"] {
+  background:
+    radial-gradient(640px 380px at 15% 6%, rgba(37, 184, 137, 0.26), transparent 65%),
+    radial-gradient(540px 340px at 85% 12%, rgba(56, 189, 248, 0.14), transparent 68%),
+    linear-gradient(180deg, #061114 0%, #092126 52%, #07131a 100%) !important;
+}
+[data-theme="dark"] body[data-bg="forest"] {
+  background:
+    radial-gradient(640px 380px at 20% 5%, rgba(16, 185, 129, 0.25), transparent 66%),
+    radial-gradient(540px 320px at 85% 2%, rgba(229, 193, 104, 0.14), transparent 68%),
+    linear-gradient(180deg, #05110f 0%, #0a201b 52%, #061214 100%) !important;
+}
+
+/* --- 3. الأيقونات ثلاثية الأبعاد (renderOsIcon) --- */
+.os-ico {
+  display: inline-block;
+  object-fit: contain;
+  vertical-align: middle;
+  flex: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+}
+.os-ico-sm { width: 20px; height: 20px; }
+.os-ico-md { width: 28px; height: 28px; }
+.os-ico-lg { width: 40px; height: 40px; }
+.os-ico-xl { width: 52px; height: 52px; }
+.os-ico-fb {
+  display: inline-grid;
+  place-items: center;
+  color: var(--gold);
+  flex: none;
+}
+
+/* منع قواعد صور البانر المطلقة (.ui-portal-banner img) من خطف أيقونات 3D */
+.ui-portal-banner .os-ico,
+.ui-portal-scrim .os-ico,
+.ui-profile-top .os-ico,
+.sj-pod-hero .os-ico,
+.ui-portal-eyebrow .os-ico {
+  position: static !important;
+  inset: auto !important;
+  object-fit: contain !important;
+  opacity: 1 !important;
+  z-index: auto !important;
+}
+.ui-portal-eyebrow {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+.ui-profile-top {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+.ui-profile-top .os-ico {
+  width: 54px !important;
+  height: 54px !important;
+  flex: none !important;
+}
+.ov-head .ui-icon-btn,
+#topbar .ui-icon-btn {
+  width: 38px !important;
+  min-width: 38px !important;
+  max-width: 38px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  max-height: 38px !important;
+  flex: 0 0 38px !important;
+  padding: 0 !important;
+  border-radius: 12px !important;
+}
+
+/* --- 4. الشريط العلوي والتنقل السفلي العائم --- */
+[data-theme="dark"] #topbar,
+[data-theme="dark"] .ov-head,
+[data-theme="dark"] .bst-hdr {
+  background: rgba(6, 17, 20, 0.84) !important;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.18) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28) !important;
+}
+
+.tb-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #f6dc8c;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.tb-brand .os-ico {
+  width: 28px !important;
+  height: 28px !important;
+  filter: drop-shadow(0 3px 10px rgba(229, 193, 104, 0.35));
+}
+[data-theme="dark"] #tb-title {
+  color: #f6dc8c !important;
+  font-weight: 800 !important;
+  text-shadow: 0 2px 12px rgba(229, 193, 104, 0.22);
+}
+
+[data-theme="dark"] .chip {
+  background: rgba(15, 31, 38, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f3f0e6;
+}
+[data-theme="dark"] .chip.ok {
+  background: rgba(17, 130, 97, 0.24) !important;
+  border-color: rgba(37, 184, 137, 0.45) !important;
+  color: #9bf0cf !important;
+}
+[data-theme="dark"] .chip.ok .sdot {
+  background: #25b889 !important;
+  box-shadow: 0 0 8px rgba(37, 184, 137, 0.8);
+}
+[data-theme="dark"] .chip.warn {
+  background: rgba(184, 138, 46, 0.20) !important;
+  border-color: rgba(229, 193, 104, 0.40) !important;
+  color: #f6dc8c !important;
+}
+[data-theme="dark"] .chip.bad {
+  background: rgba(153, 27, 27, 0.35) !important;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+  color: #fecaca !important;
+}
+
+/* الشريط السفلي الزجاجي العائم */
+[data-theme="dark"] #nav.bottom-nav {
+  background: linear-gradient(180deg, rgba(11, 27, 32, 0.90) 0%, rgba(6, 17, 20, 0.96) 100%) !important;
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border-top: 1px solid rgba(212, 175, 55, 0.26) !important;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+#nav.bottom-nav button {
+  position: relative;
+  border-radius: 16px;
+  padding: 6px 2px 5px;
+  transition: background 0.18s ease, transform 0.14s ease, border-color 0.18s ease;
+  border: 1px solid transparent;
+}
+#nav.bottom-nav button i {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 30px;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+#nav.bottom-nav button i .os-ico {
+  width: 28px !important;
+  height: 28px !important;
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+[data-theme="dark"] #nav.bottom-nav button span {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: rgba(232, 228, 214, 0.66);
+}
+[data-theme="dark"] #nav.bottom-nav button.on {
+  background: linear-gradient(180deg, rgba(37, 184, 137, 0.28) 0%, rgba(17, 130, 97, 0.20) 100%) !important;
+  border: 1px solid rgba(229, 193, 104, 0.56) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 18px rgba(37, 184, 137, 0.28) !important;
+}
+[data-theme="dark"] #nav.bottom-nav button.on::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #25b889;
+  box-shadow: 0 0 10px rgba(37, 184, 137, 0.95);
+}
+[data-theme="dark"] #nav.bottom-nav button.on span {
+  color: #f6dc8c !important;
+}
+[data-theme="dark"] #nav.bottom-nav button.on i .os-ico {
+  transform: translateY(-1px) scale(1.06);
+  filter: drop-shadow(0 4px 12px rgba(229, 193, 104, 0.35));
+}
+[data-theme="dark"] #nav .nav-brand {
+  border-bottom-color: rgba(212, 175, 55, 0.20) !important;
+}
+[data-theme="dark"] #nav .nav-brand-ic {
+  background: rgba(15, 31, 38, 0.9) !important;
+  border: 1px solid rgba(229, 193, 104, 0.36) !important;
+  border-radius: 14px !important;
+  padding: 4px;
+}
+
+/* سطح المكتب RTL Sidebar */
+@media (min-width: 1024px) {
+  [data-theme="dark"] #nav.bottom-nav {
+    border-top: 0 !important;
+    border-inline-start: 1px solid rgba(212, 175, 55, 0.20) !important;
+    box-shadow: -8px 0 32px rgba(0, 0, 0, 0.40) !important;
+  }
+  [data-theme="dark"] #nav.bottom-nav button.on::before {
+    top: 50%;
+    left: auto;
+    right: -6px;
+    transform: translateY(-50%);
+  }
+}
+
+/* --- 5. نظام الأزرار الموحّد (6 فئات ملكية صارمة) --- */
+
+/* 1) Primary CTA: زمردي متوهّج بإطار ذهبي مزدوج */
+[data-theme="dark"] .btn:not(.g):not(.soft):not(.d):not(.sm),
+[data-theme="dark"] .btn.sm:not(.g):not(.soft):not(.d),
+[data-theme="dark"] .hud-cta-emerald,
+[data-theme="dark"] .lib-up,
+[data-theme="dark"] .lib-open,
+[data-theme="dark"] .ui-hero-btn:not(.ghost),
+[data-theme="dark"] .bsw-check-btn,
+[data-theme="dark"] .bst-dock button.prim,
+[data-theme="dark"] .cmp .snd,
+[data-theme="dark"] #ai-fab {
+  background: linear-gradient(180deg, #25b889 0%, #118261 100%) !important;
+  color: #fffdf7 !important;
+  border: 1.5px solid #e5c168 !important;
+  border-bottom: 2.5px solid #b88a2e !important;
+  box-shadow:
+    0 0 0 1px rgba(229, 193, 104, 0.30),
+    0 0 22px rgba(37, 184, 137, 0.30),
+    0 8px 20px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 249, 224, 0.48) !important;
+  font-weight: 800 !important;
+  transition: transform 0.14s ease, box-shadow 0.18s ease, filter 0.18s ease !important;
+}
+[data-theme="dark"] .btn:not(.g):not(.soft):not(.d):not(.sm):active,
+[data-theme="dark"] .hud-cta-emerald:active,
+[data-theme="dark"] .lib-up:active,
+[data-theme="dark"] .ui-hero-btn:not(.ghost):active,
+[data-theme="dark"] .bsw-check-btn:active {
+  transform: scale(0.97) translateY(1.5px) !important;
+  filter: brightness(0.95);
+}
+
+/* 2) Secondary Glass */
+[data-theme="dark"] .btn.g,
+[data-theme="dark"] .btn.soft,
+[data-theme="dark"] .lib-add,
+[data-theme="dark"] .hud-ghost-btn,
+[data-theme="dark"] .bsp-chip:not(.prim):not(.on),
+[data-theme="dark"] .bsp-cb-set,
+[data-theme="dark"] .bst-ai-pill,
+[data-theme="dark"] .ui-hero-btn.ghost {
+  background: linear-gradient(180deg, rgba(28, 48, 56, 0.92) 0%, rgba(16, 30, 37, 0.95) 100%) !important;
+  color: #f3f0e6 !important;
+  border: 1px solid rgba(212, 175, 55, 0.32) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 6px 16px rgba(0, 0, 0, 0.28) !important;
+}
+[data-theme="dark"] .btn.g:hover,
+[data-theme="dark"] .btn.soft:hover,
+[data-theme="dark"] .bsp-cb-set:hover,
+[data-theme="dark"] .bst-ai-pill:hover {
+  border-color: rgba(229, 193, 104, 0.56) !important;
+}
+
+/* 3) Unified Back Button (.jmt-back-btn + legacy .tb-btn / .x-btn / .bst-back) */
+.jmt-back-btn,
+[data-theme="dark"] .tb-btn:not(.danger):not(.on),
+[data-theme="dark"] .x-btn:not(.danger),
+[data-theme="dark"] .bst-back {
+  min-height: 38px !important;
+  height: 38px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(180deg, rgba(26, 46, 54, 0.92) 0%, rgba(14, 28, 34, 0.96) 100%) !important;
+  color: #f3f0e6 !important;
+  border: 1px solid rgba(212, 175, 55, 0.38) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 14px rgba(0, 0, 0, 0.30) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  width: auto !important;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease !important;
+}
+.jmt-back-arr {
+  color: #e5c168 !important;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.jmt-back-btn:hover,
+[data-theme="dark"] .tb-btn:not(.danger):hover,
+[data-theme="dark"] .x-btn:not(.danger):hover,
+[data-theme="dark"] .bst-back:hover {
+  border-color: rgba(246, 220, 140, 0.70) !important;
+  box-shadow: 0 0 14px rgba(229, 193, 104, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+.jmt-back-btn:active,
+[data-theme="dark"] .tb-btn:active,
+[data-theme="dark"] .x-btn:active,
+[data-theme="dark"] .bst-back:active {
+  transform: scale(0.95) !important;
+}
+
+/* 4) Danger */
+[data-theme="dark"] .btn.d,
+[data-theme="dark"] .bad-pill,
+[data-theme="dark"] .tb-btn.danger,
+[data-theme="dark"] .x-btn.danger,
+[data-theme="dark"] .jmt-back-btn.danger,
+[data-theme="dark"] .lib-ic.del,
+[data-theme="dark"] .chat-del-btn {
+  background: rgba(153, 27, 27, 0.35) !important;
+  border: 1px solid rgba(248, 113, 113, 0.45) !important;
+  color: #fecaca !important;
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 200, 200, 0.12), 0 4px 12px rgba(0, 0, 0, 0.24) !important;
+}
+[data-theme="dark"] .x-btn.danger,
+[data-theme="dark"] .tb-btn.danger,
+[data-theme="dark"] .jmt-back-btn.danger {
+  min-height: 38px !important;
+  height: 38px !important;
+  padding: 0 13px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+}
+
+/* 5) Pills / Chips / Segmented Controls */
+[data-theme="dark"] .pill,
+[data-theme="dark"] .hud-subj-pill,
+[data-theme="dark"] .ui-quick-chips button {
+  background: rgba(15, 31, 38, 0.80) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: rgba(243, 240, 230, 0.86) !important;
+  font-weight: 700;
+}
+[data-theme="dark"] .pill.on,
+[data-theme="dark"] .hud-subj-pill.on {
+  background: linear-gradient(180deg, rgba(37, 184, 137, 0.24) 0%, rgba(17, 130, 97, 0.18) 100%) !important;
+  border-color: #e5c168 !important;
+  color: #f6dc8c !important;
+  box-shadow: 0 0 14px rgba(229, 193, 104, 0.22), inset 0 1px 0 rgba(255, 248, 224, 0.22) !important;
+}
+[data-theme="dark"] .seg,
+[data-theme="dark"] .bst-tabs {
+  background: rgba(7, 17, 22, 0.80) !important;
+  border: 1px solid rgba(212, 175, 55, 0.20) !important;
+  border-radius: 16px !important;
+  padding: 4px !important;
+}
+[data-theme="dark"] .seg button.on,
+[data-theme="dark"] .bst-tabs button.on {
+  background: linear-gradient(180deg, rgba(37, 184, 137, 0.30) 0%, rgba(17, 130, 97, 0.22) 100%) !important;
+  color: #f6dc8c !important;
+  border: 1px solid rgba(229, 193, 104, 0.50) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28) !important;
+}
+
+/* 6) Icon Buttons */
+[data-theme="dark"] .ui-icon-btn,
+[data-theme="dark"] .hud-ready-btn,
+[data-theme="dark"] .lib-ic:not(.del),
+[data-theme="dark"] .lc-x:not(.del),
+[data-theme="dark"] .bsp-cb-nav,
+[data-theme="dark"] .cmp .mic {
+  border-radius: 12px !important;
+  min-width: 38px;
+  min-height: 38px;
+  background: rgba(15, 31, 38, 0.84) !important;
+  border: 1px solid rgba(212, 175, 55, 0.26) !important;
+  color: #f3f0e6 !important;
+  display: inline-grid;
+  place-items: center;
+}
+[data-theme="dark"] .ui-icon-btn {
+  width: 40px !important;
+  height: 40px !important;
+}
+
+/* --- 6. البطاقات والأسطح الزجاجية الموحّدة في كامل التطبيق --- */
+[data-theme="dark"] .card,
+[data-theme="dark"] .ui-row-group,
+[data-theme="dark"] .ui-spot-card,
+[data-theme="dark"] .ui-cat-card,
+[data-theme="dark"] .sj-card,
+[data-theme="dark"] .sj-banner,
+[data-theme="dark"] .sj-ready-card,
+[data-theme="dark"] .lib-card,
+[data-theme="dark"] .lib-hero,
+[data-theme="dark"] .ui-atelier,
+[data-theme="dark"] .ui-portal-banner,
+[data-theme="dark"] .kpi-strip,
+[data-theme="dark"] .ch-kpis,
+[data-theme="dark"] .stat3,
+[data-theme="dark"] .box,
+[data-theme="dark"] .it,
+[data-theme="dark"] .lc,
+[data-theme="dark"] .err-card,
+[data-theme="dark"] .qa-tile,
+[data-theme="dark"] .modal-card,
+[data-theme="dark"] .empty,
+[data-theme="dark"] .bsp-compact-bar,
+[data-theme="dark"] .bsp-pod,
+[data-theme="dark"] .bsw-card,
+[data-theme="dark"] .bsw-hdr-card,
+[data-theme="dark"] .bsw-summary,
+[data-theme="dark"] .am,
+[data-theme="dark"] .jmt-sw-banner,
+[data-theme="dark"] .sr-stage-card {
+  background: linear-gradient(155deg, rgba(19, 39, 46, 0.78) 0%, rgba(10, 22, 27, 0.86) 100%) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(212, 175, 55, 0.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 10px 28px rgba(0, 0, 0, 0.36) !important;
+  color: var(--ink);
+}
+[data-theme="dark"] .ui-row {
+  border-bottom-color: rgba(255, 255, 255, 0.07) !important;
+}
+[data-theme="dark"] .sj-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px !important;
+}
+[data-theme="dark"] .sj-card .sj-tile,
+[data-theme="dark"] .sj-banner .sj-tile,
+[data-theme="dark"] .tile-ic {
+  background: rgba(10, 25, 30, 0.76) !important;
+  border: 1px solid rgba(229, 193, 104, 0.28) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  color: #f6dc8c !important;
+  display: inline-grid;
+  place-items: center;
+}
+[data-theme="dark"] .sj-card .sj-tile .os-ico,
+[data-theme="dark"] .tile-ic .os-ico {
+  width: 28px !important;
+  height: 28px !important;
+}
+[data-theme="dark"] .sj-banner .sj-tile.big {
+  width: 56px !important;
+  height: 56px !important;
+  border-radius: 16px !important;
+}
+[data-theme="dark"] .sj-banner .sj-tile.big .os-ico {
+  width: 40px !important;
+  height: 40px !important;
+}
+[data-theme="dark"] .sj-wm { opacity: 0.06 !important; color: #e5c168 !important; }
+[data-theme="dark"] .sj-name,
+[data-theme="dark"] .sj-bn { color: #f3f0e6 !important; }
+[data-theme="dark"] .sj-meta,
+[data-theme="dark"] .sj-bm { color: rgba(232, 228, 214, 0.74) !important; }
+[data-theme="dark"] .sj-pct { color: #f6dc8c !important; }
+
+/* حقول الإدخال المحفورة (Engraved Dark Inputs) */
+[data-theme="dark"] .in:not(.jmt-paper-input),
+[data-theme="dark"] .lib-search,
+[data-theme="dark"] .cmp textarea,
+[data-theme="dark"] select.in,
+[data-theme="dark"] .bsp-lang-select {
+  background: rgba(7, 17, 22, 0.82) !important;
+  color: #f3f0e6 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.34) !important;
+}
+[data-theme="dark"] .in:focus,
+[data-theme="dark"] .lib-search:focus,
+[data-theme="dark"] .cmp textarea:focus {
+  border-color: #e5c168 !important;
+  box-shadow: 0 0 0 3px rgba(229, 193, 104, 0.18), inset 0 2px 6px rgba(0, 0, 0, 0.30) !important;
+  outline: none !important;
+}
+[data-theme="dark"] .cmp {
+  background: rgba(7, 17, 22, 0.92) !important;
+  border-top: 1px solid rgba(212, 175, 55, 0.22) !important;
+  backdrop-filter: blur(16px);
+}
+[data-theme="dark"] .msg.me {
+  background: linear-gradient(135deg, rgba(24, 130, 97, 0.56), rgba(14, 72, 57, 0.72)) !important;
+  border: 1px solid rgba(229, 193, 104, 0.32) !important;
+  color: #fffdf7 !important;
+}
+[data-theme="dark"] .switch input:checked + .sw {
+  background: linear-gradient(90deg, #118261, #25b889) !important;
+  border-color: rgba(229, 193, 104, 0.55) !important;
+}
+
+/* --- 7. أشرطة التقدّم الذهبية المضيئة + الماسات --- */
+[data-theme="dark"] .sj-bar i,
+[data-theme="dark"] .lib-bar i,
+[data-theme="dark"] .bar i,
+[data-theme="dark"] .hud-prog-track i,
+[data-theme="dark"] .att-bar.safe i {
+  background: linear-gradient(90deg, #b88a2e 0%, #e5c168 55%, #f6dc8c 100%) !important;
+  box-shadow: 0 0 10px rgba(229, 193, 104, 0.50) !important;
+}
+
+/* --- 8. شاشة «اليوم» المطابقة للصورة المرجعية --- */
+.hud-shell {
+  max-width: 760px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 16px;
+}
+
+/* شريط الطالب العلوي + الحلقة الذهبية */
+[data-theme="dark"] .hud-top-bar {
+  background: linear-gradient(155deg, rgba(21, 41, 49, 0.80) 0%, rgba(10, 23, 28, 0.88) 100%) !important;
+  border: 1px solid rgba(212, 175, 55, 0.28) !important;
+  border-radius: 20px !important;
+  padding: 10px 14px !important;
+  margin-bottom: 0 !important;
+  justify-content: space-between !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 26px rgba(0, 0, 0, 0.36) !important;
+}
+.hud-avatar-3d {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.hud-avatar-3d .os-ico {
+  width: 52px !important;
+  height: 52px !important;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5));
+}
+.hud-user-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.hud-user-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: #f3f0e6;
+  white-space: nowrap;
+}
+.hud-user-line small {
+  font-size: 11.5px;
+  color: rgba(232, 228, 214, 0.72);
+  font-weight: 600;
+}
+.hud-streak-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(184, 138, 46, 0.42), rgba(110, 80, 22, 0.48));
+  border: 1px solid rgba(246, 220, 140, 0.55);
+  color: #fff4c8;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 0 14px rgba(229, 193, 104, 0.22);
+}
+.hud-streak-pill .os-ico {
+  width: 18px !important;
+  height: 18px !important;
+}
+.hud-ring-btn {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.hud-ring-btn svg {
+  width: 66px;
+  height: 66px;
+  display: block;
+  filter: drop-shadow(0 0 10px rgba(229, 193, 104, 0.28));
+}
+.hud-ring-txt {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  pointer-events: none;
+}
+.hud-ring-txt b {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f6dc8c;
+}
+.hud-ring-txt small {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: rgba(232, 228, 214, 0.78);
+}
+
+/* شريط اختيار المادة الإلزامي */
+.hud-subj-bar {
+  margin-bottom: 0 !important;
+  padding: 2px 2px 4px !important;
+}
+
+/* بطاقة جلسة اليوم الرئيسية */
+[data-theme="dark"] .hud-hero {
+  border-radius: 24px !important;
+  background: linear-gradient(160deg, rgba(22, 42, 50, 0.86) 0%, rgba(11, 24, 29, 0.94) 100%) !important;
+  border: 1px solid rgba(212, 175, 55, 0.30) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 16px 38px rgba(0, 0, 0, 0.44) !important;
+  margin-bottom: 0 !important;
+}
+[data-theme="dark"] .hud-hero-img {
+  opacity: 0.10 !important;
+  mix-blend-mode: luminosity;
+}
+[data-theme="dark"] .hud-hero-scrim {
+  background:
+    radial-gradient(320px 180px at 84% 18%, rgba(229, 193, 104, 0.10), transparent 68%),
+    radial-gradient(280px 160px at 20% 80%, rgba(37, 184, 137, 0.10), transparent 72%),
+    transparent !important;
+  box-shadow: none !important;
+  padding: 14px 14px 15px !important;
+  gap: 11px !important;
+}
+[data-theme="dark"] .hud-subj-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(184, 138, 46, 0.20) !important;
+  border: 1px solid rgba(229, 193, 104, 0.46) !important;
+  color: #f6dc8c !important;
+  font-size: 11.5px !important;
+}
+[data-theme="dark"] .hud-budgets {
+  background: rgba(7, 17, 22, 0.72) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-radius: 999px !important;
+  padding: 3px !important;
+}
+[data-theme="dark"] .hud-bud {
+  border-radius: 999px !important;
+  color: rgba(232, 228, 214, 0.78) !important;
+  font-size: 11px !important;
+  height: 26px !important;
+  padding: 0 9px !important;
+}
+[data-theme="dark"] .hud-bud.on {
+  background: linear-gradient(180deg, rgba(229, 193, 104, 0.30), rgba(184, 138, 46, 0.24)) !important;
+  color: #f6dc8c !important;
+  border: 1px solid rgba(229, 193, 104, 0.56) !important;
+  box-shadow: 0 0 10px rgba(229, 193, 104, 0.22) !important;
+}
+
+.hud-hero-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hud-hero-ico {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.hud-hero-ico .os-ico {
+  width: 52px !important;
+  height: 52px !important;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.52));
+}
+.hud-hero-titles {
+  flex: 1;
+  min-width: 0;
+}
+[data-theme="dark"] .hud-hero-titles h2 {
+  margin: 0;
+  font-size: clamp(19px, 4.8vw, 23px);
+  font-weight: 800;
+  color: #f6dc8c;
+  line-height: 1.28;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.42);
+}
+[data-theme="dark"] .hud-hero-sub {
+  color: rgba(232, 228, 214, 0.78) !important;
+  font-size: 12px !important;
+  margin-top: 3px !important;
+}
+
+/* مسار المراحل الثلاث بالماسات الذهبية المتوهجة */
+[data-theme="dark"] .hud-stepper {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 0 !important;
+  margin-top: 2px !important;
+  padding: 9px 10px !important;
+  border-radius: 16px !important;
+  background: rgba(7, 17, 22, 0.58) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+}
+[data-theme="dark"] .hud-step {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 4px !important;
+  background: transparent !important;
+  border: 0 !important;
+  backdrop-filter: none !important;
+  align-items: center;
+  color: #f3f0e6;
+}
+[data-theme="dark"] .hud-step b {
+  font-size: 11px !important;
+  color: #f3f0e6 !important;
+}
+[data-theme="dark"] .hud-step span {
+  font-size: 10.5px !important;
+  color: #f6dc8c !important;
+}
+.hud-step-conn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-inline: 2px;
+  color: #f6dc8c;
+}
+.hud-step-conn::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 1.5px;
+  background: linear-gradient(90deg, rgba(229, 193, 104, 0.25), #f6dc8c);
+}
+.hud-diamond {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  border-radius: 2px;
+  background: linear-gradient(135deg, #fff5cf 0%, #e5c168 55%, #b88a2e 100%);
+  box-shadow: 0 0 10px rgba(246, 220, 140, 0.85), 0 0 18px rgba(229, 193, 104, 0.45);
+  flex: none;
+}
+
+/* زر ابدأ جلسة اليوم الزمردي-الذهبي المزدوج */
+[data-theme="dark"] .hud-cta-emerald {
+  min-height: 50px !important;
+  border-radius: 16px !important;
+  font-size: 14.5px !important;
+  position: relative;
+  overflow: hidden;
+}
+.hud-cta-spark {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  color: #fff3c0;
+  opacity: 0.78;
+  pointer-events: none;
+}
+.hud-cta-spark.s1 { right: 12px; top: 50%; transform: translateY(-50%); }
+.hud-cta-spark.s2 { left: 12px; top: 50%; transform: translateY(-50%); }
+
+/* البوابات الذكية الخمس — كلها زجاجية زمردية داكنة موحّدة (بلا بنفسجي/أزرق/برتقالي فاقع!) */
+.hud-portals {
+  gap: 9px !important;
+  margin-bottom: 0 !important;
+}
+[data-theme="dark"] .hud-portal,
+[data-theme="dark"] .hud-portal.p-sapphire,
+[data-theme="dark"] .hud-portal.p-violet,
+[data-theme="dark"] .hud-portal.p-obsidian,
+[data-theme="dark"] .hud-portal.p-teal,
+[data-theme="dark"] .hud-portal.p-amber {
+  background: linear-gradient(155deg, rgba(19, 39, 46, 0.82) 0%, rgba(10, 22, 27, 0.90) 100%) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(212, 175, 55, 0.24) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 10px 24px rgba(0, 0, 0, 0.36) !important;
+  border-radius: 18px !important;
+  padding: 12px 12px 13px !important;
+  min-height: 94px !important;
+  gap: 7px !important;
+  transition: border-color 0.18s ease, transform 0.12s ease !important;
+}
+[data-theme="dark"] .hud-portal:hover {
+  border-color: rgba(229, 193, 104, 0.52) !important;
+}
+[data-theme="dark"] .hud-portal b {
+  color: #f3f0e6 !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+}
+[data-theme="dark"] .hud-p-ic {
+  width: 42px !important;
+  height: 42px !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+}
+[data-theme="dark"] .hud-p-ic .os-ico {
+  width: 40px !important;
+  height: 40px !important;
+}
+[data-theme="dark"] .hud-p-badge {
+  background: rgba(184, 138, 46, 0.16) !important;
+  color: #f6dc8c !important;
+  border: 1px solid rgba(229, 193, 104, 0.36) !important;
+  font-size: 9.8px !important;
+  padding: 3px 8px !important;
+}
+[data-theme="dark"] .hud-portal.p-violet .hud-p-badge {
+  background: rgba(99, 102, 241, 0.16) !important;
+  border-color: rgba(165, 180, 252, 0.30) !important;
+  color: #e0e7ff !important;
+}
+[data-theme="dark"] .hud-portal.p-teal .hud-p-badge {
+  background: rgba(24, 165, 122, 0.18) !important;
+  border-color: rgba(52, 211, 153, 0.36) !important;
+  color: #a7f3d0 !important;
+}
+[data-theme="dark"] .hud-portal.span-2 {
+  min-height: 68px !important;
+  padding: 11px 14px !important;
+}
+[data-theme="dark"] .hud-p-wide-txt small {
+  color: rgba(232, 228, 214, 0.72) !important;
+  font-size: 11px !important;
+}
+
+/* البطاقة السفلية: 3 خانات عدّاد + شريط الهدف اليومي الذهبي بالماسات */
+.hud-slots-card {
+  background: linear-gradient(155deg, rgba(19, 39, 46, 0.80) 0%, rgba(10, 22, 27, 0.88) 100%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(212, 175, 55, 0.24);
+  border-radius: 20px;
+  padding: 12px 10px 13px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 10px 28px rgba(0, 0, 0, 0.38);
+}
+[data-theme="dark"] .hud-slots {
+  gap: 0 !important;
+  margin-bottom: 10px !important;
+  align-items: stretch;
+}
+[data-theme="dark"] .hud-slot {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 2px 6px !important;
+  gap: 3px !important;
+}
+[data-theme="dark"] .hud-slot + .hud-slot {
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.09) !important;
+}
+.hud-slot .os-ico {
+  width: 34px !important;
+  height: 34px !important;
+  margin-bottom: 1px;
+}
+[data-theme="dark"] .hud-slot small {
+  color: rgba(232, 228, 214, 0.72) !important;
+  font-size: 10.5px !important;
+}
+[data-theme="dark"] .hud-slot b {
+  color: #f6dc8c !important;
+  font-size: 11.5px !important;
+}
+.hud-goal-wrap {
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.hud-goal-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f3f0e6;
+  margin-bottom: 7px;
+  padding-inline: 2px;
+}
+.hud-goal-hd span {
+  color: #f6dc8c;
+  font-weight: 800;
+}
+.hud-goal-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(7, 17, 22, 0.85);
+  border: 1px solid rgba(229, 193, 104, 0.22);
+  overflow: visible;
+}
+.hud-goal-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b88a2e 0%, #e5c168 55%, #f6dc8c 100%);
+  box-shadow: 0 0 12px rgba(229, 193, 104, 0.55);
+  transition: width 0.35s ease;
+}
+.hud-goal-node {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(45deg);
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: #14282e;
+  border: 1.5px solid rgba(229, 193, 104, 0.48);
+  pointer-events: none;
+}
+.hud-goal-node.on {
+  background: linear-gradient(135deg, #fff5cf 0%, #e5c168 55%, #b88a2e 100%);
+  border-color: #fff6d6;
+  box-shadow: 0 0 12px rgba(246, 220, 140, 0.85);
+}
+
+/* --- 9. البودكاست والقارئ والأدوات --- */
+[data-theme="dark"] .sj-pod-hero {
+  background: linear-gradient(155deg, rgba(20, 48, 46, 0.88) 0%, rgba(10, 23, 28, 0.94) 100%) !important;
+  border: 1.5px solid rgba(229, 193, 104, 0.38) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 28px rgba(0, 0, 0, 0.42) !important;
+}
+[data-theme="dark"] .sj-pod-badge {
+  background: rgba(229, 193, 104, 0.18) !important;
+  color: #f6dc8c !important;
+  border: 1px solid rgba(229, 193, 104, 0.38) !important;
+}
+[data-theme="dark"] .sj-pod-wave i {
+  background: linear-gradient(180deg, #f6dc8c, #25b889) !important;
+}
+[data-theme="dark"] .bsp-compact-bar .bsp-cb-meta b { color: #f6dc8c !important; }
+[data-theme="dark"] .bsp-sheet:not(.paper) {
+  background: linear-gradient(155deg, rgba(16, 33, 40, 0.92), rgba(8, 19, 24, 0.96)) !important;
+  border: 1px solid rgba(212, 175, 55, 0.28) !important;
+}
+[data-theme="dark"] .lib-dom-chip {
+  background: rgba(6, 17, 20, 0.82) !important;
+  border: 1px solid rgba(229, 193, 104, 0.38) !important;
+  color: #f6dc8c !important;
+}
+[data-theme="dark"] .lib-fav-btn {
+  background: rgba(6, 17, 20, 0.78) !important;
+  border: 1px solid rgba(229, 193, 104, 0.34) !important;
+  color: #f6dc8c !important;
+}
+[data-theme="dark"] .ui-cat-card.on {
+  border-color: #e5c168 !important;
+  box-shadow: 0 0 18px rgba(229, 193, 104, 0.26) !important;
+}
+[data-theme="dark"] .ui-cat-count {
+  background: rgba(6, 17, 20, 0.84) !important;
+  border: 1px solid rgba(229, 193, 104, 0.42) !important;
+  color: #f6dc8c !important;
+}
+[data-theme="dark"] .ui-portal-eyebrow {
+  color: #f6dc8c !important;
+}
+[data-theme="dark"] .sec-lbl span:last-child {
+  color: #f6dc8c !important;
+}
+[data-theme="dark"] #tt {
+  background: linear-gradient(135deg, rgba(19, 39, 46, 0.94), rgba(8, 19, 24, 0.96)) !important;
+  border-color: rgba(229, 193, 104, 0.46) !important;
+  color: #f6dc8c !important;
+}
+
+/* أزرار شريط الدراسة داخل المحاضرة متوازنة على 390px */
+.lec-study-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.lec-study-bar .btn {
+  margin: 0 !important;
+  min-height: 40px !important;
+  padding: 0 6px !important;
+  font-size: 12px !important;
+  border-radius: 13px !important;
+  gap: 4px !important;
+  white-space: nowrap;
+}
+.lec-src-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 4px;
+}
+.lec-src-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 68px;
+  padding: 8px 4px;
+  border-radius: 15px;
+  background: linear-gradient(180deg, rgba(24, 43, 50, 0.88), rgba(13, 25, 31, 0.94));
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  color: #f3f0e6;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lec-src-btn .os-ico {
+  width: 28px !important;
+  height: 28px !important;
+}
+
+/* --- 10. حماية وترقية الورقة الجامعية العاجية (.jmt-paper-sheet) --- */
+.jmt-paper-sheet:not(.jmt-paper-night) {
+  background: #FAF8F3 !important;
+  color: #182032 !important;
+  border: 1.5px solid rgba(212, 175, 55, 0.50) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 16px 38px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(212, 175, 55, 0.14) !important;
+}
+.jmt-paper-sheet:not(.jmt-paper-night) .jmt-paper-head {
+  border-bottom: 3px double rgba(184, 138, 46, 0.42) !important;
+}
+.jmt-paper-sheet:not(.jmt-paper-night) .jmt-paper-btn-primary {
+  background: linear-gradient(180deg, #1b9b73 0%, #0e694d 100%) !important;
+  border: 1.5px solid #c99d3b !important;
+  color: #fffdf7 !important;
+  box-shadow: 0 4px 12px rgba(14, 105, 77, 0.26) !important;
+}
+.jmt-paper-sheet:not(.jmt-paper-night) .jmt-paper-btn-sec {
+  background: #fff !important;
+  border: 1px solid rgba(17, 130, 97, 0.36) !important;
+  color: #0e523d !important;
+}
+.jmt-paper-sheet:not(.jmt-paper-night) .jmt-paper-toggle {
+  border-color: rgba(184, 138, 46, 0.44) !important;
+  color: #182032 !important;
+}
+.jmt-paper-sheet.jmt-paper-night {
+  background: linear-gradient(160deg, #0d1d22, #071216) !important;
+  border-color: rgba(229, 193, 104, 0.34) !important;
+}
+.jmt-paper-sheet.jmt-paper-night .jmt-paper-btn-primary {
+  background: linear-gradient(180deg, #25b889 0%, #118261 100%) !important;
+  border: 1.5px solid #e5c168 !important;
+  color: #fffdf7 !important;
+}
+
+/* شاشات صغيرة 390px: توازن تام فوق الشريط السفلي بلا قصّ */
+@media (max-width: 420px) {
+  .hud-shell { gap: 6px; padding-bottom: 8px; }
+  .hud-top-bar { padding: 7px 11px !important; border-radius: 17px !important; }
+  .hud-avatar-3d, .hud-avatar-3d .os-ico { width: 42px !important; height: 42px !important; }
+  .hud-ring-btn, .hud-ring-btn svg { width: 54px !important; height: 54px !important; }
+  .hud-subj-bar { padding: 1px 2px 2px !important; }
+  .hud-subj-pill { height: 30px !important; padding: 0 11px !important; font-size: 11.5px !important; }
+  .hud-hero { border-radius: 20px !important; }
+  .hud-hero-scrim { padding: 10px 11px 11px !important; gap: 7px !important; }
+  .hud-hero-ico, .hud-hero-ico .os-ico { width: 42px !important; height: 42px !important; }
+  .hud-hero-titles h2 { font-size: 17.5px !important; line-height: 1.22 !important; }
+  .hud-hero-sub { font-size: 11.2px !important; margin-top: 2px !important; }
+  .hud-stepper { padding: 6px 8px !important; border-radius: 13px !important; }
+  .hud-cta-emerald { min-height: 44px !important; font-size: 13.5px !important; border-radius: 14px !important; }
+  .hud-portals { gap: 7px !important; }
+  .hud-portal { min-height: 76px !important; padding: 9px 10px 9px !important; border-radius: 16px !important; gap: 5px !important; }
+  .hud-portal b { font-size: 12.2px !important; }
+  .hud-p-ic, .hud-p-ic .os-ico { width: 32px !important; height: 32px !important; }
+  .hud-portal.span-2 { min-height: 54px !important; padding: 8px 12px !important; }
+  .hud-slots-card { padding: 8px 8px 10px; border-radius: 17px; }
+  .hud-slots { margin-bottom: 7px !important; }
+  .hud-slot .os-ico { width: 26px !important; height: 26px !important; }
+  .hud-goal-wrap { padding-top: 6px; }
+  .hud-goal-hd { margin-bottom: 5px; font-size: 11px; }
+}

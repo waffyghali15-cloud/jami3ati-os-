@@ -769,8 +769,8 @@
     ];
     root.innerHTML =
       '<div class="bst-hdr">' +
-        '<button type="button" class="bst-back" onclick="BstClose()" aria-label="إغلاق الغرفة الأكاديمية">' +
-          '<span class="bst-back-arr" aria-hidden="true">→</span>' +
+        '<button type="button" class="jmt-back-btn bst-back" onclick="BstClose()" aria-label="إغلاق الغرفة الأكاديمية">' +
+          (typeof uiBackArrowSvg === 'function' ? uiBackArrowSvg(16) : '<span class="bst-back-arr" aria-hidden="true">→</span>') +
           '<span class="bst-back-lbl bst-back-lbl-long">إغلاق الغرفة الأكاديمية</span>' +
           '<span class="bst-back-lbl bst-back-lbl-short">إغلاق</span>' +
         '</button>' +
@@ -1024,10 +1024,10 @@
         closeUl();
         var b = blocks[parseInt(bm[1], 10)];
         if (b) {
-          var cls = 'bsp-box-tip', title = '💡 ملاحظة — انتبه هنا';
-          if (b.tag === 'امتحاني') { cls = 'bsp-box-exam'; title = '🔴 فقرة امتحانية حرجة (مهم جداً)'; }
-          else if (b.tag === 'احفظ') { cls = 'bsp-box-mem'; title = '🟡 للحفظ والتركيز (تعريف / قاعدة)'; }
-          else if (b.tag === 'سجل_سؤال') { cls = 'bsp-box-q'; title = '🟢 سجّل عندك في الدفتر (أسئلة مهمة)'; }
+          var cls = 'bsp-box-tip', title = 'ملاحظة — انتبه هنا';
+          if (b.tag === 'امتحاني') { cls = 'bsp-box-exam'; title = 'فقرة امتحانية حرجة (مهم جداً)'; }
+          else if (b.tag === 'احفظ') { cls = 'bsp-box-mem'; title = 'للحفظ والتركيز (تعريف / قاعدة)'; }
+          else if (b.tag === 'سجل_سؤال') { cls = 'bsp-box-q'; title = 'سجّل عندك في الدفتر (أسئلة مهمة)'; }
           var noteIdx = ST.studyNotes.length;
           ST.studyNotes.push(b.text.replace(/@@BSPMATH_(\d+)@@/g, function (_, k) { return maths[parseInt(k, 10)] || ''; }));
           out.push(
@@ -1082,7 +1082,7 @@
     var speeds = [0.8, 1.0, 1.25, 1.5];
     var errHtml = ST.podError
       ? '<div id="bsp-pod-err" class="bsp-pod-err">' +
-          '<div class="bsp-pod-err-txt"><b>⚠ تعذّر تشغيل GeminiTTS:</b> ' + escHtml(ST.podError) +
+          '<div class="bsp-pod-err-txt"><b>تعذّر تشغيل GeminiTTS:</b> ' + escHtml(ST.podError) +
           (ST.podErrorDetail ? '<div class="bsp-pod-err-det">' + escHtml(ST.podErrorDetail) + '</div>' : '') + '</div>' +
           '<div class="bsp-pod-err-acts">' +
             '<button type="button" class="bsp-chip prim" onclick="BstOpenVoiceSettings()">إعدادات الصوت والمفتاح</button>' +
@@ -1094,7 +1094,7 @@
 
     var spinHtml = ST.podGenerating
       ? '<span class="bsp-pod-spin" aria-hidden="true"></span>'
-      : ((ST.podPlaying && !ST.podPaused) ? '⏸' : '▶');
+      : ((ST.podPlaying && !ST.podPaused) ? (typeof uiIcon === 'function' ? uiIcon('stop', 16) : '⏸') : (typeof uiIcon === 'function' ? uiIcon('play', 16) : '▶'));
 
     var subLine = ST.podStatusMsg || (
       ST.podGenerating ? ('جارٍ توليد الصوت عبر GeminiTTS (' + cfg.voice + ')…')
@@ -1107,7 +1107,7 @@
       '<div class="bsp-pod-top">' +
         '<button id="bsp-pod-play" type="button" class="bsp-pod-btn" onclick="BstTogglePodcast()" aria-label="تشغيل البودكاست">' + spinHtml + '</button>' +
         '<div class="bsp-pod-info">' +
-          '<b>🎙️ بودكاست الدرس الصوتي <span class="bsp-pod-eng">' + (ST.podUsingBrowser ? 'متصفح' : 'GeminiTTS') + '</span></b>' +
+          '<b style="display:flex;align-items:center;gap:6px">' + (typeof renderOsIcon === 'function' ? renderOsIcon('lib-audio', { size: 22 }) : '') + 'بودكاست الدرس الصوتي <span class="bsp-pod-eng">' + (ST.podUsingBrowser ? 'متصفح' : 'GeminiTTS') + '</span></b>' +
           '<small id="bsp-pod-st">' + escHtml(subLine) + '</small>' +
         '</div>' +
         '<button type="button" class="bsp-chip" onclick="BstStopPodcast()">إيقاف</button>' +
@@ -1121,7 +1121,7 @@
         speeds.map(function (sp) {
           return '<button type="button" class="bsp-spd' + (Math.abs(ST.podRate - sp) < 0.01 ? ' on' : '') + '" onclick="BstSetPodRate(' + sp + ')">' + sp + 'x</button>';
         }).join('') +
-        '<button type="button" class="bsp-spd bsp-spd-set" onclick="BstOpenVoiceSettings()">⚙ الصوت</button>' +
+        '<button type="button" class="bsp-spd bsp-spd-set" onclick="BstOpenVoiceSettings()">' + (typeof uiIcon === 'function' ? uiIcon('headphones', 13) : '') + ' الصوت</button>' +
       '</div>' +
       errHtml +
     '</div>';
@@ -1638,7 +1638,7 @@
           '<div class="bsp-set-grid">' +
             '<button type="button" class="bsp-chip" onclick="BstStudyFont(-1);BstOpenStudySettings()">A− تصغير الخط</button>' +
             '<button type="button" class="bsp-chip" onclick="BstStudyFont(1);BstOpenStudySettings()">A+ تكبير الخط</button>' +
-            '<button type="button" class="bsp-chip' + (ST.studyTheme === 'paper' ? ' on' : '') + '" onclick="BstToggleStudyTheme();BstOpenStudySettings()">' + (ST.studyTheme === 'paper' ? '🌙 وضع ليلي' : '📄 وضع ورقي') + '</button>' +
+            '<button type="button" class="bsp-chip' + (ST.studyTheme === 'paper' ? ' on' : '') + '" onclick="BstToggleStudyTheme();BstOpenStudySettings()">' + (typeof uiIcon === 'function' ? uiIcon(ST.studyTheme === 'paper' ? 'moon' : 'refs', 14) : '') + (ST.studyTheme === 'paper' ? 'وضع ليلي' : 'وضع ورقي') + '</button>' +
             '<button type="button" class="bsp-chip" onclick="BstCloseSheet();BstJumpPage(' + les.startPage + ')">عرض الأصل (PDF)</button>' +
           '</div>' +
         '</div>' +
@@ -1687,7 +1687,7 @@
           '<small>ص ' + les.startPage + '–' + les.endPage + (pages.length ? (' · صفحة ' + (ST.studyPage + 1) + '/' + pages.length) : (' · ' + escHtml(getLangModeInfo(ST.langMode).short))) + '</small>' +
         '</div>' +
         '<button type="button" class="bsp-cb-nav" onclick="BstStepLesson(1)" aria-label="القسم التالي"' + (ST.lessonIdx >= ST.flatLessons.length - 1 ? ' disabled' : '') + '>›</button>' +
-        '<button type="button" class="bsp-cb-set" onclick="BstOpenStudySettings()" aria-label="إعدادات الدرس">⚙ إعدادات</button>' +
+        '<button type="button" class="bsp-cb-set" onclick="BstOpenStudySettings()" aria-label="إعدادات الدرس">' + (typeof uiIcon === 'function' ? uiIcon('tools', 14) : '') + 'إعدادات</button>' +
       '</div>';
 
     if (!pages.length) {

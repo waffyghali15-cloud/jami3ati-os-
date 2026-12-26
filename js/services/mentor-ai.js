@@ -893,7 +893,7 @@
         : '';
       if (typeof openOv === 'function') {
         openOv(
-          '<div class="ov-head"><button type="button" class="x-btn" onclick="forceCloseOv()">← رجوع</button><b>تحليل الدورات السابقة</b></div>' +
+          '<div class="ov-head">' + (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('forceCloseOv()', 'رجوع') : '<button type="button" class="jmt-back-btn x-btn" onclick="forceCloseOv()">رجوع</button>') + '<b>تحليل الدورات السابقة</b></div>' +
           '<div class="ov-body">' +
             _paperWrap({ subject: subj, docType: 'تحليل الدورات السابقة', rightMeta: (typeof iso === 'function' ? iso() : '') },
               existingHtml +
@@ -976,7 +976,7 @@
       }
       if (typeof openOv === 'function') {
         openOv(
-          '<div class="ov-head"><button type="button" class="x-btn" onclick="forceCloseOv()">← رجوع</button><b>الوظيفة اليومية · ' + _escapeSafe(subj) + '</b></div>' +
+          '<div class="ov-head">' + (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('forceCloseOv()', 'رجوع') : '<button type="button" class="jmt-back-btn x-btn" onclick="forceCloseOv()">رجوع</button>') + '<b>الوظيفة اليومية · ' + _escapeSafe(subj) + '</b></div>' +
           '<div class="ov-body">' +
             _paperWrap({ subject: subj, docType: 'ورقة الوظيفة اليومية · التسليم 22:00', rightMeta: '<span id="dh-score-badge">__/10</span>' },
               body + '<div id="dh-out" style="margin-top:14px"></div>'
@@ -1112,7 +1112,7 @@
 
       if (typeof openOv === 'function') {
         openOv(
-          '<div class="ov-head"><button type="button" class="x-btn" onclick="forceCloseOv()">← رجوع</button><b>اشرح الفكرة بأسلوبك · ' + _escapeSafe(subj) + '</b></div>' +
+          '<div class="ov-head">' + (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('forceCloseOv()', 'رجوع') : '<button type="button" class="jmt-back-btn x-btn" onclick="forceCloseOv()">رجوع</button>') + '<b>اشرح الفكرة بأسلوبك · ' + _escapeSafe(subj) + '</b></div>' +
           '<div class="ov-body">' +
             _paperWrap({ subject: subj, docType: 'تمرين الشرح الذاتي', rightMeta: chosen && chosen.page ? ('ص ' + chosen.page) : (typeof iso === 'function' ? iso() : '') },
               selectorHtml + workHtml

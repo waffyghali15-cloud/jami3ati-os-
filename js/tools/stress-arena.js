@@ -298,7 +298,7 @@
       if (!pool.length) {
         if (typeof openOv === 'function') {
           openOv(
-            '<div class="ov-head"><button type="button" class="x-btn" onclick="forceCloseOv()">← رجوع</button><b>محاكاة الامتحان المؤقّت · ' + _esc(subj) + '</b></div>' +
+            '<div class="ov-head">' + (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('forceCloseOv()', 'رجوع') : '<button type="button" class="jmt-back-btn x-btn" onclick="forceCloseOv()">رجوع</button>') + '<b>محاكاة الامتحان المؤقّت · ' + _esc(subj) + '</b></div>' +
             '<div class="ov-body">' +
               _paperWrap({ subject: subj, docType: 'ورقة محاكاة الامتحان المؤقّت', rightMeta: 'غير جاهز محلياً' },
                 '<div class="jmt-paper-callout">' +
@@ -365,7 +365,7 @@
       var diffLbl = s.difficulty === 'hard' ? 'صعوبة متقدّمة' : (s.difficulty === 'easy' ? 'صعوبة تمهيدية' : 'صعوبة متوسطة');
       var html =
         '<div class="ov-head">' +
-          '<button type="button" class="x-btn" onclick="saExit()">← خروج</button>' +
+          (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('saExit()', 'خروج') : '<button type="button" class="jmt-back-btn x-btn" onclick="saExit()">خروج</button>') +
           '<b>محاكاة الامتحان · ' + _esc(s.subject) + '</b>' +
           '<span id="sa-time" class="chip warn">' + s.timeLeftSec + ' ث</span>' +
         '</div>' +
@@ -404,7 +404,7 @@
         : '<div class="jmt-paper-callout ok"><b>أداء متوازن — لا توجد مفاهيم متعثرة تحت الوقت.</b></div>';
       if (typeof openOv === 'function') {
         openOv(
-          '<div class="ov-head"><button type="button" class="x-btn" onclick="saExit()">← رجوع</button><b>تقرير المحاكاة المؤقّتة</b></div>' +
+          '<div class="ov-head">' + (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('saExit()', 'رجوع') : '<button type="button" class="jmt-back-btn x-btn" onclick="saExit()">رجوع</button>') + '<b>تقرير المحاكاة المؤقّتة</b></div>' +
           '<div class="ov-body">' +
             _paperWrap({ subject: rep.subject, docType: 'تقرير محاكاة الامتحان المؤقّت', rightMeta: rep.pct + '%' },
               '<div class="jmt-paper-kpis">' +

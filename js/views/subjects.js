@@ -97,17 +97,20 @@ function vLectures() {
 
   setTopbar(
     'موادي',
-    '<button type="button" class="tb-btn" onclick="go(\'home\')">← اليوم</button>',
-    '<button type="button" class="tb-btn" onclick="openStandalonePdfPicker()">PDF</button>'
+    (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml("go('home')", 'اليوم') : '<button type="button" class="jmt-back-btn" onclick="go(\'home\')">اليوم</button>'),
+    '<button type="button" class="tb-btn" onclick="openStandalonePdfPicker()">' + (typeof uiIcon === 'function' ? uiIcon('pdf', 15) : '') + 'PDF</button>'
   );
 
   var cards = jmtSubjList.map(function (s, i) {
     var m = jmtSjMeta(s.name), st = jmtSjStats(s), ex = jmtNextExam(s);
     var att = typeof attCalc === 'function' ? attCalc(s.name) : null;
     var attWarn = att && (att.level === 'danger' || att.level === 'deprived') && att.absentCount > 0;
-    return '<button type="button" class="sj-card" style="background:linear-gradient(155deg,' + m.color + ' 0%,' + jmtShade(m.color, 0.5) + ' 100%)" onclick="jmtOpenSubj(' + i + ')">' +
+    var sIco = (typeof renderOsIcon === 'function' && typeof resolveSubjectIcon === 'function')
+      ? renderOsIcon(resolveSubjectIcon(s.name), { size: 32 })
+      : jmtIc(m.icon, 22);
+    return '<button type="button" class="sj-card" onclick="jmtOpenSubj(' + i + ')">' +
       '<span class="sj-wm">' + jmtIc(m.icon, 142) + '</span>' +
-      '<span class="sj-tile">' + jmtIc(m.icon, 22) + '</span>' +
+      '<span class="sj-tile">' + sIco + '</span>' +
       (ex ? '<span class="sj-ex">' + ex + '</span>' : (attWarn ? '<span class="sj-att-dot" title="تنبيه غياب"></span>' : '')) +
       '<span class="sj-name">' + esc(s.name) + '</span>' +
       '<span class="sj-meta">' + st.n + ' محاضرة · ' + st.pages + ' صفحة' + (st.pct ? ' · <span class="sj-pct" dir="ltr">' + st.pct + '%</span>' : '') + '</span>' +
@@ -182,8 +185,8 @@ function jmtVSubject() {
 
   setTopbar(
     name,
-    '<button type="button" class="tb-btn" onclick="jmtSubjBack()">← المواد</button>',
-    '<button type="button" class="tb-btn" onclick="jmtSubjForm(true)">تعديل</button>'
+    (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('jmtSubjBack()', 'المواد') : '<button type="button" class="jmt-back-btn" onclick="jmtSubjBack()">المواد</button>'),
+    '<button type="button" class="tb-btn" onclick="jmtSubjForm(true)">' + (typeof uiIcon === 'function' ? uiIcon('pen', 14) : '') + 'تعديل</button>'
   );
 
   var m = jmtSjMeta(name), st = jmtSjStats(s), ex = jmtNextExam(s);
@@ -201,11 +204,12 @@ function jmtVSubject() {
       }
     });
   }
+  var podIco = (typeof renderOsIcon === 'function') ? renderOsIcon('lib-audio', { size: 36 }) : (typeof uiIcon === 'function' ? uiIcon('headphones', 24) : jmtIc('headphones', 24));
   var podCta =
     '<button type="button" class="sj-pod-hero" onclick="openSubjectPodcast(jmtSubjOpen' + (resumeLec ? ',\'' + esc(resumeLec.id) + '\'' : '') + ')">' +
       '<img class="sj-pod-art" src="./assets/art/portal-podcast.jpg" alt="" decoding="async" onerror="this.style.display=\'none\'">' +
       '<span class="sj-pod-glow" aria-hidden="true"></span>' +
-      '<span class="sj-pod-icon" aria-hidden="true">' + (typeof uiIcon === 'function' ? uiIcon('headphones', 24) : jmtIc('headphones', 24)) + '</span>' +
+      '<span class="sj-pod-icon" aria-hidden="true">' + podIco + '</span>' +
       '<span class="sj-pod-body">' +
         '<span class="sj-pod-badge">استوديو Gemini 3.8 · قراءة حرفية كاملة</span>' +
         '<b>بودكاست وصوت المادة الكامل</b>' +
@@ -286,10 +290,13 @@ function jmtVSubject() {
           ));
   }
 
+  var bannerIco = (typeof renderOsIcon === 'function' && typeof resolveSubjectIcon === 'function')
+    ? renderOsIcon(resolveSubjectIcon(name), { size: 42, eager: true })
+    : jmtIc(m.icon, 26);
   $('view').innerHTML =
-    '<div class="sj-banner" style="background:linear-gradient(150deg,' + m.color + ',' + jmtShade(m.color, 0.58) + ')">' +
+    '<div class="sj-banner">' +
       '<span class="sj-wm" style="top:-24px">' + jmtIc(m.icon, 160) + '</span>' +
-      '<span class="sj-tile big">' + jmtIc(m.icon, 26) + '</span>' +
+      '<span class="sj-tile big">' + bannerIco + '</span>' +
       '<div style="position:relative"><div class="sj-bn">' + esc(name) + '</div>' +
       '<div class="sj-bm">' + st.n + ' محاضرة · ' + st.pages + ' صفحة' + (st.pct ? ' · ' + st.pct + '% مقروء' : '') + '</div>' +
       (ex ? '<span class="sj-ex static">' + ex + '</span>' : '') + '</div>' +
@@ -311,7 +318,7 @@ function jmtSubjForm(edit) {
   jmtFrm = { old: cur, icon: m.icon, color: m.color };
 
   openOv(
-    '<div class="ov-head"><button type="button" class="x-btn danger" onclick="closeOv()">' + (typeof uiIcon === 'function' ? uiIcon('close', 14) : '✕') + ' خروج</button><b>' + (cur ? 'تعديل المادة' : 'مادة جديدة') + '</b></div>' +
+    '<div class="ov-head">' + (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('closeOv()', 'رجوع') : '<button type="button" class="jmt-back-btn" onclick="closeOv()">رجوع</button>') + '<b>' + (cur ? 'تعديل المادة' : 'مادة جديدة') + '</b></div>' +
     '<div class="ov-body">' +
       fld('اسم المادة *', '<input class="in" id="sf-name" maxlength="60" value="' + esc(cur || '') + '">') +
       '<div class="field"><label>الأيقونة</label><div class="sf-icons" id="sf-icons"></div></div>' +
@@ -331,7 +338,7 @@ function jmtFrmDraw() {
   $('sf-cols').innerHTML = JMT_SJ_COLORS.map(function (c) {
     return '<button type="button" class="' + (c === jmtFrm.color ? 'on' : '') + '" style="background:' + c + '" onclick="jmtFrm.color=\'' + c + '\';jmtFrmDraw()"></button>';
   }).join('');
-  $('sf-prev').innerHTML = '<div class="sj-banner" style="min-height:84px;background:linear-gradient(150deg,' + jmtFrm.color + ',' + jmtShade(jmtFrm.color, 0.6) + ')"><span class="sj-wm">' + jmtIc(jmtFrm.icon, 110) + '</span><span class="sj-tile big">' + jmtIc(jmtFrm.icon, 24) + '</span></div>';
+  $('sf-prev').innerHTML = '<div class="sj-banner" style="min-height:84px"><span class="sj-wm">' + jmtIc(jmtFrm.icon, 110) + '</span><span class="sj-tile big">' + jmtIc(jmtFrm.icon, 24) + '</span></div>';
 }
 
 function jmtSubjSave() {

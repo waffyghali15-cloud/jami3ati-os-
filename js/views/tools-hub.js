@@ -49,10 +49,37 @@ var TOOLS_CATALOG = [
 var _toolsQuery = '';
 var _toolsCat = 'all';
 
+var TOOL_OS_ICONS = {
+  tests: 'tool-quiz',
+  errors: 'tool-errors',
+  oral: 'lib-audio',
+  cards: 'slot-flashcards',
+  feynman: 'portal-teachback',
+  compare: 'portal-past-exams',
+  schedule: 'tool-schedule',
+  compass: 'stat-target',
+  life: 'slot-next-exam',
+  hw: 'portal-homework',
+  prog: 'stat-trophy',
+  gpa: 'tool-gpa',
+  search: 'nav-library',
+  campus: 'subj-general',
+  pdf: 'lib-pdf',
+  refs: 'lib-bookmark',
+  wiki: 'subj-science',
+  timer: 'tool-pomodoro',
+  alarm: 'slot-deadline',
+  calc: 'subj-math',
+  ai: 'nav-assistant'
+};
+
 function _toolIcon(id, tone) {
-  var ic = (typeof uiIcon === 'function')
-    ? uiIcon(TOOL_SVGS[id] || 'tests', 24)
-    : '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="9"/></svg>';
+  var osKey = TOOL_OS_ICONS[id];
+  var ic = (osKey && typeof renderOsIcon === 'function')
+    ? renderOsIcon(osKey, { size: 30 })
+    : (typeof uiIcon === 'function'
+      ? uiIcon(TOOL_SVGS[id] || 'tests', 24)
+      : '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="9"/></svg>');
   return '<span class="tile-ic ' + (tone || '') + '" aria-hidden="true">' + ic + '</span>';
 }
 
@@ -69,7 +96,7 @@ function vToolsHub() {
     if (tool && tool.render) {
       setTopbar(
         tool.title,
-        '<button type="button" class="tb-btn" onclick="ACTIVE_TOOL=null;render()">← الأدوات</button>',
+        (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('ACTIVE_TOOL=null;render()', 'الأدوات') : '<button type="button" class="jmt-back-btn" onclick="ACTIVE_TOOL=null;render()">الأدوات</button>'),
         ''
       );
       $('view').innerHTML = '<div id="jt-b"></div>';
@@ -81,7 +108,7 @@ function vToolsHub() {
 
   setTopbar(
     'الأدوات',
-    '<button type="button" class="tb-btn" onclick="go(\'home\')">← اليوم</button>',
+    (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml("go('home')", 'اليوم') : '<button type="button" class="jmt-back-btn" onclick="go(\'home\')">اليوم</button>'),
     ''
   );
 

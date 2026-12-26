@@ -81,8 +81,8 @@ function cRefs() {
             '<span class="lib-stat-pill" id="rf-pill">' + a.length + ' كتاب</span>' +
           '</div>' +
           '<div class="lib-hero-acts">' +
-            '<button type="button" class="lib-up" onclick="rfForm(\'book\')">' + _rfIcon('refs', 16) + 'رفع كتاب PDF</button>' +
-            '<button type="button" class="lib-add" onclick="rfForm(\'ref\')">+ مرجع</button>' +
+            '<button type="button" class="lib-up" onclick="rfForm(\'book\')">' + (typeof renderOsIcon === 'function' ? renderOsIcon('lib-pdf', { size: 22 }) : _rfIcon('refs', 16)) + 'رفع كتاب PDF</button>' +
+            '<button type="button" class="lib-add" onclick="rfForm(\'ref\')">' + _rfIcon('plus', 15) + 'مرجع</button>' +
           '</div>' +
         '</div>' +
         '<input class="in lib-search" id="rf-q" placeholder="ابحث في الكتب والمؤلفين والمواد…" value="' + esc(JR.q) + '" oninput="JR.q=this.value;renderRefsList()">' +
@@ -269,9 +269,9 @@ function openImageViewer(blob, title) {
   var url = URL.createObjectURL(blob);
   openOv(
     '<div class="ov-head">' +
-      '<button type="button" class="x-btn" id="img-v-close">✕ إغلاق</button>' +
+      '<button type="button" class="jmt-back-btn" id="img-v-close">' + (typeof uiBackArrowSvg === 'function' ? uiBackArrowSvg(16) : '') + '<span>إغلاق</span></button>' +
       '<b style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(title || 'صورة') + '</b>' +
-      '<button type="button" class="x-btn" id="img-v-dl">تحميل</button>' +
+      '<button type="button" class="tb-btn" id="img-v-dl">تحميل</button>' +
     '</div>' +
     '<div class="ov-body" style="display:flex;align-items:center;justify-content:center;padding:10px;background:var(--bg)">' +
       '<img src="' + url + '" alt="' + esc(title || '') + '" style="max-width:100%;max-height:80vh;border-radius:12px;object-fit:contain">' +
@@ -328,7 +328,7 @@ function rfEdit(id) {
   var r = rfsList().find(function (x) { return x.id === id; });
   if (!r) return;
   openOv(
-    '<div class="ov-head"><button type="button" class="x-btn" onclick="forceCloseOv()">← رجوع</button><b>تعديل بيانات المرجع</b></div>' +
+    '<div class="ov-head">' + (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('forceCloseOv()', 'رجوع') : '<button type="button" class="jmt-back-btn" onclick="forceCloseOv()">رجوع</button>') + '<b>تعديل بيانات المرجع</b></div>' +
     '<div class="ov-body">' +
       fld('العنوان *', '<input class="in" id="rfe-t" value="' + esc(r.title || '') + '">') +
       fld('المؤلف', '<input class="in" id="rfe-a" value="' + esc(r.author || '') + '">') +
@@ -370,7 +370,7 @@ function rfForm(tab) {
   JR.formTab = tab || JR.formTab || 'book';
   var isBook = JR.formTab === 'book';
   openOv(
-    '<div class="ov-head"><button type="button" class="x-btn" onclick="forceCloseOv()">✕ إغلاق</button><b>' + (isBook ? 'رفع كتاب PDF' : 'إضافة مرجع') + '</b></div>' +
+    '<div class="ov-head">' + (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('forceCloseOv()', 'رجوع') : '<button type="button" class="jmt-back-btn" onclick="forceCloseOv()">رجوع</button>') + '<b>' + (isBook ? 'رفع كتاب PDF' : 'إضافة مرجع') + '</b></div>' +
     '<div class="ov-body">' +
       '<div class="seg">' +
         '<button type="button" class="' + (isBook ? 'on' : '') + '" onclick="rfForm(\'book\')">كتاب PDF كامل</button>' +

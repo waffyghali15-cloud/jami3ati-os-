@@ -203,7 +203,7 @@ function openErrorLog(subjPreset) {
 
 function openErrManualEditor() {
   openOv(
-    '<div class="ov-head"><button type="button" class="x-btn danger" onclick="forceCloseOv()">✕ خروج</button><b>تسجيل خطأ أو سؤال صعب</b></div>' +
+    '<div class="ov-head">' + (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('forceCloseOv()', 'رجوع') : '<button type="button" class="jmt-back-btn" onclick="forceCloseOv()">رجوع</button>') + '<b>تسجيل خطأ أو سؤال صعب</b></div>' +
     '<div class="ov-body">' +
       fld('المادة *', '<input class="in" id="em-subj" list="em-dl" value="' + esc(_errSubj || '') + '" placeholder="اختر أو اكتب اسم المادة"><datalist id="em-dl">' + subjectOptions() + '</datalist>') +
       fld('السؤال أو الفكرة *', '<textarea class="in" id="em-q" rows="3" placeholder="مثال: أين يقع الصمام التاجي؟"></textarea>') +
@@ -211,7 +211,7 @@ function openErrManualEditor() {
       fld('الإجابة الصحيحة *', '<input class="in" id="em-right" placeholder="الإجابة الدقيقة من المحاضرة">') +
       fld('الشرح أو التلميح (اختياري)', '<textarea class="in" id="em-exp" rows="2" placeholder="لماذا هذا الجواب هو الصحيح؟"></textarea>') +
       '<label class="chk" style="margin:6px 0 12px"><input type="checkbox" id="em-blind"> كنت متأكداً وأخطأت (خطأ واثق / عمى معرفي)</label>' +
-      '<button type="button" class="btn" onclick="errSaveManual()">💾 حفظ في دفتر أخطائي</button>' +
+      '<button type="button" class="btn" onclick="errSaveManual()">' + (typeof uiIcon === 'function' ? uiIcon('check', 16) : '') + 'حفظ في دفتر أخطائي</button>' +
     '</div>'
   );
 }
