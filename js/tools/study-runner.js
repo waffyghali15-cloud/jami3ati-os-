@@ -86,33 +86,60 @@
       return { done: Math.max(0, Math.min(3, v)), total: 3, pct: Math.round((Math.min(3, v) / 3) * 100), dateKey: dk };
     }
 
+    function _sameSubj(a, b) {
+      if (K && typeof K.isSameSubject === 'function') return K.isSameSubject(a, b);
+      var norm = function (s) {
+        return String(s || '').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+          .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+          .replace(/[^\u0600-\u06FFA-Za-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+      };
+      var na = norm(a), nb = norm(b);
+      if (!na || !nb || na === 'عام' || nb === 'عام') return false;
+      return na === nb;
+    }
+
+    function _isCorrupt(t) {
+      if (K && typeof K.isCorruptedOcrText === 'function') return K.isCorruptedOcrText(t);
+      return /_{3,}|\uFFFD|gemTM/.test(String(t || ''));
+    }
+
     function _buildReviewItems(state, subj, now) {
       var out = [];
+      if (!subj || subj === 'عام' || subj === 'كل المواد') return out;
       (Array.isArray(state.errorLog) ? state.errorLog : []).filter(function (e) {
-        return e && !e.resolved && (!subj || e.subject === subj);
+        return e && !e.resolved && _sameSubj(e.subject, subj) && !_isCorrupt(e.q || '');
       }).slice(0, 3).forEach(function (er) {
+        var ans = String(er.correctText || er.e || '').trim();
+        if (ans && _isCorrupt(ans)) ans = '';
+        var hasMcq = Array.isArray(er.o) && er.o.length >= 2 && er.a != null;
         out.push({
           kind: 'error',
+          itemType: hasMcq ? 'mcq' : 'short',
           id: er.id || ('er_' + out.length),
-          subject: er.subject || subj || 'عام',
-          prompt: er.q || 'راجع هذا السؤال.',
-          answer: er.correctText || er.e || '',
-          options: Array.isArray(er.o) ? er.o : null,
-          correctIdx: er.a != null ? Number(er.a) : null
+          subject: subj,
+          prompt: er.q || '',
+          answer: ans,
+          explain: String(er.e || ans),
+          options: hasMcq ? er.o.slice(0, 4) : null,
+          correctIdx: hasMcq ? Number(er.a) : null
         });
       });
       (Array.isArray(state.cards) ? state.cards : []).filter(function (c) {
-        if (!c) return false;
-        if (subj && c.subject && c.subject !== subj) return false;
+        if (!c || !_sameSubj(c.subject, subj)) return false;
+        var front = c.q || c.front || '';
+        var back = c.a || c.back || '';
+        if (!front || !back || _isCorrupt(front) || _isCorrupt(back)) return false;
         var due = typeof c.due === 'number' ? c.due : Date.parse(c.due || '');
         return !Number.isFinite(due) || due <= now;
       }).slice(0, 3).forEach(function (c) {
         out.push({
           kind: 'card',
+          itemType: 'short',
           id: c.id || ('cd_' + out.length),
-          subject: c.subject || subj || 'عام',
-          prompt: c.q || c.front || 'بطاقة للمراجعة',
+          subject: subj,
+          prompt: c.q || c.front || '',
           answer: c.a || c.back || '',
+          explain: c.a || c.back || '',
           options: null,
           correctIdx: null
         });
@@ -122,12 +149,13 @@
 
     function _buildLockInQuestions(state, subj) {
       var out = [];
+      if (!subj || subj === 'عام' || subj === 'كل المواد') return out;
       (Array.isArray(state.myQuestions) ? state.myQuestions : []).filter(function (q) {
-        return q && (!subj || q.subject === subj) && Array.isArray(q.o) && q.o.length >= 2;
+        return q && _sameSubj(q.subject, subj) && !_isCorrupt(q.q || '') && Array.isArray(q.o) && q.o.length >= 2;
       }).slice(0, 5).forEach(function (q, i) {
         out.push({
           id: q.id || ('lq_' + i),
-          subject: q.subject || subj || 'عام',
+          subject: subj,
           conceptId: q.conceptId || (subj + ':' + (q.id || ('lq_' + i))),
           prompt: q.q || '',
           options: q.o.slice(0, 4),
@@ -137,32 +165,16 @@
       });
       if (out.length < 3) {
         (Array.isArray(state.errorLog) ? state.errorLog : []).filter(function (e) {
-          return e && (!subj || e.subject === subj);
+          return e && _sameSubj(e.subject, subj) && !_isCorrupt(e.q || '') && Array.isArray(e.o) && e.o.length >= 2 && e.a != null;
         }).slice(0, 3 - out.length).forEach(function (er, i) {
-          var ans = er.correctText || er.e || 'الإجابة المرجعية';
           out.push({
             id: 'erq_' + (er.id || i),
-            subject: er.subject || subj || 'عام',
+            subject: subj,
             conceptId: er.conceptId || (subj + ':err_' + i),
-            prompt: er.q || 'سؤال تثبيت سريع',
-            options: Array.isArray(er.o) && er.o.length >= 2 ? er.o.slice(0, 4) : [ans, 'ليست الإجابة الصحيحة'],
-            correctIdx: (Array.isArray(er.o) && er.a != null) ? Number(er.a) : 0,
-            explain: er.e || ''
-          });
-        });
-      }
-      if (!out.length) {
-        (Array.isArray(state.cards) ? state.cards : []).filter(function (c) {
-          return c && (!subj || c.subject === subj);
-        }).slice(0, 3).forEach(function (c, i) {
-          out.push({
-            id: 'cq_' + (c.id || i),
-            subject: c.subject || subj || 'عام',
-            conceptId: subj + ':card_' + i,
-            prompt: c.q || c.front || 'سؤال مراجعة',
-            options: [c.a || c.back || 'صحيح', 'إجابة غير دقيقة'],
-            correctIdx: 0,
-            explain: c.a || c.back || ''
+            prompt: er.q || '',
+            options: er.o.slice(0, 4),
+            correctIdx: Number(er.a) || 0,
+            explain: er.e || er.correctText || ''
           });
         });
       }
@@ -432,6 +444,14 @@
       }
     };
 
+    var _AR_OPTS = ['أ', 'ب', 'ج', 'د'];
+    function _paperWrap(opts, inner) {
+      if (typeof jmtPaperOpenHtml === 'function' && typeof jmtPaperCloseHtml === 'function') {
+        return jmtPaperOpenHtml(opts) + inner + jmtPaperCloseHtml();
+      }
+      return '<article class="jmt-paper-sheet"><div class="jmt-paper-body">' + inner + '</div></article>';
+    }
+
     function _renderRunner() {
       var s = singleton.getActiveSession();
       if (!s) return;
@@ -444,73 +464,204 @@
         '</div>';
       var steps =
         '<div class="sr-stepper">' +
-          '<span class="' + stepCls(1) + '">1. مراجعة</span>' +
-          '<span class="' + stepCls(2) + '">2. دراسة</span>' +
-          '<span class="' + stepCls(3) + '">3. تثبيت</span>' +
+          '<span class="' + stepCls(1) + '">1. مراجعة الأخطاء</span>' +
+          '<span class="' + stepCls(2) + '">2. الدراسة المركّزة</span>' +
+          '<span class="' + stepCls(3) + '">3. ورقة التثبيت</span>' +
         '</div>';
       var body = '';
+      var stageDocType = s.stage === 1 ? 'المرحلة 1 · مراجعة الأخطاء' : (s.stage === 2 ? 'المرحلة 2 · الدراسة المركّزة' : 'المرحلة 3 · ورقة اختبار قصير');
 
       if (s.stage === 1) {
         var item = s.reviewItems[s.reviewIdx];
         if (!item) {
-          body = '<div class="sr-stage-card"><h3>لا توجد أخطاء أو بطاقات مستحقة حالياً</h3><p class="m">يمكنك الانتقال مباشرة إلى دراسة الدرس الجديد.</p>' +
-            '<button type="button" class="hud-cta-emerald" onclick="srSkipStage()">الانتقال إلى الدرس ←</button></div>';
-        } else {
-          body = '<div class="sr-stage-card">' +
-            '<span class="chip warn">' + (item.kind === 'error' ? 'مراجعة خطأ سابق' : 'بطاقة مراجعة') + ' · ' + (s.reviewIdx + 1) + '/' + s.reviewItems.length + '</span>' +
-            '<h3 style="margin-top:10px">' + _escH(item.prompt) + '</h3>' +
-            '<div id="sr-rev-ans" style="display:none;margin-top:10px" class="box"><small>' + _escH(item.answer || 'تحقق من إجابتك ثم قيّم استرجاعك.') + '</small></div>' +
-            '<button id="sr-rev-show" type="button" class="btn g" style="width:100%;justify-content:center;margin-top:12px" onclick="document.getElementById(\'sr-rev-ans\').style.display=\'\';this.style.display=\'none\';document.getElementById(\'sr-rev-btns\').style.display=\'grid\'">إظهار الإجابة</button>' +
-            '<div id="sr-rev-btns" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">' +
-              '<button type="button" class="hud-cta-emerald" onclick="srAnswerReview(true)">تذكّرتها</button>' +
-              '<button type="button" class="btn d" style="justify-content:center;border-radius:16px" onclick="srAnswerReview(false)">تحتاج مراجعة</button>' +
+          body = '<div class="jmt-paper-callout"><b>لا توجد أخطاء أو بطاقات مستحقة لمادة «' + _escH(s.subject) + '» حالياً</b>' +
+            '<p style="margin:6px 0 0">انتقل مباشرة إلى دراسة المفهوم المحدّد لهذه المادة.</p></div>' +
+            '<div class="jmt-paper-actions"><button type="button" class="jmt-paper-btn-primary" onclick="srSkipStage()">الانتقال إلى الدراسة المركّزة ←</button></div>';
+        } else if (item.itemType === 'mcq' && Array.isArray(item.options) && item.options.length >= 2) {
+          body = '<section class="jmt-paper-q">' +
+            '<div class="jmt-paper-q-head"><span class="jmt-paper-qnum">س' + (s.reviewIdx + 1) + '/' + s.reviewItems.length + '.</span><b>' + _escH(item.prompt) + '</b></div>' +
+            '<div class="jmt-paper-opts" id="sr-rev-opts">' +
+              item.options.map(function (o, oi) {
+                return '<button type="button" class="jmt-paper-opt" data-oi="' + oi + '" onclick="srGradeRevMcq(' + oi + ',' + Number(item.correctIdx) + ')">' +
+                  '<span class="jmt-opt-cir">' + (_AR_OPTS[oi] || (oi + 1)) + '</span>' +
+                  '<span class="jmt-opt-txt">' + _escH(o) + '</span>' +
+                '</button>';
+              }).join('') +
             '</div>' +
-            '<button type="button" class="btn g sm" style="width:100%;justify-content:center;margin-top:10px" onclick="srSkipStage()">تخطّي المراجعة</button>' +
-          '</div>';
+            '<div id="sr-rev-feedback" class="jmt-paper-exp" style="display:none"></div>' +
+            '<div id="sr-rev-next" style="display:none" class="jmt-paper-actions"></div>' +
+          '</section>';
+        } else {
+          body = '<section class="jmt-paper-q">' +
+            '<div class="jmt-paper-q-head"><span class="jmt-paper-qnum">س' + (s.reviewIdx + 1) + '/' + s.reviewItems.length + '.</span><b>' + _escH(item.prompt) + '</b></div>' +
+            '<textarea id="sr-rev-inp" class="jmt-paper-textarea jmt-lined" rows="3" placeholder="اكتب إجابتك للتحقق منها علمياً…"></textarea>' +
+            '<div class="jmt-paper-actions" id="sr-rev-check-wrap">' +
+              '<button type="button" class="jmt-paper-btn-primary" onclick="srCheckShortReview()">تصحيح الإجابة</button>' +
+            '</div>' +
+            '<div id="sr-rev-feedback" class="jmt-paper-exp" style="display:none"></div>' +
+            '<div id="sr-rev-next" style="display:none" class="jmt-paper-actions"></div>' +
+          '</section>';
         }
       } else if (s.stage === 2) {
         var missingPdf = s.studyAction && s.studyAction.actionType === 'LINK_LOCAL_PDF_OR_REVIEW';
-        body = '<div class="sr-stage-card">' +
-          '<span class="chip">المرحلة 2 · دراسة جديدة</span>' +
-          '<h3 style="margin-top:10px">' + _escH(s.studyTitle) + '</h3>' +
-          '<p class="m">اقرأ الجزء المحدّد بتركيز، ثم اشرح الفكرة بأسلوبك أو انتقل للتثبيت.</p>' +
-          '<div style="display:flex;flex-direction:column;gap:9px;margin-top:14px">' +
-            '<button type="button" class="btn" onclick="srOpenContent()">' + (missingPdf ? 'اختر ملف PDF محلياً' : 'افتح الصفحة في القارئ') + '</button>' +
-            '<button type="button" class="btn g" onclick="if(typeof openTeachBackModal===\'function\')openTeachBackModal(decodeURIComponent(\'' + (typeof ea === 'function' ? ea(s.subject) : _escH(s.subject)) + '\'))">اشرحها بأسلوبك</button>' +
-            '<button type="button" class="hud-cta-emerald" onclick="srFinishStudy()">أنهيت هذه الخطوة ← التثبيت</button>' +
+        var studyTitle = s.studyTitle || ('متابعة مقرر ' + s.subject);
+        var encSubj = (typeof ea === 'function') ? ea(s.subject) : encodeURIComponent(s.subject);
+        var encTtl = (typeof ea === 'function') ? ea(studyTitle) : encodeURIComponent(studyTitle);
+        body =
+          '<div class="jmt-paper-callout accent">' +
+            '<small class="jmt-paper-tag">المفهوم المستهدف · ' + _escH(s.subject) + '</small>' +
+            '<h3 style="margin:4px 0 6px;font-size:16.5px">' + _escH(studyTitle) + '</h3>' +
+            '<p style="margin:0;font-size:14px">اقرأ الجزء المحدّد من المقرر بتركيز، ثم اشرح هذا المفهوم بأسلوبك أو انتقل إلى ورقة التثبيت.</p>' +
           '</div>' +
-        '</div>';
+          '<div class="jmt-paper-actions" style="flex-direction:column">' +
+            '<button type="button" class="jmt-paper-btn-sec" onclick="srOpenContent()">' + (missingPdf ? 'اختر ملف PDF محلياً للمادة' : 'افتح الصفحة في القارئ') + '</button>' +
+            '<button type="button" class="jmt-paper-btn-sec" onclick="if(typeof openTeachBackModal===\'function\')openTeachBackModal(decodeURIComponent(\'' + encSubj + '\'),null,\'\',decodeURIComponent(\'' + encTtl + '\'))">اشرح هذا المفهوم بأسلوبك</button>' +
+            '<button type="button" class="jmt-paper-btn-primary" onclick="srFinishStudy()">أنهيت الدراسة ← ورقة التثبيت</button>' +
+          '</div>';
       } else {
         var q = s.quizItems[s.quizIdx];
         if (!q) {
-          var doneRep = singleton.completeSession(getData());
-          if (typeof persistData === 'function') persistData();
-          return window.openReadinessShowcase(s.subject, doneRep);
+          body = '<div class="jmt-paper-callout"><b>لا توجد أسئلة اختيار من متعدد محلية لمادة «' + _escH(s.subject) + '» بعد</b>' +
+            '<p style="margin:6px 0 0">اتصل بالإنترنت لتوليد اختبار جامعي من المقرر أو افتح كتاب المادة أولاً. تم حظر خلط أسئلة من مواد أخرى.</p></div>' +
+            '<div class="jmt-paper-actions">' +
+              '<button type="button" class="jmt-paper-btn-primary" onclick="srFinishEmptyQuiz()">عرض تقرير الجلسة</button>' +
+              '<button type="button" class="jmt-paper-btn-sec" onclick="srExit();if(typeof go===\'function\')go(\'lib\')">فتح كتب المادة</button>' +
+            '</div>';
+        } else {
+          body = '<section class="jmt-paper-q">' +
+            '<div class="jmt-paper-q-head"><span class="jmt-paper-qnum">س' + (s.quizIdx + 1) + '/' + s.quizItems.length + '.</span><b>' + _escH(q.prompt) + '</b></div>' +
+            '<div class="jmt-paper-opts" id="sr-quiz-opts">' +
+              q.options.map(function (o, i) {
+                return '<button type="button" class="jmt-paper-opt" data-oi="' + i + '" onclick="srGradeQuizMcq(' + i + ',' + Number(q.correctIdx) + ')">' +
+                  '<span class="jmt-opt-cir">' + (_AR_OPTS[i] || (i + 1)) + '</span>' +
+                  '<span class="jmt-opt-txt">' + _escH(o) + '</span>' +
+                '</button>';
+              }).join('') +
+            '</div>' +
+            '<div id="sr-quiz-feedback" class="jmt-paper-exp" style="display:none"></div>' +
+            '<div id="sr-quiz-next" style="display:none" class="jmt-paper-actions"></div>' +
+          '</section>';
         }
-        body = '<div class="sr-stage-card">' +
-          '<span class="chip ok">تثبيت سريع · ' + (s.quizIdx + 1) + '/' + s.quizItems.length + '</span>' +
-          '<h3 style="margin-top:10px">' + _escH(q.prompt) + '</h3>' +
-          '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">' +
-            q.options.map(function (o, i) {
-              return '<button type="button" class="ap-stage" onclick="srAnswerQuiz(' + i + ')">' +
-                '<span class="ap-st-num">' + (i + 1) + '</span>' +
-                '<span class="ap-st-body"><b>' + _escH(o) + '</b></span>' +
-              '</button>';
-            }).join('') +
-          '</div>' +
-        '</div>';
       }
 
-      if (typeof openOv === 'function') openOv(head + '<div class="ov-body">' + steps + body + '</div>');
+      if (typeof openOv === 'function') {
+        openOv(head + '<div class="ov-body">' + steps + _paperWrap({ subject: s.subject, docType: stageDocType, rightMeta: (typeof iso === 'function' ? iso() : '') }, body) + '</div>');
+      }
       if (typeof MathRender !== 'undefined' && MathRender.renderIn) {
         try { MathRender.renderIn(document.getElementById('ov')); } catch (e) {}
       }
     }
 
+    function _tokenMatch(expected, given) {
+      var norm = function (t) {
+        return String(t || '').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+          .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+          .replace(/[^\u0600-\u06FFA-Za-z0-9\s]/g, ' ').trim();
+      };
+      var e = norm(expected), g = norm(given);
+      if (!e || !g) return false;
+      if (g.indexOf(e) >= 0 || e.indexOf(g) >= 0 && g.length >= Math.min(4, e.length)) return true;
+      var ew = e.split(/\s+/).filter(function (w) { return w.length >= 2; });
+      if (!ew.length) return false;
+      var gw = {};
+      g.split(/\s+/).forEach(function (w) { gw[w] = 1; });
+      var hit = ew.filter(function (w) { return !!gw[w]; }).length;
+      return (hit / ew.length) >= 0.45;
+    }
+
+    window.srGradeRevMcq = function (chosen, correct) {
+      var s = singleton.getActiveSession();
+      var item = s && s.reviewItems[s.reviewIdx];
+      var ok = Number(chosen) === Number(correct);
+      var opts = document.querySelectorAll('#sr-rev-opts .jmt-paper-opt');
+      for (var i = 0; i < opts.length; i++) {
+        var oi = Number(opts[i].getAttribute('data-oi'));
+        opts[i].disabled = true;
+        if (oi === Number(correct)) opts[i].classList.add('is-correct');
+        else if (oi === Number(chosen) && !ok) opts[i].classList.add('is-wrong');
+      }
+      var fb = document.getElementById('sr-rev-feedback');
+      if (fb) {
+        fb.style.display = 'block';
+        fb.className = 'jmt-paper-exp ' + (ok ? 'ok' : 'bad');
+        fb.innerHTML = '<b>' + (ok ? 'إجابة صحيحة.' : 'إجابة غير دقيقة.') + '</b> ' + _escH((item && (item.explain || item.answer)) || '');
+      }
+      var nxt = document.getElementById('sr-rev-next');
+      if (nxt) {
+        nxt.style.display = 'flex';
+        nxt.innerHTML = '<button type="button" class="jmt-paper-btn-primary" onclick="srAnswerReview(' + (ok ? 'true' : 'false') + ')">متابعة ←</button>';
+      }
+    };
+
+    window.srCheckShortReview = function () {
+      var s = singleton.getActiveSession();
+      var item = s && s.reviewItems[s.reviewIdx];
+      var inp = document.getElementById('sr-rev-inp');
+      var given = inp ? String(inp.value || '').trim() : '';
+      if (!given) { if (typeof toast === 'function') toast('اكتب إجابتك أولاً'); return; }
+      var ok = item ? _tokenMatch(item.answer || '', given) : false;
+      var wrap = document.getElementById('sr-rev-check-wrap');
+      if (wrap) wrap.style.display = 'none';
+      if (inp) inp.disabled = true;
+      var fb = document.getElementById('sr-rev-feedback');
+      if (fb) {
+        fb.style.display = 'block';
+        fb.className = 'jmt-paper-exp ' + (ok ? 'ok' : 'bad');
+        fb.innerHTML = '<b>' + (ok ? 'إجابة سليمة.' : 'الإجابة المرجعية:') + '</b> ' + _escH((item && item.answer) || '');
+      }
+      var nxt = document.getElementById('sr-rev-next');
+      if (nxt) {
+        nxt.style.display = 'flex';
+        nxt.innerHTML = '<button type="button" class="jmt-paper-btn-primary" onclick="srAnswerReview(' + (ok ? 'true' : 'false') + ')">متابعة ←</button>';
+      }
+    };
+
+    window.srGradeQuizMcq = function (chosen, correct) {
+      var s = singleton.getActiveSession();
+      var q = s && s.quizItems[s.quizIdx];
+      var ok = Number(chosen) === Number(correct);
+      var opts = document.querySelectorAll('#sr-quiz-opts .jmt-paper-opt');
+      for (var i = 0; i < opts.length; i++) {
+        var oi = Number(opts[i].getAttribute('data-oi'));
+        opts[i].disabled = true;
+        if (oi === Number(correct)) opts[i].classList.add('is-correct');
+        else if (oi === Number(chosen) && !ok) opts[i].classList.add('is-wrong');
+      }
+      var fb = document.getElementById('sr-quiz-feedback');
+      if (fb) {
+        fb.style.display = 'block';
+        fb.className = 'jmt-paper-exp ' + (ok ? 'ok' : 'bad');
+        fb.innerHTML = '<b>' + (ok ? 'صحيح.' : 'تحقّق من التعليل:') + '</b> ' + _escH((q && q.explain) || '');
+      }
+      var nxt = document.getElementById('sr-quiz-next');
+      if (nxt) {
+        nxt.style.display = 'flex';
+        nxt.innerHTML = '<button type="button" class="jmt-paper-btn-primary" onclick="srAnswerQuiz(' + Number(chosen) + ')">' +
+          ((s && s.quizIdx + 1 >= s.quizItems.length) ? 'عرض النتيجة النهائية' : 'السؤال التالي ←') + '</button>';
+      }
+    };
+
+    window.srFinishEmptyQuiz = function () {
+      var doneRep = singleton.completeSession(getData());
+      if (typeof persistData === 'function') persistData();
+      window.openReadinessShowcase(doneRep && doneRep.subject, doneRep);
+    };
+
     window.openStudyRunner = function (mission) {
       var d = (typeof getData === 'function') ? getData() : {};
-      var m = mission || window._lastApMission || (typeof AutopilotOS !== 'undefined' ? AutopilotOS.buildTodayMission(d) : null);
+      var active = (typeof jmtGetActiveSubject === 'function') ? jmtGetActiveSubject(d) : '';
+      if (!active && !(mission && mission.subject)) {
+        if (typeof jmtOpenSubjectPicker === 'function') {
+          jmtOpenSubjectPicker('جلسة اليوم', function (picked) {
+            var m2 = (typeof AutopilotOS !== 'undefined') ? AutopilotOS.buildTodayMission(d, { subject: picked }) : { subject: picked };
+            window.openStudyRunner(m2);
+          });
+          return;
+        }
+      }
+      var m = mission || window._lastApMission || (typeof AutopilotOS !== 'undefined' ? AutopilotOS.buildTodayMission(d, { subject: active }) : { subject: active });
       singleton.startSession(d, m, {
+        subject: active || (m && m.subject) || '',
         onTick: function (sec) {
           var el = document.getElementById('sr-elapsed');
           if (el) el.textContent = Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2);

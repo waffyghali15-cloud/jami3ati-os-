@@ -113,6 +113,25 @@
       try { return JSON.parse(String(raw || '')); } catch (e) { return null; }
     }
 
+    function _normSubj(name) {
+      if (K && typeof K.normalizeSubjectKey === 'function') return K.normalizeSubjectKey(name);
+      var n = _norm(name);
+      if (!n || n === 'عام' || n === 'كل المواد' || n === 'عشوائي') return '';
+      return n;
+    }
+
+    function _sameSubj(a, b) {
+      if (K && typeof K.isSameSubject === 'function') return K.isSameSubject(a, b);
+      var na = _normSubj(a), nb = _normSubj(b);
+      return !!(na && nb && na === nb);
+    }
+
+    function _isCorrupt(txt) {
+      if (K && typeof K.isCorruptedOcrText === 'function') return K.isCorruptedOcrText(txt);
+      var s = String(txt == null ? '' : txt).trim();
+      return !s || /_{3,}|\uFFFD|gemTM/.test(s);
+    }
+
     function _tokenOverlap(span, source) {
       var a = _tokens(span);
       if (!a.length) return 0;
@@ -287,71 +306,69 @@
       };
     }
 
+    function _gatherSubjectSourceText(state, subj) {
+      var parts = [];
+      (Array.isArray(state.lectures) ? state.lectures : []).forEach(function (l) {
+        if (!l || !_sameSubj(l.subject, subj)) return;
+        var pages = Array.isArray(l.pages) ? l.pages : [];
+        var raw = pages.length ? pages.map(function (p) { return p && p.text ? p.text : ''; }).join('\n') : (l.text || l.content || '');
+        if (raw && !_isCorrupt(raw.slice(0, 200))) parts.push(raw.slice(0, 2200));
+      });
+      return parts.join('\n\n').slice(0, 5200);
+    }
+
+    function _deriveConceptTitle(txt, fallback) {
+      var cleaned = String(txt || '').replace(/[\r\n]+/g, ' ').replace(/[#*`]+/g, '').trim();
+      var firstClause = cleaned.split(/[.!؟؛:\n]+/)[0] || '';
+      var words = firstClause.trim().split(/\s+/).filter(Boolean);
+      if (words.length >= 2) return words.slice(0, 6).join(' ');
+      return String(fallback || '').trim();
+    }
+
     /* ---------------- 3. الوظيفة اليومية والتصحيح الحتمي بالمعايير ---------------- */
     function buildOfflineHomework(state, subject, opts) {
       opts = opts || {};
       var st = _ensureOs(state);
       var now = _now(opts.nowMs);
       var dk = _dateKey(now);
-      var subj = String(subject || '').trim();
+      var subj = String(subject || (st.os && st.os.activeSubject) || '').trim();
       var teachingMode = opts.teachingMode || 'ar';
+      if (!_normSubj(subj)) {
+        return {
+          id: dk + ':none',
+          dateKey: dk,
+          dueAt: dk + 'T' + HOMEWORK_DUE_HOUR + ':00',
+          subject: '',
+          requiresSubject: true,
+          teachingMode: teachingMode,
+          offline: true,
+          status: 'requires_subject',
+          items: [],
+          score: null,
+          maxScore: 10,
+          createdAt: now
+        };
+      }
       var items = [];
 
-      /* 1) أخطاء مفتوحة من ErrorLog */
-      var errs = (Array.isArray(st.errorLog) ? st.errorLog : []).filter(function (e) {
-        return e && !e.resolved && (!subj || e.subject === subj);
-      }).slice(0, 2);
-      errs.forEach(function (er, idx) {
-        var ans = String(er.correctText || er.e || '').trim();
-        items.push({
-          id: 'hw_err_' + (er.id || idx),
-          kind: 'error_review',
-          subject: er.subject || subj || 'عام',
-          prompt: er.q || 'راجع هذا السؤال ووضّح الإجابة الصحيحة باختصار.',
-          modelAnswer: ans,
-          verbatimSpan: ans || er.q || '',
-          rubric: [
-            { point: 'تحديد الإجابة الصحيحة بدقة', weight: 6, verbatimSpan: ans },
-            { point: 'توضيح التعليل أو السبب المختصر', weight: 4, verbatimSpan: er.e || ans }
-          ]
-        });
-      });
-
-      /* 2) بطاقات مستحقة من FSRS */
-      var due = (Array.isArray(st.cards) ? st.cards : []).filter(function (c) {
-        if (!c) return false;
-        if (subj && c.subject && c.subject !== subj) return false;
-        var dt = typeof c.due === 'number' ? c.due : Date.parse(c.due || '');
-        return !Number.isFinite(dt) || dt <= now;
-      }).slice(0, 2);
-      due.forEach(function (c, idx) {
-        var front = c.q || c.front || '';
-        var back = c.a || c.back || '';
-        items.push({
-          id: 'hw_card_' + (c.id || idx),
-          kind: 'fsrs_recall',
-          subject: c.subject || subj || 'عام',
-          prompt: front || 'استرجع التعريف الأساسي للبطاقة.',
-          modelAnswer: back,
-          verbatimSpan: back,
-          rubric: [
-            { point: 'استرجاع الفكرة الرئيسية بشكل صحيح', weight: 7, verbatimSpan: back },
-            { point: 'دقة المصطلح أو الصيغة', weight: 3, verbatimSpan: back }
-          ]
-        });
-      });
-
-      /* 3) أسئلة مخبّأة من الكتب/المحاضرات */
+      /* 1) أسئلة اختيار من متعدد مخبّأة لنفس المادة حصراً */
       var qs = (Array.isArray(st.myQuestions) ? st.myQuestions : []).filter(function (q) {
-        return q && (!subj || q.subject === subj);
-      }).slice(0, Math.max(0, 4 - items.length));
+        return q && _sameSubj(q.subject, subj) && !_isCorrupt(q.q || '');
+      }).slice(0, 3);
       qs.forEach(function (q, idx) {
-        var corr = (Array.isArray(q.o) && q.a != null && q.o[q.a] != null) ? String(q.o[q.a]) : String(q.e || '');
+        var optsArr = Array.isArray(q.o) ? q.o.filter(function (o) { return o != null && !_isCorrupt(String(o)); }).slice(0, 4) : [];
+        var hasMcq = optsArr.length >= 2 && q.a != null && q.o[q.a] != null;
+        var corr = hasMcq ? String(q.o[q.a]) : String(q.e || '');
+        if (!corr || _isCorrupt(corr)) return;
         items.push({
           id: 'hw_q_' + (q.id || idx),
           kind: 'cached_question',
-          subject: q.subject || subj || 'عام',
-          prompt: q.q || '',
+          itemType: hasMcq ? 'mcq' : 'essay',
+          subject: subj,
+          prompt: String(q.q || ''),
+          options: hasMcq ? q.o.slice(0, 4) : null,
+          correctIdx: hasMcq ? Number(q.a) : null,
+          explain: String(q.e || ''),
           modelAnswer: corr + (q.e ? (' — ' + q.e) : ''),
           verbatimSpan: q.quote || corr,
           rubric: [
@@ -361,15 +378,69 @@
         });
       });
 
+      /* 2) أخطاء مفتوحة من ErrorLog لنفس المادة حصراً */
+      var errs = (Array.isArray(st.errorLog) ? st.errorLog : []).filter(function (e) {
+        return e && !e.resolved && _sameSubj(e.subject, subj) && !_isCorrupt(e.q || '');
+      }).slice(0, 2);
+      errs.forEach(function (er, idx) {
+        var ans = String(er.correctText || er.e || '').trim();
+        if (ans && _isCorrupt(ans)) return;
+        var hasMcq = Array.isArray(er.o) && er.o.length >= 2 && er.a != null;
+        items.push({
+          id: 'hw_err_' + (er.id || idx),
+          kind: 'error_review',
+          itemType: hasMcq ? 'mcq' : 'essay',
+          subject: subj,
+          prompt: String(er.q || ''),
+          options: hasMcq ? er.o.slice(0, 4) : null,
+          correctIdx: hasMcq ? Number(er.a) : null,
+          explain: String(er.e || ''),
+          modelAnswer: ans,
+          verbatimSpan: ans || er.q || '',
+          rubric: [
+            { point: 'تحديد الإجابة الصحيحة بدقة', weight: 6, verbatimSpan: ans },
+            { point: 'توضيح التعليل أو السبب المختصر', weight: 4, verbatimSpan: er.e || ans }
+          ]
+        });
+      });
+
+      /* 3) بطاقات مستحقة من FSRS لنفس المادة حصراً (يُمنع سحب بطاقات بلا مادة أو من مادة أخرى) */
+      var due = (Array.isArray(st.cards) ? st.cards : []).filter(function (c) {
+        if (!c || !_sameSubj(c.subject, subj)) return false;
+        var front = c.q || c.front || '';
+        var back = c.a || c.back || '';
+        if (!front || !back || _isCorrupt(front) || _isCorrupt(back)) return false;
+        var dt = typeof c.due === 'number' ? c.due : Date.parse(c.due || '');
+        return !Number.isFinite(dt) || dt <= now;
+      }).slice(0, Math.max(0, 4 - items.length));
+      due.forEach(function (c, idx) {
+        var front = String(c.q || c.front || '');
+        var back = String(c.a || c.back || '');
+        items.push({
+          id: 'hw_card_' + (c.id || idx),
+          kind: 'fsrs_recall',
+          itemType: 'essay',
+          subject: subj,
+          prompt: front,
+          modelAnswer: back,
+          verbatimSpan: back,
+          rubric: [
+            { point: 'استرجاع الفكرة الرئيسية بشكل صحيح', weight: 7, verbatimSpan: back },
+            { point: 'دقة المصطلح أو الصيغة', weight: 3, verbatimSpan: back }
+          ]
+        });
+      });
+
       var hw = {
-        id: dk + ':' + (subj || 'all'),
+        id: dk + ':' + _normSubj(subj),
         dateKey: dk,
         dueAt: dk + 'T' + HOMEWORK_DUE_HOUR + ':00',
-        subject: subj || 'كل المواد',
+        subject: subj,
         teachingMode: teachingMode,
         offline: true,
         status: items.length ? 'pending' : 'empty',
-        items: items,
+        emptyMessage: items.length ? '' : ('لا توجد أسئلة جاهزة لمادة «' + subj + '» في الوضع المحلي بعد — اتصل بالإنترنت لتوليد اختبار جامعي من المقرر أو افتح كتاب المادة أولاً.'),
+        items: items.slice(0, 5),
         score: null,
         maxScore: 10,
         createdAt: now
@@ -381,59 +452,71 @@
 
     async function buildDailyHomework(state, subject, opts) {
       opts = opts || {};
-      var online = (typeof navigator === 'undefined') ? true : (navigator.onLine !== false);
-      if (opts.offlineOnly || !online || !LLM || typeof LLM.callGroqMessages !== 'function') {
-        return buildOfflineHomework(state, subject, opts);
-      }
       var st = _ensureOs(state);
+      var subj = String(subject || (st.os && st.os.activeSubject) || '').trim();
+      var online = (typeof navigator === 'undefined') ? true : (navigator.onLine !== false);
+      if (!_normSubj(subj) || opts.offlineOnly || !online || !LLM || typeof LLM.callGroqMessages !== 'function') {
+        return buildOfflineHomework(st, subj, opts);
+      }
       var now = _now(opts.nowMs);
       var dk = _dateKey(now);
-      var subj = String(subject || '').trim();
       var teachingMode = opts.teachingMode || 'ar';
       var pastCtx = getPastExamsContext(st, subj, 'groq');
-      var src = String(opts.sourceText || '').trim();
+      var src = String(opts.sourceText || _gatherSubjectSourceText(st, subj)).trim();
       if (!src) return buildOfflineHomework(st, subj, opts);
 
       try {
-        var sys = 'أنشئ وظيفة يومية جامعية من 3 أسئلة قصيرة أو مقالية من <source_text> فقط.\n' +
+        var sys = 'أنت أستاذ جامعي تضع وظيفة علمية محكمة لمادة «' + subj + '» فقط من <source_text>.\n' +
+          'شروط صارمة: 3 إلى 4 أسئلة بمستوى جامعي حقيقي (تطبيق قانون، مسألة رقمية، مقارنة تحليلية، تعليل خطأ شائع)؛ يُمنع منعاً باتاً أي سؤال سطحي أو عن الغلاف أو الفهرس أو مادة أخرى.\n' +
           'أسلوب اللغة (teachingMode): ' + teachingMode + '.\n' +
           (pastCtx ? (pastCtx + '\n') : '') +
-          'أعد JSON صالحاً فقط بالمفتاح {"items":[{"prompt":string,"modelAnswer":string,"verbatimSpan":string,"rubric":[{"point":string,"weight":number,"verbatimSpan":string}]}]} مع ضمان أن مجموع أوزان rubric لكل سؤال يساوي 10.';
+          'أعد JSON صالحاً فقط بالمفتاح {"items":[{"itemType":"mcq"|"essay","prompt":string,"options":[string,string,string,string],"correctIdx":number,"explain":string,"modelAnswer":string,"verbatimSpan":string,"rubric":[{"point":string,"weight":number,"verbatimSpan":string}]}]} مع ضمان أن مجموع أوزان rubric لكل سؤال يساوي 10.';
         var out = await LLM.callGroqMessages([
           { role: 'system', content: sys },
           { role: 'user', content: '<source_text>\n' + src.slice(0, 5000) + '\n</source_text>' }
-        ], 0.25, 1800, {
+        ], 0.25, 2200, {
           jsonMode: true,
           priority: 'homework_grading',
-          idempotencyKey: 'daily_hw:' + dk + ':' + subj
+          idempotencyKey: 'daily_hw:' + dk + ':' + _normSubj(subj)
         });
         var parsed = _extractJson(out);
         if (!parsed || !Array.isArray(parsed.items) || !parsed.items.length) {
           return buildOfflineHomework(st, subj, opts);
         }
-        var items = parsed.items.slice(0, 4).map(function (it, idx) {
-          var rub = Array.isArray(it.rubric) && it.rubric.length ? it.rubric : [{ point: 'صحة الإجابة', weight: 10, verbatimSpan: it.verbatimSpan || it.modelAnswer || '' }];
+        var items = [];
+        parsed.items.slice(0, 4).forEach(function (it, idx) {
+          var pTxt = String(it.prompt || '').trim();
+          if (!pTxt || _isCorrupt(pTxt)) return;
+          var isMcq = it.itemType === 'mcq' && Array.isArray(it.options) && it.options.length >= 2;
+          var corrIdx = isMcq ? Math.max(0, Math.min(it.options.length - 1, Number(it.correctIdx) || 0)) : null;
+          var modAns = String(it.modelAnswer || (isMcq ? it.options[corrIdx] : '') || '').trim();
+          var rub = Array.isArray(it.rubric) && it.rubric.length ? it.rubric : [{ point: 'صحة الإجابة', weight: 10, verbatimSpan: it.verbatimSpan || modAns }];
           var wSum = rub.reduce(function (s, r) { return s + (Number(r.weight) || 0); }, 0) || 1;
           var normRub = rub.map(function (r) {
             return { point: String(r.point || ''), weight: Math.round(((Number(r.weight) || 0) / wSum) * 100) / 10, verbatimSpan: String(r.verbatimSpan || it.verbatimSpan || '') };
           });
           var ver = verifyGeneratedItem(it, src, { needsOCR: !!opts.needsOCR });
-          return {
+          items.push({
             id: 'hw_ai_' + dk + '_' + idx,
             kind: 'generated',
-            subject: subj || 'عام',
-            prompt: String(it.prompt || ''),
-            modelAnswer: String(it.modelAnswer || ''),
+            itemType: isMcq ? 'mcq' : 'essay',
+            subject: subj,
+            prompt: pTxt,
+            options: isMcq ? it.options.slice(0, 4).map(String) : null,
+            correctIdx: corrIdx,
+            explain: String(it.explain || ''),
+            modelAnswer: modAns,
             verbatimSpan: String(it.verbatimSpan || ''),
             verified: ver.verified,
             rubric: normRub
-          };
+          });
         });
+        if (!items.length) return buildOfflineHomework(st, subj, opts);
         var hw = {
-          id: dk + ':' + (subj || 'all'),
+          id: dk + ':' + _normSubj(subj),
           dateKey: dk,
           dueAt: dk + 'T' + HOMEWORK_DUE_HOUR + ':00',
-          subject: subj || 'عام',
+          subject: subj,
           teachingMode: teachingMode,
           offline: false,
           status: 'pending',
@@ -465,34 +548,45 @@
       var textFailCount = 0;
 
       items.forEach(function (it, idx) {
-        var studentAns = String(Array.isArray(ansMap) ? (ansMap[idx] || '') : (ansMap[it.id] || '')).trim();
-        var rub = Array.isArray(it.rubric) && it.rubric.length ? it.rubric : [{ point: 'صحة الإجابة', weight: 10, verbatimSpan: it.modelAnswer || '' }];
-        var wTotal = rub.reduce(function (s, r) { return s + Math.max(0, Number(r.weight) || 0); }, 0) || 10;
-        var earnedWeight = 0;
+        var studentAns = String(Array.isArray(ansMap) ? (ansMap[idx] != null ? ansMap[idx] : '') : (ansMap[it.id] != null ? ansMap[it.id] : '')).trim();
+        var itemScore10 = 0;
         var details = [];
+        var isMcqGraded = !providedRubricScores && it.itemType === 'mcq' && Array.isArray(it.options) && it.correctIdx != null;
 
-        rub.forEach(function (crit, ci) {
-          var rawVal;
-          if (providedRubricScores && providedRubricScores[it.id] && providedRubricScores[it.id][ci] != null) {
-            rawVal = Number(providedRubricScores[it.id][ci]);
-          } else {
-            var ov = _tokenOverlap(crit.verbatimSpan || it.modelAnswer || '', studentAns);
-            rawVal = ov >= 0.65 ? 1 : (ov >= 0.30 ? 0.5 : 0);
-          }
-          var discrete = rawVal >= 0.75 ? 1 : (rawVal >= 0.25 ? 0.5 : 0);
-          var w = Math.max(0, Number(crit.weight) || 0);
-          earnedWeight += discrete * w;
-          details.push({ point: crit.point, weight: w, mark: discrete, earned: Math.round(discrete * w * 100) / 100 });
-        });
+        if (isMcqGraded) {
+          var chosenIdx = /^-?\d+$/.test(studentAns) ? Number(studentAns) : -1;
+          var ok = chosenIdx === Number(it.correctIdx) || (studentAns && studentAns === String(it.options[it.correctIdx] || ''));
+          itemScore10 = ok ? 10 : 0;
+          details.push({ point: 'الاختيار الصحيح', weight: 10, mark: ok ? 1 : 0, earned: itemScore10 });
+        } else {
+          var rub = Array.isArray(it.rubric) && it.rubric.length ? it.rubric : [{ point: 'صحة الإجابة', weight: 10, verbatimSpan: it.modelAnswer || '' }];
+          var wTotal = rub.reduce(function (s, r) { return s + Math.max(0, Number(r.weight) || 0); }, 0) || 10;
+          var earnedWeight = 0;
 
-        var itemScore10 = Math.round(((earnedWeight / wTotal) * 10) * 10) / 10;
+          rub.forEach(function (crit, ci) {
+            var rawVal;
+            if (providedRubricScores && providedRubricScores[it.id] && providedRubricScores[it.id][ci] != null) {
+              rawVal = Number(providedRubricScores[it.id][ci]);
+            } else {
+              var ov = _tokenOverlap(crit.verbatimSpan || it.modelAnswer || '', studentAns);
+              rawVal = ov >= 0.65 ? 1 : (ov >= 0.30 ? 0.5 : 0);
+            }
+            var discrete = rawVal >= 0.75 ? 1 : (rawVal >= 0.25 ? 0.5 : 0);
+            var w = Math.max(0, Number(crit.weight) || 0);
+            earnedWeight += discrete * w;
+            details.push({ point: crit.point, weight: w, mark: discrete, earned: Math.round(discrete * w * 100) / 100 });
+          });
+
+          itemScore10 = Math.round(((earnedWeight / wTotal) * 10) * 10) / 10;
+        }
+
         totalPctSum += itemScore10;
         if (itemScore10 < 6) textFailCount++;
 
         if (CE && typeof CE.recordQuizOutcome === 'function') {
           try {
             CE.recordQuizOutcome(st, {
-              subject: it.subject || hw.subject || 'عام',
+              subject: it.subject || hw.subject || '',
               conceptId: it.conceptId || it.id,
               correct: itemScore10 >= 6,
               responseMs: Number(opts.responseMs) || 12000,
@@ -507,6 +601,8 @@
         perItem.push({
           id: it.id,
           score: itemScore10,
+          correctIdx: it.correctIdx,
+          explain: it.explain || '',
           criteria: details,
           modelAnswer: it.modelAnswer || '',
           antiSycophancyRule: ANTI_SYCOPHANCY_RULE
@@ -524,11 +620,11 @@
       if (finalScore < 6) {
         nextDayReviewScheduled = true;
         var nextDayKey = _dateKey(now + 86400000);
-        st.os.autoHomework[nextDayKey + ':review:' + (hw.subject || 'all')] = {
-          id: nextDayKey + ':review:' + (hw.subject || 'all'),
+        st.os.autoHomework[nextDayKey + ':review:' + (_normSubj(hw.subject) || 'all')] = {
+          id: nextDayKey + ':review:' + (_normSubj(hw.subject) || 'all'),
           dateKey: nextDayKey,
           dueAt: nextDayKey + 'T' + HOMEWORK_DUE_HOUR + ':00',
-          subject: hw.subject || 'عام',
+          subject: hw.subject || '',
           status: 'scheduled_simplified',
           offline: true,
           simplifiedFrom: hw.id,
@@ -550,13 +646,28 @@
       };
     }
 
-    /* ---------------- 4. تمرين «اشرح الفكرة بأسلوبك» (3 قوالب حسب طبيعة الفقرة) ---------------- */
+    /* ---------------- 4. تمرين «اشرح الفكرة بأسلوبك» (بمفهوم ومادة محددة صراحةً) ---------------- */
     function buildTeachBackChecklist(paragraphText, opts) {
       opts = opts || {};
       var txt = String(paragraphText || '').trim();
+      var subj = String(opts.subject || '').trim();
+      var conceptTitle = String(opts.conceptTitle || '').trim();
       var teachingMode = opts.teachingMode || 'ar';
-      var template = 'causal';
 
+      if (opts.requireExplicit && (!_normSubj(subj) || !conceptTitle)) {
+        return { requiresConcept: true, subject: subj, conceptTitle: conceptTitle, template: '', teachingMode: teachingMode, prompt: '', items: [] };
+      }
+      if (!txt && !conceptTitle) {
+        return { requiresConcept: true, subject: subj, conceptTitle: '', template: '', teachingMode: teachingMode, prompt: '', items: [] };
+      }
+      if (!conceptTitle) {
+        conceptTitle = _deriveConceptTitle(txt, '');
+      }
+      if (!conceptTitle || _isCorrupt(conceptTitle)) {
+        return { requiresConcept: true, subject: subj, conceptTitle: '', template: '', teachingMode: teachingMode, prompt: '', items: [] };
+      }
+
+      var template = 'causal';
       var isLangOrRule = teachingMode === 'hybrid_language' ||
         /\b(grammar|verb|tense|syntax|adjective|pronunciation|conjugat|rule|formula|equation)\b/i.test(txt) ||
         /(قواعد|إعراب|فعل|مضارع|ماض|صيغة|معادلة|قانون|مفردات|\$\$|\\frac|\\ce)/.test(txt);
@@ -567,18 +678,22 @@
       else if (isContrast) template = 'contrast';
       else template = 'causal';
 
-      var clauses = txt.split(/[.!؟\n؛]+/).map(function (c) { return c.trim(); }).filter(function (c) { return c.length >= 10; });
+      var clauses = txt.split(/[.!؟\n؛]+/).map(function (c) { return c.trim(); }).filter(function (c) { return c.length >= 10 && !_isCorrupt(c); });
       var facts = clauses.slice(0, 4).map(function (c, i) {
-        return { id: 'f' + (i + 1), text: c.slice(0, 120) };
+        return { id: 'f' + (i + 1), text: c.slice(0, 140) };
       });
-      if (!facts.length && txt) facts.push({ id: 'f1', text: txt.slice(0, 120) });
+      if (!facts.length) facts.push({ id: 'f1', text: conceptTitle });
 
+      var subjLabel = subj ? (' في مادة «' + subj + '»') : '';
       var promptMap = {
-        rule_formula: 'اشرح القاعدة أو الصيغة بأسلوبك واذكر مثالاً أو شرطاً أساسياً لتطبيقها.',
-        contrast: 'اشرح الفرق الأساسي بين المفهومين بأسلوبك مع نقطة تمييز واحدة على الأقل.',
-        causal: 'اشرح سبب حدوث هذه الظاهرة وآليتها بأسلوبك دون حفظ حرفي.'
+        rule_formula: 'اشرح «' + conceptTitle + '»' + subjLabel + ' بأسلوبك، وحدّد شروط تطبيقه مع مثال واضح.',
+        contrast: 'وضّح أوجه الفرق الجوهرية في «' + conceptTitle + '»' + subjLabel + ' بأسلوبك مع نقطة تمييز محددة.',
+        causal: 'اشرح سبب وآلية «' + conceptTitle + '»' + subjLabel + ' بأسلوبك دون حفظ حرفي.'
       };
       return {
+        requiresConcept: false,
+        subject: subj || 'موضوع المقرر',
+        conceptTitle: conceptTitle,
         template: template,
         teachingMode: teachingMode,
         prompt: promptMap[template],
@@ -595,7 +710,6 @@
       var covered = [], missing = [];
 
       facts.forEach(function (f) {
-        /* تجاهل العامية والأخطاء الإملائية البسيطة عبر التطبيع ومقارنة الجذور التقريبية */
         var ov = _tokenOverlap(f.text, ans);
         if (ov >= 0.35) covered.push(f.text);
         else missing.push(f.text);
@@ -609,7 +723,7 @@
       if (CE && typeof CE.recordQuizOutcome === 'function' && conceptId) {
         try {
           CE.recordQuizOutcome(st, {
-            subject: subject || 'عام',
+            subject: subject || '',
             conceptId: conceptId,
             correct: score >= 65,
             responseMs: Number(opts.responseMs) || 15000,
@@ -680,27 +794,116 @@
   }
 
   if (typeof window !== 'undefined') {
+    var _AR_OPTS = ['أ', 'ب', 'ج', 'د'];
+    function _paperWrap(opts, innerHtml) {
+      if (typeof jmtPaperOpenHtml === 'function' && typeof jmtPaperCloseHtml === 'function') {
+        return jmtPaperOpenHtml(opts) + innerHtml + jmtPaperCloseHtml();
+      }
+      return '<article class="jmt-paper-sheet"><div class="jmt-paper-body">' + innerHtml + '</div></article>';
+    }
+    function _resolveSubj(explicit) {
+      var s = String(explicit || '').trim();
+      if (s && s !== 'عام' && s !== 'كل المواد') return s;
+      if (typeof jmtGetActiveSubject === 'function') {
+        var act = jmtGetActiveSubject();
+        if (act) return act;
+      }
+      if (typeof jmtSubjOpen !== 'undefined' && jmtSubjOpen) return jmtSubjOpen;
+      return '';
+    }
+    function _isSameSubjUi(a, b) {
+      var K = (defaultDeps && defaultDeps.OSKernel) || (typeof OSKernel !== 'undefined' ? OSKernel : null);
+      if (K && K.isSameSubject) return K.isSameSubject(a, b);
+      if (typeof jmtNormSubj === 'function') {
+        var na = jmtNormSubj(a), nb = jmtNormSubj(b);
+        return !!(na && nb && na === nb);
+      }
+      return String(a || '').trim() === String(b || '').trim() && !!String(a || '').trim();
+    }
+    function _isCorruptUi(t) {
+      var K = (defaultDeps && defaultDeps.OSKernel) || (typeof OSKernel !== 'undefined' ? OSKernel : null);
+      return (K && K.isCorruptedOcrText) ? K.isCorruptedOcrText(t) : false;
+    }
+
+    function _collectSubjectConcepts(d, subj) {
+      var list = [];
+      var seen = {};
+      function push(id, title, text, page, readiness) {
+        var ttl = String(title || '').trim();
+        if (!ttl || _isCorruptUi(ttl)) return;
+        if (id && ttl === String(id).trim() && /^[A-Za-z0-9_:\-]+$/.test(ttl)) return;
+        if (/^(?:hw_|erq_|lq_|cq_|tb_|phys_|chem_)[A-Za-z0-9_:\-]+$/i.test(ttl)) return;
+        var key = ttl.toLowerCase();
+        if (seen[key]) return;
+        seen[key] = 1;
+        list.push({ id: id || (subj + ':' + list.length), title: ttl, text: String(text || '').trim(), page: page || 0, readiness: readiness != null ? Number(readiness) : 0.5 });
+      }
+      var nodes = (d.os && d.os.twin && d.os.twin.nodes) || {};
+      Object.keys(nodes).map(function (k) { return nodes[k]; }).filter(function (n) {
+        return n && _isSameSubjUi(n.subject, subj) && n.title && String(n.title).trim() !== String(n.id || '').trim();
+      }).sort(function (a, b) {
+        return (Number(a.transferMastery) || 0) - (Number(b.transferMastery) || 0);
+      }).forEach(function (n) {
+        push(n.id, n.title, n.excerpt || n.summary || '', n.pageStart || 0, Number(n.transferMastery) || 0);
+      });
+      (Array.isArray(d.concepts) ? d.concepts : []).filter(function (c) {
+        return c && _isSameSubjUi(c.subject, subj);
+      }).forEach(function (c) {
+        push(c.id, c.title, c.summary || c.def || '', c.page || 0, (Number(c.mastery) || 0) / 100);
+      });
+      (Array.isArray(d.lectures) ? d.lectures : []).filter(function (l) {
+        return l && _isSameSubjUi(l.subject, subj);
+      }).forEach(function (l) {
+        var txt = (typeof lecText === 'function') ? lecText(l).slice(0, 800) : (l.text || l.content || '').slice(0, 800);
+        push(l.id, l.title, txt, 1, 0.5);
+      });
+      try {
+        var refs = (typeof userLsGet === 'function') ? (userLsGet('JMT_RF', []) || []) : [];
+        refs.filter(function (r) { return r && _isSameSubjUi(r.subject, subj); }).forEach(function (r) {
+          var bm = d.os && d.os.bookMeta && d.os.bookMeta[r.id];
+          var toc = (r.toc || (bm && bm.toc) || []);
+          if (Array.isArray(toc)) {
+            toc.slice(0, 12).forEach(function (ch, idx) {
+              var ct = typeof ch === 'string' ? ch : (ch && (ch.title || ch.label || ''));
+              var pg = ch && (ch.page || ch.pg || 0);
+              push(r.id + ':ch' + idx, ct, r.title || '', pg, 0.45);
+            });
+          }
+          if (r.title) push(r.id, r.title, '', 1, 0.5);
+        });
+      } catch (e) {}
+      return list;
+    }
+
     window.openPastExamsModal = function (subject) {
-      var subj = subject || (typeof jmtSubjOpen !== 'undefined' && jmtSubjOpen) || 'عام';
+      var subj = _resolveSubj(subject);
+      if (!subj && typeof jmtOpenSubjectPicker === 'function') {
+        jmtOpenSubjectPicker('تحليل الدورات السابقة', function (picked) { window.openPastExamsModal(picked); });
+        return;
+      }
       var d = (typeof getData === 'function') ? getData() : {};
-      var cur = d.os && d.os.professorDna && d.os.professorDna[subj];
+      var cur = null;
+      if (d.os && d.os.professorDna) {
+        Object.keys(d.os.professorDna).forEach(function (k) { if (!cur && _isSameSubjUi(k, subj)) cur = d.os.professorDna[k]; });
+      }
       var existingHtml = cur && !Array.isArray(cur)
-        ? '<div class="box" style="margin-bottom:12px"><b>التحليل المحفوظ (' + Math.round((cur.confidence || 0.22) * 100) + '% ثقة · ' + (cur.examsCount || 1) + ' دورة)</b>' +
-            '<p class="m" style="margin:6px 0 0">' + _escapeSafe(cur.summary || '') + '</p>' +
+        ? '<div class="jmt-paper-callout"><b>التحليل المحفوظ (' + Math.round((cur.confidence || 0.22) * 100) + '% ثقة · ' + (cur.examsCount || 1) + ' دورة)</b>' +
+            '<p style="margin:6px 0 0">' + _escapeSafe(cur.summary || '') + '</p>' +
             '<small>يبقى الحد الأدنى لوزن كل فصل ≥ 0.35 لحماية كامل المنهج.</small></div>'
         : '';
       if (typeof openOv === 'function') {
         openOv(
           '<div class="ov-head"><button type="button" class="x-btn" onclick="forceCloseOv()">← رجوع</button><b>تحليل الدورات السابقة</b></div>' +
           '<div class="ov-body">' +
-            existingHtml +
-            '<div class="field"><label>الصق نص 1 إلى 3 دورات امتحانية سابقة أو ملاحظات محاضرات لمادة «' + _escapeSafe(subj) + '»</label>' +
-              '<textarea id="pe-raw" class="in" rows="7" placeholder="مثال: علّل اختلاف... قارن بين... احسب..."></textarea>' +
-            '</div>' +
-            '<div class="row" style="gap:8px">' +
-              '<button type="button" class="btn" onclick="runPastExamsAnalysis(\'' + (typeof ea === 'function' ? ea(subj) : subj) + '\')">تحليل وحفظ</button>' +
-            '</div>' +
-            '<div id="pe-out" style="margin-top:12px"></div>' +
+            _paperWrap({ subject: subj, docType: 'تحليل الدورات السابقة', rightMeta: (typeof iso === 'function' ? iso() : '') },
+              existingHtml +
+              '<label class="jmt-paper-lbl">الصق نص 1 إلى 3 دورات امتحانية سابقة أو ملاحظات محاضرات لمادة «' + _escapeSafe(subj) + '»</label>' +
+              '<textarea id="pe-raw" class="jmt-paper-textarea jmt-lined" rows="7" placeholder="مثال: علّل اختلاف... قارن بين... احسب..."></textarea>' +
+              '<div class="jmt-paper-actions">' +
+                '<button type="button" class="jmt-paper-btn-primary" onclick="runPastExamsAnalysis(\'' + (typeof ea === 'function' ? ea(subj) : subj) + '\')">تحليل وحفظ</button>' +
+              '</div>' +
+              '<div id="pe-out" style="margin-top:14px"></div>'
+            ) +
           '</div>'
         );
       }
@@ -711,94 +914,260 @@
       var raw = (document.getElementById('pe-raw') && document.getElementById('pe-raw').value) || '';
       var out = document.getElementById('pe-out');
       if (!raw.trim()) { if (typeof toast === 'function') toast('أدخل النص أولاً'); return; }
-      if (out) out.innerHTML = '<div class="box"><small>جارٍ تحليل الدورات السابقة…</small></div>';
+      if (out) out.innerHTML = '<div class="jmt-paper-callout"><small>جارٍ تحليل الدورات السابقة…</small></div>';
       try {
         var res = await singleton.analyzePastExams(getData(), subj, raw);
         if (typeof persistData === 'function') await persistData();
         if (out) {
-          out.innerHTML = '<div class="card"><b>تم حفظ تحليل الدورات السابقة</b>' +
-            '<p class="m" style="margin:6px 0">درجة الثقة: ' + Math.round(res.confidence * 100) + '% · الحد الأدنى لوزن أي فصل: ' + res.minChapterWeight + '</p>' +
-            '<ul>' + res.patterns.map(function (p) { return '<li>' + _escapeSafe(p) + '</li>'; }).join('') + '</ul></div>';
+          out.innerHTML = '<div class="jmt-paper-callout ok"><b>تم حفظ تحليل الدورات السابقة</b>' +
+            '<p style="margin:6px 0">درجة الثقة: ' + Math.round(res.confidence * 100) + '% · الحد الأدنى لوزن أي فصل: ' + res.minChapterWeight + '</p>' +
+            '<ul style="margin:6px 0 0;padding-inline-start:18px">' + res.patterns.map(function (p) { return '<li>' + _escapeSafe(p) + '</li>'; }).join('') + '</ul></div>';
         }
         if (typeof toast === 'function') toast('تم التحليل والحفظ');
       } catch (e) {
-        if (out) out.innerHTML = '<div class="box"><small>' + _escapeSafe(e.message || e) + '</small></div>';
+        if (out) out.innerHTML = '<div class="jmt-paper-callout bad"><small>' + _escapeSafe(e.message || e) + '</small></div>';
       }
     };
 
-    window.openDailyHomeworkModal = function (subject) {
+    window.openDailyHomeworkModal = function (subject, prebuiltHw) {
+      var subj = _resolveSubj(subject);
+      if (!subj && typeof jmtOpenSubjectPicker === 'function') {
+        jmtOpenSubjectPicker('الوظيفة اليومية', function (picked) { window.openDailyHomeworkModal(picked); });
+        return;
+      }
       var d = (typeof getData === 'function') ? getData() : {};
-      var subj = subject || '';
-      var hw = singleton.buildOfflineHomework(d, subj);
+      var hw = prebuiltHw || singleton.buildOfflineHomework(d, subj);
       window._activeDailyHw = hw;
-      var body = hw.items.length
-        ? hw.items.map(function (it, i) {
-            return '<div class="card" style="margin-bottom:10px">' +
-              '<b>' + (i + 1) + '. ' + _escapeSafe(it.prompt) + '</b>' +
-              '<textarea class="in dh-ans" data-id="' + _escapeSafe(it.id) + '" rows="3" style="margin-top:8px" placeholder="اكتب إجابتك باختصار…"></textarea>' +
-            '</div>';
-          }).join('') + '<button type="button" class="btn" onclick="submitDailyHomework()">تصحيح الوظيفة اليومية</button>'
-        : '<div class="box"><small>لا توجد أسئلة أو بطاقات مستحقة حالياً — أضف محاضرات أو حلّ اختباراً لتتشكّل الوظيفة تلقائياً.</small></div>';
+      window._activeHwMcq = {};
+      var online = (typeof navigator === 'undefined') ? true : (navigator.onLine !== false);
+      var encSubj = (typeof ea === 'function') ? ea(subj) : encodeURIComponent(subj);
+      var body = '';
+      if (hw.items && hw.items.length) {
+        body = hw.items.map(function (it, i) {
+          var qHead = '<div class="jmt-paper-q-head"><span class="jmt-paper-qnum">س' + (i + 1) + '.</span><b>' + _escapeSafe(it.prompt) + '</b></div>';
+          if (it.itemType === 'mcq' && Array.isArray(it.options) && it.options.length >= 2) {
+            return '<section class="jmt-paper-q" id="dh-q-' + _escapeSafe(it.id) + '">' + qHead +
+              '<div class="jmt-paper-opts">' +
+              it.options.map(function (o, oi) {
+                return '<button type="button" class="jmt-paper-opt" data-qid="' + _escapeSafe(it.id) + '" data-oi="' + oi + '" onclick="pickHwMcq(this)">' +
+                  '<span class="jmt-opt-cir">' + (_AR_OPTS[oi] || (oi + 1)) + '</span>' +
+                  '<span class="jmt-opt-txt">' + _escapeSafe(o) + '</span>' +
+                '</button>';
+              }).join('') +
+              '</div><div class="jmt-paper-exp" id="dh-exp-' + _escapeSafe(it.id) + '" style="display:none"></div></section>';
+          }
+          return '<section class="jmt-paper-q" id="dh-q-' + _escapeSafe(it.id) + '">' + qHead +
+            '<textarea class="jmt-paper-textarea jmt-lined dh-ans" data-id="' + _escapeSafe(it.id) + '" rows="3" placeholder="اكتب إجابتك الأكاديمية هنا…"></textarea>' +
+            '<div class="jmt-paper-exp" id="dh-exp-' + _escapeSafe(it.id) + '" style="display:none"></div></section>';
+        }).join('') +
+        '<div class="jmt-paper-actions">' +
+          '<button type="button" class="jmt-paper-btn-primary" onclick="submitDailyHomework()">تصحيح ورقة الوظيفة (من 10)</button>' +
+          (online ? '<button type="button" class="jmt-paper-btn-sec" onclick="generateOnlineHomework(\'' + encSubj + '\')">توليد أسئلة جامعية جديدة</button>' : '') +
+        '</div>';
+      } else {
+        body = '<div class="jmt-paper-callout">' +
+          '<b>لا توجد أسئلة جاهزة لمادة «' + _escapeSafe(subj) + '» في الوضع المحلي بعد</b>' +
+          '<p style="margin:6px 0 0">اتصل بالإنترنت لتوليد اختبار جامعي من المقرر أو افتح كتاب المادة أولاً. تم حظر خلط أسئلة من مواد أخرى.</p>' +
+        '</div>' +
+        '<div class="jmt-paper-actions">' +
+          (online ? '<button type="button" class="jmt-paper-btn-primary" onclick="generateOnlineHomework(\'' + encSubj + '\')">توليد وظيفة جامعية بالذكاء</button>' : '') +
+          '<button type="button" class="jmt-paper-btn-sec" onclick="forceCloseOv();if(typeof go===\'function\')go(\'lib\')">فتح كتب المادة</button>' +
+        '</div>';
+      }
       if (typeof openOv === 'function') {
         openOv(
-          '<div class="ov-head"><button type="button" class="x-btn" onclick="forceCloseOv()">← رجوع</button><b>الوظيفة اليومية</b></div>' +
+          '<div class="ov-head"><button type="button" class="x-btn" onclick="forceCloseOv()">← رجوع</button><b>الوظيفة اليومية · ' + _escapeSafe(subj) + '</b></div>' +
           '<div class="ov-body">' +
-            '<div class="ap-cs-note" style="margin-bottom:10px">موعد التسليم: اليوم الساعة 22:00 · التصحيح وفق معايير من 10</div>' +
-            body +
-            '<div id="dh-out" style="margin-top:12px"></div>' +
+            _paperWrap({ subject: subj, docType: 'ورقة الوظيفة اليومية · التسليم 22:00', rightMeta: '<span id="dh-score-badge">__/10</span>' },
+              body + '<div id="dh-out" style="margin-top:14px"></div>'
+            ) +
           '</div>'
         );
+        if (typeof MathRender !== 'undefined' && MathRender.renderIn) {
+          try { MathRender.renderIn(document.getElementById('ov')); } catch (e) {}
+        }
       }
+    };
+
+    window.pickHwMcq = function (btn) {
+      var qid = btn.getAttribute('data-qid');
+      var oi = btn.getAttribute('data-oi');
+      window._activeHwMcq = window._activeHwMcq || {};
+      window._activeHwMcq[qid] = String(oi);
+      var peers = document.querySelectorAll('.jmt-paper-opt[data-qid="' + qid + '"]');
+      for (var i = 0; i < peers.length; i++) peers[i].classList.remove('selected');
+      btn.classList.add('selected');
+    };
+
+    window.generateOnlineHomework = async function (encSubj) {
+      var subj = decodeURIComponent(encSubj || '');
+      if (!subj) return;
+      if (typeof toast === 'function') toast('جارٍ إعداد أسئلة جامعية لمادة ' + subj + '…');
+      var hw = await singleton.buildDailyHomework(getData(), subj, { offlineOnly: false });
+      if (typeof persistData === 'function') persistData();
+      window.openDailyHomeworkModal(subj, hw);
     };
 
     window.submitDailyHomework = function () {
       var hw = window._activeDailyHw;
       if (!hw) return;
-      var ans = {};
+      var ans = Object.assign({}, window._activeHwMcq || {});
       var els = document.querySelectorAll('.dh-ans');
       for (var i = 0; i < els.length; i++) ans[els[i].getAttribute('data-id')] = els[i].value || '';
       var res = singleton.gradeHomework(getData(), hw, ans);
       if (typeof persistData === 'function') persistData();
+      var badge = document.getElementById('dh-score-badge');
+      if (badge) badge.textContent = res.score + '/10';
+      (res.perItem || []).forEach(function (pi) {
+        var it = (hw.items || []).find(function (x) { return x.id === pi.id; });
+        var expEl = document.getElementById('dh-exp-' + pi.id);
+        if (it && it.itemType === 'mcq' && pi.correctIdx != null) {
+          var peers = document.querySelectorAll('.jmt-paper-opt[data-qid="' + pi.id + '"]');
+          for (var j = 0; j < peers.length; j++) {
+            var idx = Number(peers[j].getAttribute('data-oi'));
+            peers[j].disabled = true;
+            if (idx === Number(pi.correctIdx)) peers[j].classList.add('is-correct');
+            else if (peers[j].classList.contains('selected')) peers[j].classList.add('is-wrong');
+          }
+        }
+        if (expEl) {
+          expEl.style.display = 'block';
+          expEl.className = 'jmt-paper-exp ' + (pi.score >= 6 ? 'ok' : 'bad');
+          expEl.innerHTML = '<b>' + pi.score + '/10</b> ' + _escapeSafe(pi.explain || pi.modelAnswer || '');
+        }
+      });
       var out = document.getElementById('dh-out');
       if (out) {
-        out.innerHTML = '<div class="card"><b>النتيجة: ' + res.score + ' / 10</b>' +
-          (res.nextDayReviewScheduled ? '<p class="m" style="margin-top:6px">تم جدولة مراجعة مبسّطة لليوم التالي للتركيز على النقاط غير المكتملة.</p>' : '') +
-          (res.recommendModeSwitch ? '<p class="m">يُنصح بتجربة الاستماع الصوتي أو جدول مقارنة لتثبيت المفهوم.</p>' : '') +
+        out.innerHTML = '<div class="jmt-paper-callout ' + (res.score >= 6 ? 'ok' : 'bad') + '"><b>الدرجة النهائية: ' + res.score + ' / 10</b>' +
+          (res.nextDayReviewScheduled ? '<p style="margin:6px 0 0">تمت جدولة مراجعة مبسّطة لليوم التالي للتركيز على النقاط غير المكتملة.</p>' : '') +
+          (res.recommendModeSwitch ? '<p style="margin:4px 0 0">يُنصح بتجربة الاستماع الصوتي أو جدول مقارنة لتثبيت المفهوم.</p>' : '') +
           '</div>';
+      }
+      if (typeof MathRender !== 'undefined' && MathRender.renderIn) {
+        try { MathRender.renderIn(document.getElementById('ov')); } catch (e) {}
       }
     };
 
-    window.openTeachBackModal = function (subject, conceptId, sourceText) {
-      var subj = subject || (typeof jmtSubjOpen !== 'undefined' && jmtSubjOpen) || 'عام';
-      var sample = sourceText || '';
-      if (!sample && typeof getData === 'function') {
-        var lec = (getData().lectures || []).find(function (l) { return l.subject === subj; });
-        if (lec && typeof lecText === 'function') sample = lecText(lec).slice(0, 600);
+    window.openTeachBackModal = function (subject, conceptId, sourceText, conceptTitle) {
+      var subj = _resolveSubj(subject);
+      if (!subj && typeof jmtOpenSubjectPicker === 'function') {
+        jmtOpenSubjectPicker('اشرح الفكرة بأسلوبك', function (picked) { window.openTeachBackModal(picked); });
+        return;
       }
-      var cl = singleton.buildTeachBackChecklist(sample || 'الفكرة الأساسية للدرس ومفاهيمها المرتبطة.');
-      window._activeTeachBack = { subject: subj, conceptId: conceptId || (subj + ':core'), checklist: cl };
-      var micBtn = _supportsSpeechDictation()
-        ? '<button type="button" class="btn g sm" onclick="startTeachBackDictation()">إملاء صوتي</button>'
-        : '';
+      var d = (typeof getData === 'function') ? getData() : {};
+      var concepts = _collectSubjectConcepts(d, subj);
+      window._tbConcepts = concepts;
+      var chosen = null;
+      if (conceptTitle) {
+        chosen = { id: conceptId || (subj + ':custom'), title: conceptTitle, text: sourceText || '', page: 0 };
+      } else if (conceptId) {
+        chosen = concepts.find(function (c) { return c.id === conceptId; }) || null;
+      }
+      if (!chosen && concepts.length) chosen = concepts[0];
+
+      var encSubj = (typeof ea === 'function') ? ea(subj) : encodeURIComponent(subj);
+      var online = (typeof navigator === 'undefined') ? true : (navigator.onLine !== false);
+      var selectorHtml = concepts.length
+        ? '<label class="jmt-paper-lbl">اختر المفهوم من مادة «' + _escapeSafe(subj) + '»:</label>' +
+          '<select id="tb-concept-sel" class="jmt-paper-select" onchange="window._tbSelectConcept(this.value)">' +
+            concepts.map(function (c, i) {
+              var sel = (chosen && (c.id === chosen.id || c.title === chosen.title)) ? ' selected' : '';
+              return '<option value="' + i + '"' + sel + '>' + _escapeSafe(c.title) + (c.page ? (' (ص ' + c.page + ')') : '') + '</option>';
+            }).join('') +
+          '</select>'
+        : '<div class="jmt-paper-callout"><b>لم تُستخرج مفاهيم مسمّاة لمادة «' + _escapeSafe(subj) + '» بعد</b>' +
+            '<p style="margin:6px 0 0">اكتب عنوان الدرس أو المفهوم الذي تريد شرحه، أو استخلص 3 مفاهيم من محاضرات المادة.</p>' +
+            '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+              '<input id="tb-custom-title" class="jmt-paper-input" placeholder="مثال: معادلة برنولي للسوائل المثالية">' +
+              '<button type="button" class="jmt-paper-btn-sec" onclick="window._tbApplyCustomTitle(\'' + encSubj + '\')">تحديد المفهوم</button>' +
+              (online ? '<button type="button" class="jmt-paper-btn-sec" onclick="window._tbExtractConcepts(\'' + encSubj + '\')">استخلاص 3 مفاهيم</button>' : '') +
+            '</div>' +
+          '</div>';
+
+      var workHtml = '';
+      if (chosen && chosen.title) {
+        var cl = singleton.buildTeachBackChecklist(chosen.text || sourceText || chosen.title, {
+          subject: subj,
+          conceptTitle: chosen.title,
+          requireExplicit: true
+        });
+        window._activeTeachBack = { subject: subj, conceptId: chosen.id, conceptTitle: chosen.title, checklist: cl };
+        var micBtn = _supportsSpeechDictation()
+          ? '<button type="button" class="jmt-paper-btn-sec" onclick="startTeachBackDictation()">إملاء صوتي</button>'
+          : '';
+        workHtml =
+          '<div class="jmt-paper-callout accent">' +
+            '<small class="jmt-paper-tag">المطلوب شرحه · ' + _escapeSafe(subj) + (chosen.page ? (' · ص ' + chosen.page) : '') + '</small>' +
+            '<h3 style="margin:4px 0 6px;font-size:16.5px">' + _escapeSafe(chosen.title) + ' (' + _escapeSafe(subj) + ')</h3>' +
+            '<p style="margin:0;font-size:14px">' + _escapeSafe(cl.prompt) + '</p>' +
+          '</div>' +
+          '<textarea id="tb-ans" class="jmt-paper-textarea jmt-lined" rows="6" placeholder="اشرح «' + _escapeSafe(chosen.title) + '» بأسلوبك كما لو كنت تشرحه لزميلك…"></textarea>' +
+          '<div class="jmt-paper-actions">' +
+            '<button type="button" class="jmt-paper-btn-primary" onclick="submitTeachBack()">تقييم الشرح</button>' + micBtn +
+          '</div>' +
+          '<div id="tb-out" style="margin-top:14px"></div>';
+      } else {
+        window._activeTeachBack = null;
+      }
+
       if (typeof openOv === 'function') {
         openOv(
-          '<div class="ov-head"><button type="button" class="x-btn" onclick="forceCloseOv()">← رجوع</button><b>اشرح الفكرة بأسلوبك</b></div>' +
+          '<div class="ov-head"><button type="button" class="x-btn" onclick="forceCloseOv()">← رجوع</button><b>اشرح الفكرة بأسلوبك · ' + _escapeSafe(subj) + '</b></div>' +
           '<div class="ov-body">' +
-            '<div class="card" style="margin-bottom:10px"><b>' + _escapeSafe(cl.prompt) + '</b>' +
-              '<small style="display:block;margin-top:6px">يُركّز التقييم على صحة الأفكار الجوهرية وليس الصياغة الحرفية.</small></div>' +
-            '<textarea id="tb-ans" class="in" rows="5" placeholder="اشرح الفكرة كما لو كنت تشرحها لزميلك…"></textarea>' +
-            '<div class="row" style="gap:8px;margin-top:10px">' +
-              '<button type="button" class="btn" onclick="submitTeachBack()">تقييم الشرح</button>' + micBtn +
-            '</div>' +
-            '<div id="tb-out" style="margin-top:12px"></div>' +
+            _paperWrap({ subject: subj, docType: 'تمرين الشرح الذاتي', rightMeta: chosen && chosen.page ? ('ص ' + chosen.page) : (typeof iso === 'function' ? iso() : '') },
+              selectorHtml + workHtml
+            ) +
           '</div>'
         );
+        if (typeof MathRender !== 'undefined' && MathRender.renderIn) {
+          try { MathRender.renderIn(document.getElementById('ov')); } catch (e) {}
+        }
       }
+    };
+
+    window._tbSelectConcept = function (idxStr) {
+      var list = window._tbConcepts || [];
+      var c = list[Number(idxStr)];
+      var subj = (window._activeTeachBack && window._activeTeachBack.subject) || _resolveSubj('');
+      if (c && subj) window.openTeachBackModal(subj, c.id, c.text, c.title);
+    };
+
+    window._tbApplyCustomTitle = function (encSubj) {
+      var subj = decodeURIComponent(encSubj || '');
+      var inp = document.getElementById('tb-custom-title');
+      var ttl = inp ? String(inp.value || '').trim() : '';
+      if (!ttl) { if (typeof toast === 'function') toast('اكتب اسم المفهوم أولاً'); return; }
+      window.openTeachBackModal(subj, subj + ':custom:' + Date.now().toString(36), ttl, ttl);
+    };
+
+    window._tbExtractConcepts = async function (encSubj) {
+      var subj = decodeURIComponent(encSubj || '');
+      var d = (typeof getData === 'function') ? getData() : {};
+      var src = (d.lectures || []).filter(function (l) { return l && _isSameSubjUi(l.subject, subj); }).map(function (l) {
+        return (typeof lecText === 'function') ? lecText(l) : (l.text || '');
+      }).join('\n').slice(0, 3500);
+      var llm = defaultDeps && defaultDeps.LLM;
+      if (!llm || !llm.callGroqMessages) { if (typeof toast === 'function') toast('أضف محاضرة أو اكتب اسم المفهوم يدوياً'); return; }
+      try {
+        var out = await llm.callGroqMessages([
+          { role: 'system', content: 'استخرج 3 مفاهيم أكاديمية رئيسية من مادة «' + subj + '» كـ JSON: {"concepts":[{"title":string,"summary":string}]}' },
+          { role: 'user', content: src || ('أهم 3 مفاهيم جامعية أساسية في مادة ' + subj) }
+        ], 0.2, 600, { jsonMode: true, priority: 'user_interactive' });
+        var parsed = llm.extractBalancedJson ? llm.extractBalancedJson(out) : JSON.parse(out);
+        if (parsed && Array.isArray(parsed.concepts) && parsed.concepts.length) {
+          d.concepts = Array.isArray(d.concepts) ? d.concepts : [];
+          parsed.concepts.slice(0, 3).forEach(function (c, i) {
+            if (c && c.title) d.concepts.push({ id: 'tb_ai_' + Date.now().toString(36) + '_' + i, subject: subj, title: String(c.title), summary: String(c.summary || ''), mastery: 20 });
+          });
+          if (typeof persistData === 'function') persistData();
+          window.openTeachBackModal(subj);
+        }
+      } catch (e) { if (typeof toast === 'function') toast('تعذّر الاستخلاص الآن؛ اكتب المفهوم يدوياً'); }
     };
 
     window.startTeachBackDictation = function () {
       var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) return;
+      if (!SR) { if (typeof toast === 'function') toast('الإملاء الصوتي غير متاح حالياً'); return; }
       try {
         var rec = new SR();
         rec.lang = 'ar-SA';
@@ -808,19 +1177,22 @@
           if (el && t) el.value = (el.value ? el.value + ' ' : '') + t;
         };
         rec.start();
+        if (typeof toast === 'function') toast('تحدّث الآن…');
       } catch (e) {}
     };
 
     window.submitTeachBack = function () {
       var ctx = window._activeTeachBack;
-      if (!ctx) return;
       var ans = (document.getElementById('tb-ans') && document.getElementById('tb-ans').value) || '';
+      if (!ctx || !ans.trim()) { if (typeof toast === 'function') toast('اكتب شرحك أولاً'); return; }
       var res = singleton.evaluateTeachBack(getData(), ctx.conceptId, ctx.subject, ctx.checklist, ans);
       if (typeof persistData === 'function') persistData();
       var out = document.getElementById('tb-out');
       if (out) {
-        out.innerHTML = '<div class="card"><b>نسبة التغطية: ' + res.score + '%</b>' +
-          '<p class="m" style="margin:6px 0">' + _escapeSafe(res.followUpQuestion) + '</p></div>';
+        out.innerHTML = '<div class="jmt-paper-callout ' + (res.score >= 65 ? 'ok' : 'bad') + '"><b>نسبة تغطية «' + _escapeSafe(ctx.conceptTitle || '') + '»: ' + res.score + '%</b>' +
+          '<p style="margin:6px 0">' + _escapeSafe(res.followUpQuestion) + '</p>' +
+          (res.missing.length ? '<small>نقطة يُنصح بتوضيحها: ' + _escapeSafe(res.missing[0]) + '</small>' : '') +
+          '</div>';
       }
     };
   }

@@ -68,6 +68,29 @@
         .replace(/'/g, '&#39;');
     }
 
+    function _normSubj(name) {
+      if (K && typeof K.normalizeSubjectKey === 'function') return K.normalizeSubjectKey(name);
+      var s = String(name == null ? '' : name)
+        .toLowerCase()
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+        .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+        .replace(/[^\u0600-\u06FFA-Za-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!s || s === 'عام' || s === 'كل المواد' || s === 'عشوائي') return '';
+      return s;
+    }
+
+    function _sameSubj(a, b) {
+      if (K && typeof K.isSameSubject === 'function') return K.isSameSubject(a, b);
+      var na = _normSubj(a), nb = _normSubj(b);
+      return !!(na && nb && na === nb);
+    }
+
+    function _isCorrupt(txt) {
+      if (K && typeof K.isCorruptedOcrText === 'function') return K.isCorruptedOcrText(txt);
+      var s = String(txt == null ? '' : txt).trim();
+      return !s || /_{3,}|\uFFFD|gemTM/.test(s);
+    }
+
     function _ensureState(state) {
       if (!state || typeof state !== 'object') state = {};
       if (K && typeof K.migrateDataSchema === 'function') K.migrateDataSchema(state);
@@ -365,10 +388,15 @@
       var dateKey = _localDateKey(now, opts.tzOffsetMin);
       var plan = rankSubjectsAndBudget(st, opts);
       var top = plan.subjects[0] || null;
-      var primarySubject = (opts.subject || (top && top.subject) || '');
+      var primarySubject = (opts.subject || (st.os && st.os.activeSubject) || (top && top.subject) || '');
       var unified = _getUnified(st, opts.localRefs);
-      var openErrs = _openErrorsList(st);
-      var dueCards = _dueCardsList(st, now);
+      var hasSubjLock = !!_normSubj(primarySubject);
+      var openErrs = _openErrorsList(st).filter(function (e) {
+        return (!hasSubjLock || _sameSubj(e.subject, primarySubject)) && !_isCorrupt(e.q || '');
+      });
+      var dueCards = _dueCardsList(st, now).filter(function (c) {
+        return (!hasSubjLock || _sameSubj(c.subject, primarySubject)) && !_isCorrupt(c.q || c.front || '');
+      });
 
       var pred = (CE && primarySubject)
         ? CE.predictScore(st, primarySubject, { nowMs: now })
@@ -399,20 +427,24 @@
       var nearestExam = null;
       (Array.isArray(st.exams) ? st.exams : []).forEach(function (ex) {
         if (!ex || ex.done) return;
+        var exSubj = ex.subject || ex.title || primarySubject;
+        if (hasSubjLock && !_sameSubj(exSubj, primarySubject)) return;
         var d = _daysUntilExam(ex, now);
         if (d !== null && (!nearestExam || d < nearestExam.daysToExam)) {
-          nearestExam = { subject: ex.subject || ex.title || primarySubject, daysToExam: d, title: ex.kind || ex.title || 'امتحان' };
+          nearestExam = { subject: exSubj, daysToExam: d, title: ex.kind || ex.title || 'امتحان' };
         }
       });
 
       var hasTriage72h = !!(nearestExam && nearestExam.daysToExam <= TRIAGE_DAYS);
-      var hasAnyContent = unified.length > 0 || (Array.isArray(st.concepts) && st.concepts.length > 0) || Object.keys(st.os.twin.nodes || {}).length > 0;
+      var subjUnified = hasSubjLock ? unified.filter(function (u) { return _sameSubj(u.subject, primarySubject); }) : unified;
+      var hasAnyContent = subjUnified.length > 0 || (Array.isArray(st.concepts) && st.concepts.length > 0) || Object.keys(st.os.twin.nodes || {}).length > 0;
       var totalObs = Object.keys(st.os.twin.nodes || {}).reduce(function (s, k) {
         var n = st.os.twin.nodes[k];
+        if (hasSubjLock && n && !_sameSubj(n.subject, primarySubject)) return s;
         return s + _finite(n && n.attempts, 0) + _finite(n && n.recallReps, 0);
       }, 0);
 
-      var primaryItem = unified.find(function (u) { return u.subject === primarySubject; }) || unified[0] || null;
+      var primaryItem = hasSubjLock ? (subjUnified[0] || null) : (unified[0] || null);
       var baseAction = _makeContentAction(primaryItem, primarySubject, 1, primaryItem ? Math.min(Math.max(1, primaryItem.pages || 5), 5) : 5);
       var totalMin = plan.dailyBudgetMinutes;
 
@@ -437,12 +469,12 @@
       } else if (hasTriage72h) {
         mode = 'exam_triage_72h';
         var triageSubj = nearestExam.subject;
-        var triageRow = plan.subjects.find(function (r) { return r.subject === triageSubj; }) || top;
+        var triageRow = plan.subjects.find(function (r) { return _sameSubj(r.subject, triageSubj); }) || top;
         var allC = (triageRow && triageRow.rankedConcepts) || [];
         var critical = allC.filter(function (c) { return c.weight >= 1.5 || c.impact >= 0.8; });
         if (!critical.length) critical = allC.slice(0, 3);
         frozenLowWeight = allC.filter(function (c) { return critical.indexOf(c) < 0; }).map(function (c) { return c.id; });
-        var triageErrs = openErrs.filter(function (e) { return e.subject === triageSubj; });
+        var triageErrs = openErrs.filter(function (e) { return _sameSubj(e.subject, triageSubj); });
         var hrsLeft = Math.max(1, Math.round(nearestExam.daysToExam * 24));
         var _ar = function (n, one, two, few, many) {
           if (K && typeof K.arCount === 'function') return K.arCount(n, one, two, few, many);
@@ -457,7 +489,7 @@
         subline = 'متبقٍ قرابة ' + _ar(hrsLeft, 'ساعة واحدة', 'ساعتين', 'ساعات', 'ساعة') + ' — التركيز الآن على الأهم والأخطاء السابقة.';
         var m1 = Math.max(10, Math.round(totalMin * 0.45));
         var m2 = Math.max(10, totalMin - m1);
-        var triageItem = unified.find(function (u) { return u.subject === triageSubj; }) || primaryItem;
+        var triageItem = unified.find(function (u) { return _sameSubj(u.subject, triageSubj); }) || primaryItem;
         stages = [
           { key: 'critical_errors', title: 'مراجعة الأخطاء والنقاط الأساسية', minutes: m1, count: triageErrs.length, detail: triageErrs.length ? (_ar(triageErrs.length, 'خطأ واحد', 'خطأان', 'أخطاء', 'خطأً') + ' للمراجعة السريعة.') : 'تثبيت أهم المفاهيم الامتحانية.', action: triageErrs.length ? { actionType: 'OPEN_ERROR_LOG', subject: triageSubj, label: 'مراجعة الأخطاء' } : _makeContentAction(triageItem, triageSubj, 1, 5) },
           { key: 'high_weight', title: 'اختبار سريع للمواضيع عالية الوزن', minutes: m2, frozenCount: frozenLowWeight.length, concepts: critical.slice(0, 4).map(function (c) { return c.title; }), detail: 'تأجيل ' + _ar(frozenLowWeight.length, 'موضوع واحد', 'موضوعين', 'مواضيع', 'موضوعاً') + ' منخفض الأهمية مؤقتاً.', action: { actionType: 'OPEN_TESTS', subject: triageSubj, label: 'اختبار سريع' } }
@@ -679,25 +711,45 @@
       };
     }
 
-    /* ---------------- 6. ملخّص ليلة الامتحان (100% محلي، صفر API، XSS/KaTeX محمي) ---------------- */
+    /* ---------------- 6. ملخّص ليلة الامتحان (100% محلي، صفر API، معزول بالمادة، محمي من قمامة OCR) ---------------- */
     function buildLivingCheatSheet(state, subject) {
       var st = _ensureState(state);
-      var subj = String(subject || '').trim();
+      var subj = String((subject != null && String(subject).trim()) ? subject : ((st.os && st.os.activeSubject) || '')).trim();
+      var subjKey = _normSubj(subj);
+      if (!subjKey) {
+        return {
+          subject: '',
+          requiresSubject: true,
+          offline: true,
+          generatedAt: _now(),
+          dangerPoints: [],
+          confusionsAndGaps: [],
+          professorTraps: [],
+          criticalFormulas: []
+        };
+      }
       var twinNodes = (st.os.twin && st.os.twin.nodes) || {};
       var errors = (Array.isArray(st.errorLog) ? st.errorLog : []).filter(function (e) {
-        return e && (!subj || e.subject === subj);
+        return e && _sameSubj(e.subject, subj) && !_isCorrupt(e.q || '');
       });
       var nodes = Object.keys(twinNodes).map(function (k) { return twinNodes[k]; }).filter(function (n) {
-        return n && (!subj || n.subject === subj);
+        if (!n || !_sameSubj(n.subject, subj)) return false;
+        var t = String(n.title || '').trim();
+        if (!t || _isCorrupt(t)) return false;
+        if (t === String(n.id || '').trim() && /^[A-Za-z0-9_:\-]+$/.test(t)) return false;
+        if (/^(?:hw_|erq_|lq_|cq_|tb_)[A-Za-z0-9_:\-]+$/i.test(t)) return false;
+        return true;
       });
 
       var dangerPoints = [];
       errors.slice().sort(function (a, b) { return (_finite(b.wrongCount, 1) - _finite(a.wrongCount, 1)); }).slice(0, 8).forEach(function (er) {
+        var det = String(er.correctText || er.e || '').trim();
+        if (det && _isCorrupt(det)) det = '';
         dangerPoints.push({
           titleRaw: er.q || '',
           titleHtml: _escapeKatex(er.q || ''),
-          detailRaw: er.correctText || er.e || '',
-          detailHtml: _escapeKatex(er.correctText || er.e || ''),
+          detailRaw: det,
+          detailHtml: _escapeKatex(det),
           wrongCount: Math.max(1, _finite(er.wrongCount, 1)),
           page: er.pg || 0
         });
@@ -732,37 +784,53 @@
           });
         });
 
-      /* ملاحظات من الدورات السابقة (متوافقة مع صيغة مصفوفة أو كائن MentorAI) */
-      var rawProfDna = (st.os.professorDna && subj) ? st.os.professorDna[subj] : null;
+      /* ملاحظات من الدورات السابقة لنفس المادة حصراً */
+      var rawProfDna = null;
+      if (st.os.professorDna && typeof st.os.professorDna === 'object') {
+        Object.keys(st.os.professorDna).forEach(function (pk) {
+          if (!rawProfDna && _sameSubj(pk, subj)) rawProfDna = st.os.professorDna[pk];
+        });
+      }
       var profDna = Array.isArray(rawProfDna)
         ? rawProfDna
         : (rawProfDna && typeof rawProfDna === 'object'
           ? (Array.isArray(rawProfDna.notes) && rawProfDna.notes.length ? rawProfDna.notes : (Array.isArray(rawProfDna.patterns) ? rawProfDna.patterns : []))
           : []);
       var professorTraps = profDna.map(function (tr) {
-        var txt = typeof tr === 'string' ? tr : (tr && (tr.text || tr.title || ''));
+        return typeof tr === 'string' ? tr : (tr && (tr.text || tr.title || ''));
+      }).filter(function (txt) {
+        return txt && !_isCorrupt(txt);
+      }).map(function (txt) {
         return { textRaw: txt, textHtml: _escapeKatex(txt) };
       });
 
-      /* المعادلات والمفاهيم الأساسية من الأخطاء والأسئلة والمواضيع */
+      /* المعادلات والمفاهيم الأساسية النظيفة فقط (منع أكمل الفراغ وقمامة OCR) */
       var criticalFormulas = [];
       var seenFormula = {};
       function addFormula(raw) {
         var txt = String(raw || '').trim();
         if (!txt || seenFormula[txt]) return;
-        if (/\$\$|\$|[_^]|[₀-₉⁰-⁹]|[<>]/.test(txt) || /صيغة|معادلة|قانون/.test(txt)) {
+        if (/أكمل\s+الفراغ|_{2,}/.test(txt)) return;
+        if (_isCorrupt(txt)) return;
+        var hasMath = /\$\$|\$|\\(?:frac|sqrt|ce|text|mathrm)|[₀-₉⁰-⁹]|(?:[A-Z][a-z]?\d*[+\-]\s*[<>≤≥])|(?:[A-Za-z]\s*=\s*[A-Za-z0-9·×+\-*/^()])/.test(txt);
+        var hasRule = /صيغة|معادلة|قانون/.test(txt);
+        if (hasMath || hasRule) {
           seenFormula[txt] = 1;
           criticalFormulas.push({ raw: txt, html: _escapeKatex(txt) });
         }
       }
       errors.forEach(function (er) { addFormula(er.correctText || ''); addFormula(er.q || ''); });
       (Array.isArray(st.myQuestions) ? st.myQuestions : []).forEach(function (q) {
-        if (q && (!subj || q.subject === subj)) addFormula(q.q || '');
+        if (q && _sameSubj(q.subject, subj)) {
+          addFormula(q.q || '');
+          if (q.e) addFormula(q.e);
+        }
       });
       nodes.forEach(function (n) { addFormula(n.title || ''); });
 
       return {
-        subject: subj || 'كل المواد',
+        subject: subj,
+        requiresSubject: false,
         offline: true,
         generatedAt: _now(),
         dangerPoints: dangerPoints,

@@ -143,10 +143,36 @@ function apLaunchStage(idx) {
   }
 }
 
+function _resolveHomeActiveSubject(d) {
+  var all = (typeof jmtAllSubjects === 'function') ? jmtAllSubjects() : knownSubjects();
+  var saved = (typeof jmtGetActiveSubject === 'function') ? jmtGetActiveSubject(d) : ((d && d.os && d.os.activeSubject) || '');
+  if (saved && all.some(function (s) { return (typeof jmtNormSubj === 'function' ? jmtNormSubj(s) === jmtNormSubj(saved) : s === saved); })) {
+    return all.find(function (s) { return (typeof jmtNormSubj === 'function' ? jmtNormSubj(s) === jmtNormSubj(saved) : s === saved); });
+  }
+  return all[0] || '';
+}
+
+function apPickSubject(encSubj) {
+  var chosen = decodeURIComponent(encSubj || '');
+  if (typeof jmtSetActiveSubject === 'function') jmtSetActiveSubject(chosen, true);
+  else {
+    var d = getData();
+    d.os = d.os || {};
+    d.os.activeSubject = chosen;
+    if (typeof persistData === 'function') persistData();
+    render();
+  }
+}
+
 function openLivingCheatSheet(subject) {
   if (typeof AutopilotOS === 'undefined' || !AutopilotOS.buildLivingCheatSheet) return;
-  var targetSubj = (subject != null) ? subject : ((_lastApMission && _lastApMission.subject) || '');
-  var sheet = AutopilotOS.buildLivingCheatSheet(getData(), targetSubj);
+  var d = getData();
+  var targetSubj = String(subject || '').trim() || _resolveHomeActiveSubject(d);
+  if (!targetSubj && typeof jmtOpenSubjectPicker === 'function') {
+    jmtOpenSubjectPicker('ملخّص ليلة الامتحان', function (picked) { openLivingCheatSheet(picked); });
+    return;
+  }
+  var sheet = AutopilotOS.buildLivingCheatSheet(d, targetSubj);
   var lines = ['ملخّص ليلة الامتحان · ' + sheet.subject];
   if (sheet.dangerPoints.length) {
     lines.push('', 'نقاط تحتاج مراجعة:');
@@ -167,40 +193,46 @@ function openLivingCheatSheet(subject) {
   _lastApSheetText = lines.join('\n');
 
   var escBox = function (arr, renderFn, emptyMsg) {
-    return arr && arr.length ? arr.map(renderFn).join('') : '<div class="ap-cs-empty">' + emptyMsg + '</div>';
+    return arr && arr.length ? arr.map(renderFn).join('') : '<div class="jmt-paper-empty">' + emptyMsg + '</div>';
   };
+  var innerHtml =
+    '<div class="ap-cs-acts">' +
+      '<button type="button" class="jmt-paper-btn-primary" onclick="apCopyCheatSheet()">نسخ الملخّص</button>' +
+      '<button type="button" class="jmt-paper-btn-sec" onclick="window.print()">طباعة</button>' +
+    '</div>' +
+    '<section class="jmt-paper-sec"><h3>نقاط تحتاج مراجعة</h3>' +
+      escBox(sheet.dangerPoints, function (p) {
+        return '<div class="jmt-paper-item"><b>' + p.titleHtml + '</b>' + (p.detailHtml ? '<small>' + p.detailHtml + '</small>' : '') + (p.page ? '<span class="jmt-paper-pg">ص ' + p.page + '</span>' : '') + '</div>';
+      }, 'لا توجد أخطاء متكررة مسجّلة لهذه المادة حتى الآن.') +
+    '</section>' +
+    '<section class="jmt-paper-sec"><h3>مقارنات وأساسيات مرتبطة</h3>' +
+      escBox(sheet.confusionsAndGaps, function (c) {
+        return '<div class="jmt-paper-item"><b>' + c.titleHtml + '</b><small>' + c.noteHtml + '</small></div>';
+      }, 'لا توجد مقارنات أو أساسيات مرتبطة تحتاج مراجعة حالياً.') +
+    '</section>' +
+    (sheet.professorTraps.length
+      ? '<section class="jmt-paper-sec"><h3>ملاحظات من الدورات السابقة</h3>' +
+          sheet.professorTraps.map(function (t) { return '<div class="jmt-paper-item">' + t.textHtml + '</div>'; }).join('') +
+        '</section>'
+      : '') +
+    '<section class="jmt-paper-sec"><h3>المعادلات والمفاهيم الأساسية</h3>' +
+      escBox(sheet.criticalFormulas, function (f) {
+        var arN = (String(f.raw || '').match(/[\u0600-\u06FF]/g) || []).length;
+        var isMathOnly = arN < 4;
+        return '<div class="jmt-paper-item' + (isMathOnly ? ' jmt-paper-math' : '') + '" dir="' + (isMathOnly ? 'ltr' : 'rtl') + '">' + f.html + '</div>';
+      }, 'ستظهر المعادلات والمفاهيم السليمة تلقائياً من محاضرات وكتب هذه المادة.') +
+    '</section>';
+
+  var paper = (typeof jmtPaperOpenHtml === 'function')
+    ? jmtPaperOpenHtml({ subject: sheet.subject, docType: 'ملخّص ليلة الامتحان · محلي 100%', rightMeta: iso() }) + innerHtml + jmtPaperCloseHtml()
+    : '<article class="jmt-paper-sheet"><div class="jmt-paper-body">' + innerHtml + '</div></article>';
+
   var html =
     '<div class="ov-head">' +
       '<button type="button" class="x-btn" onclick="forceCloseOv()">← رجوع</button>' +
-      '<b>ملخّص ليلة الامتحان</b>' +
+      '<b>ملخّص ليلة الامتحان · ' + esc(sheet.subject) + '</b>' +
     '</div>' +
-    '<div class="ov-body ap-cs-body">' +
-      '<div class="ap-cs-note">ملخّص محلي 100% · ' + esc(sheet.subject) + ' · يعمل بدون إنترنت</div>' +
-      '<div class="ap-cs-acts">' +
-        '<button type="button" class="tb-btn" onclick="apCopyCheatSheet()">نسخ الملخّص</button>' +
-        '<button type="button" class="tb-btn" onclick="window.print()">طباعة</button>' +
-      '</div>' +
-      '<section class="ap-cs-sec"><h3>نقاط تحتاج مراجعة</h3>' +
-        escBox(sheet.dangerPoints, function (p) {
-          return '<div class="ap-cs-item"><b>' + p.titleHtml + '</b>' + (p.detailHtml ? '<small>' + p.detailHtml + '</small>' : '') + (p.page ? '<span class="ap-cs-pg">ص ' + p.page + '</span>' : '') + '</div>';
-        }, 'لا توجد أخطاء متكررة مسجّلة حتى الآن.') +
-      '</section>' +
-      '<section class="ap-cs-sec"><h3>مقارنات وأساسيات مرتبطة</h3>' +
-        escBox(sheet.confusionsAndGaps, function (c) {
-          return '<div class="ap-cs-item"><b>' + c.titleHtml + '</b><small>' + c.noteHtml + '</small></div>';
-        }, 'لا توجد مقارنات أو أساسيات مرتبطة تحتاج مراجعة حالياً.') +
-      '</section>' +
-      (sheet.professorTraps.length
-        ? '<section class="ap-cs-sec"><h3>ملاحظات من الدورات السابقة</h3>' +
-            sheet.professorTraps.map(function (t) { return '<div class="ap-cs-item">' + t.textHtml + '</div>'; }).join('') +
-          '</section>'
-        : '') +
-      '<section class="ap-cs-sec"><h3>المعادلات والمفاهيم الأساسية</h3>' +
-        escBox(sheet.criticalFormulas, function (f) {
-          return '<div class="ap-cs-item ap-cs-math" dir="ltr">' + f.html + '</div>';
-        }, 'ستظهر المعادلات والمفاهيم الأساسية تلقائياً من أخطائك وملاحظاتك.') +
-      '</section>' +
-    '</div>';
+    '<div class="ov-body jmt-cs-scroll">' + paper + '</div>';
   openOv(html);
   if (typeof MathRender !== 'undefined' && MathRender.renderIn) {
     try { MathRender.renderIn($('ov')); } catch (e) {}
@@ -219,12 +251,12 @@ function renderClassicHomeFallback() {
   '</div></div>';
 }
 
-function renderAutopilotSurface(d) {
+function renderAutopilotSurface(d, selectedSubj) {
   if (typeof AutopilotOS === 'undefined' || !AutopilotOS.buildTodayMission) {
     throw new Error('AUTOPILOT_UNAVAILABLE');
   }
   var refs = (typeof userLsGet === 'function') ? (userLsGet('JMT_RF', []) || []) : [];
-  var mission = AutopilotOS.buildTodayMission(d, { localRefs: refs });
+  var mission = AutopilotOS.buildTodayMission(d, { localRefs: refs, subject: selectedSubj || '' });
   _lastApMission = mission;
   var curBudget = (AutopilotOS.getBudgetMinutes ? AutopilotOS.getBudgetMinutes(d) : mission.totalMinutes);
   var isMissingPdf = mission.primaryAction && mission.primaryAction.actionType === 'LINK_LOCAL_PDF_OR_REVIEW';
@@ -243,7 +275,7 @@ function renderAutopilotSurface(d) {
     return '<button type="button" class="hud-bud' + (curBudget === b ? ' on' : '') + '" onclick="apSetBudget(' + b + ')">' + b + ' د</button>';
   }).join('');
 
-  var subjChip = mission.subject ? ('<span class="hud-subj-chip">' + esc(mission.subject) + '</span>') : '<span class="hud-subj-chip">خطة اليوم</span>';
+  var subjChip = mission.subject ? ('<span class="hud-subj-chip">' + esc(mission.subject) + '</span>') : '<span class="hud-subj-chip">اختر مادة</span>';
   var primaryLabel = mission.mode === 'cold_start' && mission.primaryAction && mission.primaryAction.actionType === 'OPEN_ADD_LECTURE'
     ? 'أضف أول محاضرة'
     : (mission.mode === 'micro_start' ? 'ابدأ المراجعة السريعة' : (mission.mode === 'fatigue_recovery' ? 'ابدأ الاستراحة القصيرة' : 'ابدأ جلسة اليوم الآن'));
@@ -284,52 +316,62 @@ function vHome() {
 
   var todayK = iso();
   var sk = calcStreak();
-  var dx = d.dayXp[todayK] || 0;
-  var goalXp = d.goal || 100;
-  var pctXp = Math.round(Math.min(100, (dx / goalXp) * 100));
-  var avg = d.results.length ? Math.round(d.results.reduce(function (s, r) { return s + r.pct; }, 0) / d.results.length) : null;
-  var due = dueCards().length;
-  var days = [0, 1, 2, 3, 4, 5, 6].map(function (i) {
-    var x = new Date(); x.setDate(x.getDate() - 6 + i);
-    var k = iso(x);
-    return { k: k, n: x.toLocaleDateString('ar', { weekday: 'short' }), v: d.activity[k] || 0 };
-  });
-  var weekTotal = days.reduce(function (sum, x) { return sum + x.v; }, 0);
+  var allSubjs = (typeof jmtAllSubjects === 'function') ? jmtAllSubjects() : knownSubjects();
+  var activeSubj = _resolveHomeActiveSubject(d);
+  if (activeSubj && (!d.os || d.os.activeSubject !== activeSubj)) {
+    d.os = d.os || {};
+    d.os.activeSubject = activeSubj;
+  }
+
+  var sameSubj = function (a, b) {
+    if (typeof jmtNormSubj === 'function') {
+      var na = jmtNormSubj(a), nb = jmtNormSubj(b);
+      return !!(na && nb && na === nb);
+    }
+    return !!a && a === b;
+  };
+
+  var subjDue = dueCards().filter(function (c) { return !activeSubj || sameSubj(c && c.subject, activeSubj); }).length;
 
   var primarySurfaceHtml = (typeof OSKernel !== 'undefined' && OSKernel.withCircuitBreaker)
-    ? OSKernel.withCircuitBreaker('autopilot_home', function () { return renderAutopilotSurface(d); }, renderClassicHomeFallback)
-    : (function () { try { return renderAutopilotSurface(d); } catch (e) { return renderClassicHomeFallback(); } })();
+    ? OSKernel.withCircuitBreaker('autopilot_home', function () { return renderAutopilotSurface(d, activeSubj); }, renderClassicHomeFallback)
+    : (function () { try { return renderAutopilotSurface(d, activeSubj); } catch (e) { return renderClassicHomeFallback(); } })();
 
-  var activeSubj = (_lastApMission && _lastApMission.subject) || '';
   var encSubj = (typeof ea === 'function') ? ea(activeSubj) : encodeURIComponent(activeSubj);
   var dk = (typeof OSKernel !== 'undefined' && OSKernel.localDateKey) ? OSKernel.localDateKey(new Date()) : todayK;
   var srProg = (typeof StudyRunner !== 'undefined' && StudyRunner.getTodayStageProgress)
     ? StudyRunner.getTodayStageProgress(d)
     : { done: 0, total: 3, pct: 0 };
 
-  /* حالة الوظيفة اليومية */
+  /* حالة الوظيفة اليومية معزولة للمادة المختارة */
   var hwStore = (d.os && d.os.autoHomework) || {};
-  var hwToday = hwStore[dk + ':all'] || (hwStore.latestId && hwStore[hwStore.latestId] && hwStore[hwStore.latestId].dateKey === dk ? hwStore[hwStore.latestId] : null);
+  var hwKey = dk + ':' + (typeof jmtNormSubj === 'function' ? jmtNormSubj(activeSubj) : activeSubj);
+  var hwToday = activeSubj ? hwStore[hwKey] : null;
   var hwGraded = !!(hwToday && hwToday.status === 'graded' && hwToday.score != null);
   var hwBadge = hwGraded ? (hwToday.score + '/10') : 'بانتظار الحل';
 
-  /* عدد نقاط ملخّص ليلة الامتحان */
+  /* عدد نقاط ملخّص ليلة الامتحان للمادة المختارة */
   var csCount = 0;
-  if (typeof AutopilotOS !== 'undefined' && AutopilotOS.buildLivingCheatSheet) {
+  if (activeSubj && typeof AutopilotOS !== 'undefined' && AutopilotOS.buildLivingCheatSheet) {
     try {
       var sh = AutopilotOS.buildLivingCheatSheet(d, activeSubj);
       csCount = (sh.dangerPoints.length + sh.confusionsAndGaps.length + sh.criticalFormulas.length);
     } catch (e) {}
   }
 
-  /* حالة تحليل الدورات السابقة */
-  var dnaEntry = activeSubj && d.os && d.os.professorDna && d.os.professorDna[activeSubj];
+  /* حالة تحليل الدورات السابقة للمادة المختارة */
+  var dnaEntry = null;
+  if (activeSubj && d.os && d.os.professorDna) {
+    Object.keys(d.os.professorDna).forEach(function (k) { if (!dnaEntry && sameSubj(k, activeSubj)) dnaEntry = d.os.professorDna[k]; });
+  }
   var dnaBadge = dnaEntry ? 'مُحلّل' : 'أضف دورة سابقة';
 
-  /* أقرب امتحان للعدادات السفلية */
-  var nextEx = d.exams.filter(isUpcoming).sort(function (a, b) { return examTs(a) - examTs(b); })[0];
+  /* أقرب امتحان للمادة المختارة */
+  var nextEx = d.exams.filter(function (ex) {
+    return isUpcoming(ex) && (!activeSubj || sameSubj(ex.subject, activeSubj));
+  }).sort(function (a, b) { return examTs(a) - examTs(b); })[0];
   var examSlotVal = 'لا يوجد';
-  var examSlotSub = 'أضف امتحاناً';
+  var examSlotSub = activeSubj ? esc(activeSubj) : 'أضف امتحاناً';
   if (nextEx) {
     var hrs = Math.max(0, Math.floor((examTs(nextEx) - Date.now()) / 3600000));
     var dd = Math.floor(hrs / 24);
@@ -352,13 +394,23 @@ function vHome() {
       '<div class="hud-top-right">' +
         '<span class="hud-streak" title="سلسلة الأيام">' + _portalSvg('streak') + '<b>' + sk + '</b></span>' +
         (!hwGraded ? '<span class="hud-pulse-dot" title="وظيفة يومية بانتظار الحل"></span>' : '') +
-        '<button type="button" class="hud-ready-btn" onclick="openReadinessShowcase()" aria-label="تقرير الجاهزية">' + _portalSvg('gauge') + '</button>' +
+        '<button type="button" class="hud-ready-btn" onclick="openReadinessShowcase(decodeURIComponent(\'' + encSubj + '\'))" aria-label="تقرير الجاهزية">' + _portalSvg('gauge') + '</button>' +
       '</div>' +
     '</div>';
 
+  /* شريط اختيار المادة الإلزامي — يقفل جلسة اليوم وجميع البوابات الـ 5 على مادة واحدة */
+  var subjBarHtml = allSubjs.length
+    ? '<div class="hud-subj-bar" role="tablist" aria-label="اختر المادة الدراسية">' +
+        allSubjs.map(function (s) {
+          var isOn = activeSubj && sameSubj(s, activeSubj);
+          return '<button type="button" role="tab" aria-selected="' + (isOn ? 'true' : 'false') + '" class="hud-subj-pill' + (isOn ? ' on' : '') + '" onclick="apPickSubject(\'' + (typeof ea === 'function' ? ea(s) : encodeURIComponent(s)) + '\')">' + esc(s) + '</button>';
+        }).join('') +
+      '</div>'
+    : '<div class="hud-subj-bar"><button type="button" class="hud-subj-pill" onclick="go(\'lec\')">+ أضف موادك الدراسية</button></div>';
+
   var portalsGrid =
     '<div class="hud-portals" aria-label="بوابات الدراسة الذكية">' +
-      '<button type="button" class="hud-portal p-sapphire" onclick="openDailyHomeworkModal()">' +
+      '<button type="button" class="hud-portal p-sapphire" onclick="openDailyHomeworkModal(decodeURIComponent(\'' + encSubj + '\'))">' +
         '<span class="hud-p-ic">' + _portalSvg('hw') + '</span>' +
         '<span class="hud-p-badge">' + esc(hwBadge) + '</span>' +
         '<b>الوظيفة اليومية</b>' +
@@ -368,7 +420,7 @@ function vHome() {
         '<span class="hud-p-badge">تحدّي الوقت</span>' +
         '<b>محاكاة الامتحان المؤقّت</b>' +
       '</button>' +
-      '<button type="button" class="hud-portal p-obsidian" onclick="openLivingCheatSheet()">' +
+      '<button type="button" class="hud-portal p-obsidian" onclick="openLivingCheatSheet(decodeURIComponent(\'' + encSubj + '\'))">' +
         '<span class="hud-p-ic">' + _portalSvg('summary') + '</span>' +
         '<span class="hud-p-badge">' + _hudArCount(csCount, 'نقطة واحدة', 'نقطتان', 'نقاط', 'نقطة') + '</span>' +
         '<b>ملخّص ليلة الامتحان</b>' +
@@ -387,14 +439,14 @@ function vHome() {
 
   var slotsHtml =
     '<div class="hud-slots">' +
-      '<button type="button" class="hud-slot" onclick="openDailyHomeworkModal()">' +
+      '<button type="button" class="hud-slot" onclick="openDailyHomeworkModal(decodeURIComponent(\'' + encSubj + '\'))">' +
         '<small>تسليم الوظيفة</small><b id="hud-hw-cd">' + _hwCountdownText() + '</b>' +
       '</button>' +
       '<button type="button" class="hud-slot" onclick="go(\'lec\')">' +
         '<small>أقرب امتحان</small><b>' + examSlotVal + '</b><span class="hud-slot-sub">' + examSlotSub + '</span>' +
       '</button>' +
       '<button type="button" class="hud-slot" onclick="openTool(\'cards\')">' +
-        '<small>بطاقات المراجعة</small><b>' + _hudArCount(due, 'بطاقة واحدة', 'بطاقتان', 'بطاقات', 'بطاقة') + '</b>' +
+        '<small>بطاقات المراجعة</small><b>' + _hudArCount(subjDue, 'بطاقة واحدة', 'بطاقتان', 'بطاقات', 'بطاقة') + '</b>' +
       '</button>' +
     '</div>';
 
@@ -412,38 +464,15 @@ function vHome() {
     '</button>';
   })();
 
+  /* سطح واحد نظيف بلا أي تكرار للبطاقات الكلاسيكية القديمة */
   $('view').innerHTML =
-    hudTop +
-    '<div class="home-desk-grid">' +
-      '<div class="home-col-main">' +
-        primarySurfaceHtml +
-        portalsGrid +
-        slotsHtml +
-        attWarnHtml +
-      '</div>' +
-
-      '<div class="home-col-side">' +
-        '<div class="ui-pulse">' +
-          '<div class="ui-pulse-top">' +
-            uiProgressRing(pctXp, 64, 6) +
-            '<div class="ui-pulse-info">' +
-              '<b>هدف اليوم · المستوى ' + xpLevel(d.xp) + '</b>' +
-              '<small>' + dx + ' / ' + goalXp + ' XP · الإجمالي ' + d.xp + ' XP</small>' +
-            '</div>' +
-            '<button type="button" class="pill" onclick="openReadinessShowcase()">تقرير الجاهزية</button>' +
-          '</div>' +
-          '<div class="kpi-strip">' +
-            '<div><b>' + sk + '</b>يوم متواصل</div>' +
-            '<div><b>' + d.lectures.length + '</b>محاضرة</div>' +
-            '<div><b>' + (avg === null ? '—' : avg + '%') + '</b>متوسط النتائج</div>' +
-          '</div>' +
-        '</div>' +
-
-        '<div class="ui-spark-card">' +
-          '<div class="ui-spark-hd"><b>إيقاع آخر 7 أيام</b><small>' + _hudArCount(weekTotal, 'نشاط واحد', 'نشاطان', 'أنشطة', 'نشاطاً') + '</small></div>' +
-          uiAreaSparkline(days.map(function (x) { return x.v; }), days.map(function (x) { return x.n; }), 6) +
-        '</div>' +
-      '</div>' +
+    '<div class="hud-shell">' +
+      hudTop +
+      subjBarHtml +
+      primarySurfaceHtml +
+      portalsGrid +
+      slotsHtml +
+      attWarnHtml +
     '</div>';
 
   _startHomeCdTimer();

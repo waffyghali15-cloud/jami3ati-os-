@@ -290,6 +290,142 @@ function subjectOptions() {
   return knownSubjects().map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
 }
 
+/* --- v88: عزل المادة النشطة + منتقي المادة + وضع الورق الجامعي (عاجي / ليلي) --- */
+function jmtNormSubj(name) {
+  if (typeof OSKernel !== 'undefined' && OSKernel.normalizeSubjectKey) return OSKernel.normalizeSubjectKey(name);
+  var s = String(name == null ? '' : name)
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[^\u0600-\u06FFA-Za-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!s || s === 'عام' || s === 'كل المواد' || s === 'عشوائي') return '';
+  return s;
+}
+
+function jmtAllSubjects() {
+  var d = (typeof getData === 'function') ? getData() : {};
+  var map = {};
+  function add(n) {
+    var raw = String(n || '').trim();
+    var k = jmtNormSubj(raw);
+    if (!k) return;
+    if (!map[k]) map[k] = raw;
+  }
+  if (typeof jmtSubjects === 'function') {
+    try { jmtSubjects().forEach(function (s) { add(s && s.name); }); } catch (e) {}
+  } else {
+    Object.keys(d.subjectMeta || {}).forEach(add);
+    (d.lectures || []).forEach(function (l) { add(l && l.subject); });
+    (d.exams || []).forEach(function (e) { add(e && e.subject); });
+    (d.weekly || []).forEach(function (w) { add(w && w.subject); });
+  }
+  try {
+    var refs = (typeof userLsGet === 'function') ? (userLsGet('JMT_RF', []) || []) : [];
+    if (typeof OSKernel !== 'undefined' && OSKernel.getUnifiedContent) {
+      OSKernel.getUnifiedContent(d, refs).forEach(function (u) { add(u && u.subject); });
+    } else {
+      refs.forEach(function (r) { add(r && r.subject); });
+    }
+  } catch (e) {}
+  (d.cards || []).forEach(function (c) { add(c && c.subject); });
+  (d.errorLog || []).forEach(function (e) { add(e && e.subject); });
+  (d.myQuestions || []).forEach(function (q) { add(q && q.subject); });
+  return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return a.localeCompare(b, 'ar'); });
+}
+
+function jmtGetActiveSubject(d) {
+  d = d || ((typeof getData === 'function') ? getData() : {});
+  var saved = (d && d.os && typeof d.os.activeSubject === 'string') ? d.os.activeSubject.trim() : '';
+  var all = jmtAllSubjects();
+  if (saved && jmtNormSubj(saved)) {
+    var match = all.find(function (s) { return jmtNormSubj(s) === jmtNormSubj(saved); });
+    return match || saved;
+  }
+  return '';
+}
+
+function jmtSetActiveSubject(subj, rerender) {
+  var d = (typeof getData === 'function') ? getData() : null;
+  if (!d) return '';
+  if (!d.os || typeof d.os !== 'object') d.os = {};
+  d.os.activeSubject = String(subj || '').trim();
+  if (typeof persistData === 'function') persistData();
+  if (rerender !== false && typeof render === 'function') render();
+  return d.os.activeSubject;
+}
+
+function jmtOpenSubjectPicker(title, onPick) {
+  var all = jmtAllSubjects();
+  window._jmtSubjPickCb = function (enc) {
+    var chosen = decodeURIComponent(enc || '');
+    jmtSetActiveSubject(chosen, false);
+    if (typeof forceCloseOv === 'function') forceCloseOv();
+    if (typeof onPick === 'function') onPick(chosen);
+  };
+  var listHtml = all.length
+    ? '<div class="jmt-pick-grid">' + all.map(function (s) {
+        return '<button type="button" class="jmt-pick-btn" onclick="window._jmtSubjPickCb(\'' + ea(s) + '\')">' + esc(s) + '</button>';
+      }).join('') + '</div>'
+    : '<p class="jmt-paper-empty">لا توجد مواد مضافة بعد. أضف مادة أو كتاباً أولاً من تبويب موادي أو المكتبة.</p>' +
+      '<button type="button" class="btn" onclick="forceCloseOv();go(\'lec\')">الانتقال إلى موادي</button>';
+  if (typeof openOv === 'function') {
+    openOv(
+      '<div class="ov-head"><button type="button" class="x-btn" onclick="forceCloseOv()">← رجوع</button><b>' + esc(title || 'اختر المادة الدراسية') + '</b></div>' +
+      '<div class="ov-body">' +
+        jmtPaperOpenHtml({ subject: 'اختيار المادة', docType: title || 'بوابة الدراسة', rightMeta: iso() }) +
+        '<p style="margin:0 0 14px;font-size:14px">اختر المادة المطلوبة ليتم عزل الأسئلة والملخّص والواجبات على هذه المادة حصراً دون أي خلط:</p>' +
+        listHtml +
+        jmtPaperCloseHtml() +
+      '</div>'
+    );
+  }
+}
+
+function jmtGetPaperTheme() {
+  try { return localStorage.getItem('jmt_paper_theme') === 'night' ? 'night' : 'ivory'; } catch (e) { return 'ivory'; }
+}
+
+function jmtTogglePaperTheme(btn) {
+  var next = jmtGetPaperTheme() === 'night' ? 'ivory' : 'night';
+  try { localStorage.setItem('jmt_paper_theme', next); } catch (e) {}
+  var sheets = document.querySelectorAll('.jmt-paper-sheet');
+  for (var i = 0; i < sheets.length; i++) {
+    if (next === 'night') sheets[i].classList.add('jmt-paper-night');
+    else sheets[i].classList.remove('jmt-paper-night');
+  }
+  var toggles = document.querySelectorAll('.jmt-paper-toggle');
+  for (var j = 0; j < toggles.length; j++) {
+    toggles[j].textContent = next === 'night' ? 'ورق عاجي' : 'ورق ليلي';
+  }
+  return next;
+}
+
+function jmtPaperOpenHtml(opts) {
+  opts = opts || {};
+  var theme = jmtGetPaperTheme();
+  var cls = 'jmt-paper-sheet' + (theme === 'night' ? ' jmt-paper-night' : '') + (opts.extraClass ? (' ' + opts.extraClass) : '');
+  var toggleLbl = theme === 'night' ? 'ورق عاجي' : 'ورق ليلي';
+  var metaHtml = opts.rightMeta ? ('<span class="jmt-paper-meta">' + opts.rightMeta + '</span>') : '';
+  var subHtml = opts.docType ? ('<small class="jmt-paper-doctype">' + esc(opts.docType) + '</small>') : '';
+  var subjTxt = opts.subject ? esc(opts.subject) : 'غير محدد';
+  return '<article class="' + cls + '">' +
+    '<header class="jmt-paper-head">' +
+      '<div class="jmt-paper-head-r"><strong class="jmt-paper-subj">' + subjTxt + '</strong>' + subHtml + '</div>' +
+      '<div class="jmt-paper-head-l">' + metaHtml +
+        '<button type="button" class="jmt-paper-toggle" onclick="jmtTogglePaperTheme(this)">' + toggleLbl + '</button>' +
+      '</div>' +
+    '</header>' +
+    '<div class="jmt-paper-body">';
+}
+
+function jmtPaperCloseHtml() {
+  return '</div></article>';
+}
+
 function notify(t, b) {
   toast('🔔 ' + t + ' — ' + b, 7000);
   try {
