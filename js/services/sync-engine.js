@@ -132,7 +132,7 @@ var SyncEngine = (function () {
         attendance: d.attendance || {}, studyLog: Array.isArray(d.studyLog) ? d.studyLog.slice(-500) : [],
         errorLog: Array.isArray(d.errorLog) ? d.errorLog.slice(-400) : [],
         comparisons: Array.isArray(d.comparisons) ? d.comparisons.slice(0, 50) : [],
-        deletedIds: d.deletedIds || {}, toolsState: readToolsState(), updatedAt: d.updatedAt || Date.now()
+        deletedIds: d.deletedIds || {}, toolsState: readToolsState(), os: d.os || null, updatedAt: d.updatedAt || Date.now()
       },
       updated_at: now
     };
@@ -209,6 +209,7 @@ var SyncEngine = (function () {
         studyLog: Array.isArray(stats.studyLog) ? stats.studyLog : [],
         errorLog: Array.isArray(stats.errorLog) ? stats.errorLog : [],
         comparisons: Array.isArray(stats.comparisons) ? stats.comparisons : [],
+        os: (stats.os && typeof stats.os === 'object') ? stats.os : undefined,
         lectures: lecs.map(function (l) { var lm = (stats.lecMeta && stats.lecMeta[l.id]) || {}; return { id: l.id, title: l.title, subject: id2n[l.subject_id] || '', pdfId: lm.pdfId || null, fname: lm.fname || '', hl: lm.hl || {}, chat: Array.isArray(lm.chat) ? lm.chat : [], cornell: lm.cornell || null, date: lm.date || '', created: lm.created || Date.now(), thumb: null, img: null, pdfStoragePath: l.pdf_storage_path || null, pages: l.pages || [], summary: l.summary || '', audioScript: l.audio_script || '', lastPage: l.last_page || 1, maxPage: l.max_page || 0 }; }),
         cards: cards.map(function (c) { var dueMs = Date.parse(c.due_at); var stv = +c.stability || 0.5, df = +c.difficulty || 5; return { id: c.id, subject: id2n[c.subject_id] || '', q: c.question, a: c.answer, s: stv, d: df, stability: stv, difficulty: df, reps: c.reps || 0, lapses: c.lapses || 0, due: isNaN(dueMs) ? Date.now() : dueMs }; }),
         chats: chats.map(function (ch) { var ts = Date.parse(ch.updated_at); return { id: ch.id, title: ch.title, subject: id2n[ch.subject_id] || '', messages: ch.messages || [], updated: isNaN(ts) ? Date.now() : ts }; }),

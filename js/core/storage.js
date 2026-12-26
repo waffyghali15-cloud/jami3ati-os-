@@ -13,7 +13,16 @@ var IDB = {
         if (!db.objectStoreNames.contains('pdfs')) db.createObjectStore('pdfs');
         if (!db.objectStoreNames.contains('files')) db.createObjectStore('files');
       };
-      req.onsuccess = function (e) { IDB.db = e.target.result; resolve(IDB.db); };
+      req.onsuccess = function (e) {
+        var db = e.target.result;
+        if (typeof OSKernel !== 'undefined' && OSKernel.attachVersionChangeGuard) {
+          OSKernel.attachVersionChangeGuard(db);
+        } else {
+          db.onversionchange = function () { try { db.close(); } catch (err) {} IDB.db = null; };
+        }
+        IDB.db = db;
+        resolve(IDB.db);
+      };
       req.onerror = function () { resolve(null); };
     });
   },
@@ -119,16 +128,40 @@ function getData() {
   if (!Array.isArray(d.studyLog)) d.studyLog = [];
   if (!Array.isArray(d.errorLog)) d.errorLog = [];
   if (!Array.isArray(d.comparisons)) d.comparisons = [];
+  if (typeof OSKernel !== 'undefined' && OSKernel.migrateDataSchema) OSKernel.migrateDataSchema(d);
   return d;
 }
 
 var _syncTimer = null;
 var _syncDirty = false;
+var _remoteDirtyBound = false;
+function _bindRemoteDirty() {
+  if (_remoteDirtyBound || typeof OSKernel === 'undefined' || !OSKernel.onRemoteDirty) return;
+  _remoteDirtyBound = true;
+  OSKernel.onRemoteDirty(function () {
+    if (!STATE.user || !STATE.user.id) return;
+    IDB.get('jmt_data_' + STATE.user.id, 'kv').then(function (fresh) {
+      if (!fresh) return;
+      if (typeof OSKernel !== 'undefined' && OSKernel.migrateDataSchema) OSKernel.migrateDataSchema(fresh);
+      STATE.data = Object.assign(emptyUserData(), fresh);
+      if (typeof render === 'function') render();
+    }).catch(function () {});
+  });
+}
 function persistData() {
   if (!STATE.user || !STATE.data) return Promise.resolve(false);
+  _bindRemoteDirty();
+  if (typeof OSKernel !== 'undefined' && OSKernel.migrateDataSchema) OSKernel.migrateDataSchema(STATE.data);
   STATE.data.updatedAt = Date.now();
   var key = 'jmt_data_' + STATE.user.id;
-  return IDB.set(key, STATE.data, 'kv').then(function () {
+  var writeOp = function () { return IDB.set(key, STATE.data, 'kv'); };
+  var lockedWrite = (typeof OSKernel !== 'undefined' && OSKernel.withIdbWriteLock)
+    ? OSKernel.withIdbWriteLock(writeOp)
+    : writeOp();
+  return lockedWrite.then(function () {
+    if (typeof OSKernel !== 'undefined' && OSKernel.broadcastDirty) {
+      OSKernel.broadcastDirty(STATE.data.updatedAt, STATE.user.id);
+    }
     scheduleCloudSync();
     return true;
   });

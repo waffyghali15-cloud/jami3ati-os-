@@ -398,6 +398,9 @@ async function applyPendingBackup(mode) {
       await IDB.set(m.id, { blob: new Blob([raw], { type: 'application/pdf' }), name: m.name || (m.id + '.pdf'), size: raw.length }, 'pdfs');
       restoredPdfs++;
     }
+    if (typeof OSKernel !== 'undefined' && OSKernel.applyDomainEvent) {
+      OSKernel.applyDomainEvent(STATE.data, 'backup:restored', { mode: mode, exportedAt: p.meta.exportedAt || '', restoredPdfs: restoredPdfs });
+    }
     await persistData();
     if (typeof ldHide === 'function') ldHide();
     forceCloseOv();

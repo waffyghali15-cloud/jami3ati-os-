@@ -24,12 +24,21 @@ function startTickers() {
   }, 400);
 }
 
-/* تسجيل Service Worker لـ PWA */
+/* تسجيل Service Worker لـ PWA (بدون إعادة تحميل قسرية أثناء جلسة نشطة) */
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', function () {
-    var _hadSw = !!navigator.serviceWorker.controller, _reloaded = false;
+    var _hadSw = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', function () {
-      if (_hadSw && !_reloaded) { _reloaded = true; location.reload(); }
+      if (!_hadSw) return;
+      if (typeof OSKernel !== 'undefined' && OSKernel.SessionJournal) {
+        try { OSKernel.SessionJournal.flush(); } catch (e) {}
+      }
+      window._jmtSwUpdatePending = true;
+      if (typeof STATE !== 'undefined' && STATE.user) {
+        if (typeof toast === 'function') toast('تحديث جديد جاهز — سيُطبّق عند إعادة فتح التطبيق', 4200);
+        return;
+      }
+      location.reload();
     });
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
       try { reg.update(); } catch (e) {}
@@ -180,8 +189,13 @@ IDB.init().then(function () {
   _splashTarget = Math.max(_splashTarget, 45);
   var cachedUser = lsGet('jmt_user_cache', null);
   _splashStatus(_spStages[1]);
-  if (sb) {
-    return sb.auth.getSession().then(function (res) {
+  var isOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
+  if (sb && !isOffline) {
+    var sessionRace = Promise.race([
+      sb.auth.getSession(),
+      new Promise(function (_, reject) { setTimeout(function () { reject(new Error('SESSION_TIMEOUT')); }, 2500); })
+    ]);
+    return sessionRace.then(function (res) {
       _splashTarget = Math.max(_splashTarget, 78);
       _splashStatus(_spStages[2]);
       var s = res.data && res.data.session;
@@ -195,10 +209,10 @@ IDB.init().then(function () {
       if (cachedUser && cachedUser.localOnly) return finishAuthSession(cachedUser);
       showAuth();
     }).catch(function () {
-      if (cachedUser) return finishAuthSession(cachedUser);
+      if (cachedUser) { STATE.syncState = 'offline'; return finishAuthSession(cachedUser); }
       showAuth();
     });
   }
-  if (cachedUser) return finishAuthSession(cachedUser);
+  if (cachedUser) { if (isOffline) STATE.syncState = 'offline'; return finishAuthSession(cachedUser); }
   showAuth();
 }).then(hideSplashScreen).catch(hideSplashScreen);

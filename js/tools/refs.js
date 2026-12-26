@@ -251,6 +251,10 @@ function rfDel(id) {
           if (r.numPages && typeof _deleteBookPageKeys === 'function') await _deleteBookPageKeys(r.id, r.numPages);
         }
       }
+      if (typeof OSKernel !== 'undefined' && OSKernel.applyDomainEvent) {
+        OSKernel.applyDomainEvent(getData(), 'book:deleted', { bookId: id });
+        if (typeof persistData === 'function') persistData();
+      }
       rfsSaveList(a.filter(function (r) { return r.id !== id; }));
       renderRefsList();
     }

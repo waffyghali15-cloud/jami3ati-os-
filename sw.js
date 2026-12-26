@@ -1,8 +1,16 @@
-const CACHE_NAME = 'jami3ati-v82';
+const CACHE_NAME = 'jami3ati-v83';
+const RUNTIME_CACHE = 'jami3ati-runtime-v1';
+const RUNTIME_HOSTS = new Set([
+  'fonts.googleapis.com',
+  'fonts.gstatic.com',
+  'cdn.jsdelivr.net',
+  'cdnjs.cloudflare.com'
+]);
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './favicon.svg',
   './icon-192.png',
   './icon-512.png',
   './assets/art/hero-sanctuary.jpg',
@@ -26,6 +34,7 @@ const ASSETS = [
   './js/core/utils.js',
   './js/core/ui-icons.js',
   './js/core/ui-art.js',
+  './js/core/os-kernel.js',
   './js/core/storage.js',
   './js/services/sync-engine.js',
   './js/core/router.js',
@@ -74,6 +83,7 @@ const ASSETS = [
   './js/tools/book-studio.js',
   './js/tools/book-reader.js',
   './js/tools/ai-providers.js',
+  './js/workers/os-worker.js',
   './js/app.js'
 ];
 
@@ -86,7 +96,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== RUNTIME_CACHE).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -95,19 +105,54 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
 
-  const netReq = new Request(req.url, { method: 'GET', cache: 'no-cache', credentials: 'same-origin' });
+  /* كاش وقت التشغيل للخطوط وKaTeX وPDF.js وSupabase JS دون تعليق الإقلاع أوفلاين */
+  if (url.origin !== self.location.origin) {
+    if (!RUNTIME_HOSTS.has(url.hostname)) return;
+    event.respondWith(
+      caches.open(RUNTIME_CACHE).then((cache) =>
+        cache.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((res) => {
+            if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
+            return res;
+          }).catch(() => new Response('', { status: 504, statusText: 'Offline' }));
+        })
+      )
+    );
+    return;
+  }
+
+  /* طلبات التنقل: Network-First مع Fallback فوري لـ index.html أوفلاين */
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(new Request(req.url, { method: 'GET', cache: 'no-cache', credentials: 'same-origin' }))
+        .then((res) => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put('./index.html', clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((m) => m || caches.match('./index.html') || caches.match('./')))
+    );
+    return;
+  }
+
+  /* الأصول المحلية الثابتة: Stale-While-Revalidate */
   event.respondWith(
-    fetch(netReq)
-      .then((res) => {
-        if (res && res.ok) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, clone));
-        }
-        return res;
-      })
-      .catch(() => caches.match(req))
+    caches.match(req).then((cached) => {
+      const net = fetch(new Request(req.url, { method: 'GET', cache: 'no-cache', credentials: 'same-origin' }))
+        .then((res) => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, clone));
+          }
+          return res;
+        })
+        .catch(() => cached || new Response('', { status: 504, statusText: 'Offline' }));
+      return cached || net;
+    })
   );
 });
 

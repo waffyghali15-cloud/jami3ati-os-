@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="جامعتي OS">
+  <defs>
+    <!-- Deep Midnight Observatory radial backdrop -->
+    <radialGradient id="bg-rad" cx="50%" cy="42%" r="68%">
+      <stop offset="0%" stop-color="#142e52"/>
+      <stop offset="44%" stop-color="#0d1a30"/>
+      <stop offset="100%" stop-color="#070e1b"/>
+    </radialGradient>
+    <!-- Royal sapphire nebula glow -->
+    <radialGradient id="nebula-blue" cx="50%" cy="38%" r="40%">
+      <stop offset="0%" stop-color="#245c91" stop-opacity="0.58"/>
+      <stop offset="55%" stop-color="#163f6b" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#070e1b" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Warm brass halo behind the crystal book -->
+    <radialGradient id="halo-gold" cx="50%" cy="50%" r="44%">
+      <stop offset="0%" stop-color="#e7be6b" stop-opacity="0.34"/>
+      <stop offset="48%" stop-color="#bd8c38" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#070e1b" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Rising knowledge light beam -->
+    <linearGradient id="beam-grad" x1="50%" y1="100%" x2="50%" y2="0%">
+      <stop offset="0%" stop-color="#e7be6b" stop-opacity="0.46"/>
+      <stop offset="42%" stop-color="#8ec5ff" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#8ec5ff" stop-opacity="0"/>
+    </linearGradient>
+    <!-- Gilded brass stroke gradient -->
+    <linearGradient id="gold-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff6d6"/>
+      <stop offset="46%" stop-color="#e7be6b"/>
+      <stop offset="100%" stop-color="#9e6d1c"/>
+    </linearGradient>
+    <linearGradient id="gold-ring-1" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#bd8c38" stop-opacity="0.2"/>
+      <stop offset="30%" stop-color="#e7be6b" stop-opacity="0.95"/>
+      <stop offset="55%" stop-color="#fff6d6" stop-opacity="1"/>
+      <stop offset="82%" stop-color="#bd8c38" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#9e6d1c" stop-opacity="0.18"/>
+    </linearGradient>
+    <linearGradient id="gold-ring-2" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8ec5ff" stop-opacity="0.2"/>
+      <stop offset="40%" stop-color="#6da8e4" stop-opacity="0.78"/>
+      <stop offset="70%" stop-color="#e7be6b" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#bd8c38" stop-opacity="0.15"/>
+    </linearGradient>
+    <!-- Open crystal book pages -->
+    <linearGradient id="page-left" x1="10%" y1="10%" x2="95%" y2="95%">
+      <stop offset="0%" stop-color="#d9efff" stop-opacity="0.96"/>
+      <stop offset="55%" stop-color="#6da8e4" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="#245c91" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="page-right" x1="90%" y1="10%" x2="5%" y2="95%">
+      <stop offset="0%" stop-color="#fff6dc" stop-opacity="0.96"/>
+      <stop offset="55%" stop-color="#e7be6b" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="#9e6d1c" stop-opacity="0.42"/>
+    </linearGradient>
+    <!-- Knowledge diamond crest -->
+    <linearGradient id="crest-fill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#b4dcff" stop-opacity="0.94"/>
+      <stop offset="55%" stop-color="#245c91" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#10294a" stop-opacity="0.9"/>
+    </linearGradient>
+    <radialGradient id="core-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff9e2" stop-opacity="1"/>
+      <stop offset="42%" stop-color="#e7be6b" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#e7be6b" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Full-bleed midnight background (maskable-safe) -->
+  <rect width="512" height="512" fill="url(#bg-rad)"/>
+  <ellipse cx="256" cy="220" rx="220" ry="190" fill="url(#nebula-blue)"/>
+  <circle cx="256" cy="264" r="178" fill="url(#halo-gold)"/>
+
+  <!-- Subtle rising beam from book center -->
+  <polygon points="204,288 308,288 282,110 230,110" fill="url(#beam-grad)"/>
+
+  <!-- Stardust motes within safe zone -->
+  <g opacity="0.8">
+    <circle cx="138" cy="176" r="2.6" fill="#fff6d6" opacity="0.72"/>
+    <circle cx="378" cy="168" r="2.2" fill="#8ec5ff" opacity="0.65"/>
+    <circle cx="118" cy="292" r="2.0" fill="#e7be6b" opacity="0.58"/>
+    <circle cx="394" cy="306" r="2.5" fill="#fff6d6" opacity="0.66"/>
+    <circle cx="182" cy="132" r="1.8" fill="#8ec5ff" opacity="0.55"/>
+    <circle cx="332" cy="126" r="2.0" fill="#e7be6b" opacity="0.6"/>
+    <circle cx="256" cy="96" r="1.7" fill="#fff6d6" opacity="0.5"/>
+    <circle cx="196" cy="396" r="1.8" fill="#8ec5ff" opacity="0.48"/>
+    <circle cx="322" cy="392" r="2.1" fill="#e7be6b" opacity="0.52"/>
+  </g>
+
+  <!-- Outer delicate astrolabe compass circle (inside 80% safe zone: r=168 < 204) -->
+  <circle cx="256" cy="256" r="168" fill="none" stroke="url(#gold-stroke)" stroke-width="2" stroke-opacity="0.34"/>
+  <circle cx="256" cy="256" r="154" fill="none" stroke="#e7be6b" stroke-width="1.2" stroke-opacity="0.22" stroke-dasharray="4 10"/>
+
+  <!-- Tilted Celestial Astrolabe Orbital Rings -->
+  <g transform="rotate(-24 256 258)">
+    <ellipse cx="256" cy="258" rx="158" ry="52" fill="none" stroke="url(#gold-ring-1)" stroke-width="3.6" filter="url(#soft-glow)"/>
+    <circle cx="404" cy="242" r="6" fill="#fff7da" filter="url(#soft-glow)"/>
+    <circle cx="108" cy="274" r="4" fill="#e7be6b" opacity="0.9"/>
+  </g>
+  <g transform="rotate(27 256 258)">
+    <ellipse cx="256" cy="258" rx="148" ry="48" fill="none" stroke="url(#gold-ring-2)" stroke-width="2.6" opacity="0.88"/>
+    <circle cx="116" cy="245" r="4.5" fill="#b4dcff" filter="url(#soft-glow)"/>
+  </g>
+
+  <!-- Crystal Academic Sanctuary Plate behind emblem -->
+  <circle cx="256" cy="258" r="112" fill="#0b172b" fill-opacity="0.62" stroke="url(#gold-stroke)" stroke-width="1.6" stroke-opacity="0.38"/>
+
+  <!-- Luminous Open Crystal Book (scaled from Genesis Splash emblem) -->
+  <g transform="translate(132, 134) scale(2.95)">
+    <!-- Soft outer glow beneath book -->
+    <ellipse cx="42" cy="65" rx="28" ry="4.2" fill="#245c91" opacity="0.45"/>
+
+    <!-- Left Wing Page -->
+    <path d="M42 36C34 29 21 26 11 28V57C21 55 34 57 42 64V36Z" fill="url(#page-left)" stroke="url(#gold-stroke)" stroke-width="1.7" stroke-linejoin="round"/>
+    <!-- Right Wing Page -->
+    <path d="M42 36C50 29 63 26 73 28V57C63 55 50 57 42 64V36Z" fill="url(#page-right)" stroke="url(#gold-stroke)" stroke-width="1.7" stroke-linejoin="round"/>
+
+    <!-- Elegant delicate text lines -->
+    <path d="M16.5 36.2C24 35 31.8 37 36.8 40.8M16.5 43.8C24 42.6 31.8 44.6 36.8 48.4M67.5 36.2C60 35 52.2 37 47.2 40.8M67.5 43.8C60 42.6 52.2 44.6 47.2 48.4" fill="none" stroke="#fff8e0" stroke-opacity="0.82" stroke-width="1.25" stroke-linecap="round"/>
+
+    <!-- Spine & Sanctuary Pedestal Arc -->
+    <path d="M42 34.5L42 67.5M24 66.8L42 62.6L60 66.8" fill="none" stroke="url(#gold-stroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Ascending Diamond Knowledge Star / Academic Crest -->
+    <circle cx="42" cy="18.5" r="11" fill="url(#core-glow)"/>
+    <path d="M30.5 18.8L42 11.2L53.5 18.8L42 26.4L30.5 18.8Z" fill="url(#crest-fill)" stroke="url(#gold-stroke)" stroke-width="1.7" stroke-linejoin="round"/>
+    <path d="M42 11.2V26.4" stroke="#fff6d6" stroke-opacity="0.32" stroke-width="0.9"/>
+    <circle cx="42" cy="18.8" r="2.7" fill="#fff9e2"/>
+  </g>
+
+  <!-- Fine subtle corner compass ticks on outer circle -->
+  <g stroke="#e7be6b" stroke-width="2.2" stroke-linecap="round" opacity="0.62">
+    <line x1="256" y1="78" x2="256" y2="90"/>
+    <line x1="256" y1="422" x2="256" y2="434"/>
+    <line x1="78" y1="256" x2="90" y2="256"/>
+    <line x1="422" y1="256" x2="434" y2="256"/>
+  </g>
+</svg>
