@@ -293,6 +293,21 @@ function vHome() {
     ? OSKernel.withCircuitBreaker('autopilot_home', function () { return renderAutopilotSurface(d); }, renderClassicHomeFallback)
     : (function () { try { return renderAutopilotSurface(d); } catch (e) { return renderClassicHomeFallback(); } })();
 
+  var dailyHwHtml = (function () {
+    if (typeof MentorAI === 'undefined' || typeof openDailyHomeworkModal !== 'function') return '';
+    var dk = (typeof OSKernel !== 'undefined' && OSKernel.localDateKey) ? OSKernel.localDateKey(new Date()) : iso();
+    var store = (d.os && d.os.autoHomework) || {};
+    var hw = store[dk + ':all'] || (store.latestId && store[store.latestId] && store[store.latestId].dateKey === dk ? store[store.latestId] : null);
+    var statusTxt = (hw && hw.status === 'graded' && hw.score != null)
+      ? ('الدرجة ' + hw.score + '/10')
+      : 'بانتظار الحل · التسليم 22:00';
+    var badgeCls = (hw && hw.status === 'graded') ? (hw.score >= 6 ? 'ok' : 'warn') : '';
+    return '<button type="button" class="ap-hw-strip" onclick="openDailyHomeworkModal()">' +
+      '<span class="grow"><b>الوظيفة اليومية</b><small>' + statusTxt + '</small></span>' +
+      '<span class="chip ' + badgeCls + '">' + ((hw && hw.status === 'graded') ? 'مراجعة' : 'فتح') + '</span>' +
+    '</button>';
+  })();
+
   var todayDateLbl = new Date().toLocaleDateString('ar', { weekday: 'long', day: 'numeric', month: 'long' });
 
   $('view').innerHTML =
@@ -304,6 +319,7 @@ function vHome() {
     '<div class="home-desk-grid">' +
       '<div class="home-col-main">' +
         primarySurfaceHtml +
+        dailyHwHtml +
         attWarnHtml +
       '</div>' +
 

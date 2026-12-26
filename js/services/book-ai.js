@@ -143,6 +143,9 @@
   }
 
   async function fetchWithTimeout(url, options, timeoutMs) {
+    if (typeof isNetworkOnline === 'function' && !isNetworkOnline()) {
+      throw (typeof createOfflineError === 'function' ? createOfflineError() : new Error('لا يوجد اتصال بالإنترنت — التطبيق يعمل حالياً في الوضع المحلي (أوفلاين). اتصل بالإنترنت لاستخدام الذكاء الاصطناعي أو المزامنة.'));
+    }
     var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     var tm = ctl ? setTimeout(function () { ctl.abort(); }, timeoutMs || 30000) : null;
     try {
@@ -155,6 +158,10 @@
         te.isNetwork = true;
         te.isTimeout = true;
         throw te;
+      }
+      if (typeof normalizeNetworkError === 'function') {
+        var ne = normalizeNetworkError(e);
+        if (ne) { ne.isNetwork = true; throw ne; }
       }
       e.isNetwork = true;
       throw e;
@@ -288,7 +295,11 @@
   async function explainLesson(bookId, pdfBlob, meta, lesson, langMode) {
     var lm = getLangModeInfo(langMode || (meta && meta.studyLangMode) || 'ar');
     var span = Math.max(1, (Number(lesson.endPage) || 1) - (Number(lesson.startPage) || 1) + 1);
+    var pastCtx = (typeof MentorAI !== 'undefined' && MentorAI.getPastExamsContext && typeof getData === 'function')
+      ? MentorAI.getPastExamsContext(getData(), (meta && meta.subject) || '', 'gemini')
+      : '';
     var p = 'اشرح الدرس "' + lesson.title + '" (ص ' + lesson.startPage + '–' + lesson.endPage + '، إجمالي ' + span + ' صفحة) شرحاً أكاديمياً كاملاً ووافياً دون أي اختصار أو سقف صفحات مصطنع.\n' +
+      (pastCtx ? (pastCtx + '\n') : '') +
       'غطِّ كل فقرة، تعريف، قانون، جدول، معادلة، مثال، وتصنيف داخل هذا النطاق. افصل الصفحات بسطر ---PAGE---.\n' +
       lm.promptRule + '\n' +
       'اكتب المعادلات بـ $...$ أو $$...$$ والتفاعلات بـ $\\ce{...}$ ومخططات ```mermaid عند الحاجة، وحافظ على التشكيل في الشعر، ووثّق كل فكرة بـ [ص X].';
@@ -300,10 +311,13 @@
     return (await generateWithBook(bookId, pdfBlob, meta, { prompt: p, jsonMode: false, maxOutputTokens: 8192 })).text;
   }
 
-  function buildWorksheetPrompt(domain, lesson, langMode) {
+  function buildWorksheetPrompt(domain, lesson, langMode, subject) {
     var d = domain || 'stem_math';
     var rub = (DOMAINS[d] && DOMAINS[d].rubric) || DOMAINS.stem_math.rubric;
     var lm = getLangModeInfo(langMode || 'ar');
+    var pastCtx = (typeof MentorAI !== 'undefined' && MentorAI.getPastExamsContext && typeof getData === 'function' && subject)
+      ? MentorAI.getPastExamsContext(getData(), subject, 'gemini')
+      : '';
     var qLangRule = lm.id === 'hybrid_language'
       ? 'لغة الأسئلة والخيارات: اكتب نص السؤال (prompt) والخيارات (options) باللغة المستهدفة الأصلية للكتاب، واكتب الشرح والتعليل بعد التصحيح (modelAnswer) باللغة العربية.'
       : (lm.id === 'hybrid_academic'
@@ -314,6 +328,7 @@
 
     return 'أنشئ ورقة أسئلة جامعية رصينة وموثّقة حرفياً من صفحات الدرس "' + lesson.title + '" (ص ' + lesson.startPage + '–' + lesson.endPage + ') فقط.\n' +
       'التخصص: ' + d + ' | معايير التقييم: ' + rub.join('، ') + '.\n' +
+      (pastCtx ? (pastCtx + '\n') : '') +
       qLangRule + '\n' +
       'قواعد الدقة العلمية الإلزامية:\n' +
       '1. حظر تام لأسئلة الغلاف والوزارة ودار النشر وسنة الطباعة وISBN والفهرس.\n' +
@@ -329,7 +344,7 @@
   async function generateLessonWorksheet(bookId, pdfBlob, meta, lesson, langMode) {
     var d = (meta && meta.domain) || 'stem_math';
     var mode = langMode || (meta && meta.studyLangMode) || 'ar';
-    var p = buildWorksheetPrompt(d, lesson, mode);
+    var p = buildWorksheetPrompt(d, lesson, mode, meta && meta.subject);
     return safeParseJson((await generateWithBook(bookId, pdfBlob, meta, { prompt: p, jsonMode: true, maxOutputTokens: DEFAULT_MAX_OUT_JSON })).text);
   }
 

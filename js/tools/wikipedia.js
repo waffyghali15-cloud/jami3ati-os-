@@ -29,6 +29,12 @@ function jwLang(l) { JW.lang = l; cWiki(); }
 function jwGo() {
   var q = $('jw-q').value.trim(); if (!q) return;
   JW.q = q;
+  if (typeof isNetworkOnline === 'function' && !isNetworkOnline()) {
+    var c0 = userLsGet('JMT_WIKI', null);
+    if (c0) { JW.res = c0.res; JW.lang = c0.lang; cWiki(); toast('لا يوجد اتصال — عرض آخر بحث محفوظ'); }
+    else $('jw-r').innerHTML = '<p class="m">' + esc(typeof OFFLINE_MESSAGE !== 'undefined' ? OFFLINE_MESSAGE : 'لا يوجد اتصال بالإنترنت — التطبيق يعمل حالياً في الوضع المحلي (أوفلاين). اتصل بالإنترنت لاستخدام الذكاء الاصطناعي أو المزامنة.') + '</p>';
+    return;
+  }
   if (/[a-z]{3,}/i.test(q) && JW.lang === 'ar') JW.lang = 'en';
   $('jw-r').innerHTML = '<p class="m">⏳ جاري البحث…</p>';
   function run(lang, again) {

@@ -671,6 +671,10 @@ function pdfSnipCopy() {
 async function pdfSnipExplain() {
   var out = $('snip-ai-out');
   if (!out || !PDF_PRO.lastSnipUrl) return;
+  if (typeof isNetworkOnline === 'function' && !isNetworkOnline()) {
+    out.innerHTML = '<div class="box"><small>' + esc(typeof OFFLINE_MESSAGE !== 'undefined' ? OFFLINE_MESSAGE : 'لا يوجد اتصال بالإنترنت — التطبيق يعمل حالياً في الوضع المحلي (أوفلاين). اتصل بالإنترنت لاستخدام الذكاء الاصطناعي أو المزامنة.') + '</small></div>';
+    return;
+  }
   if (typeof LLM_PROVIDERS === 'undefined') { toast('محرك الذكاء غير جاهز'); return; }
   var prov = null, model = '';
   if (LLM_PROVIDERS.gemini && LLM_PROVIDERS.gemini.key()) { prov = LLM_PROVIDERS.gemini; model = 'gemini-3.5-flash-lite'; }

@@ -381,6 +381,9 @@ var GeminiTTS = (function () {
   }
 
   async function _callDirect(params, timeoutMs) {
+    if (typeof isNetworkOnline === 'function' && !isNetworkOnline()) {
+      throw (typeof createOfflineError === 'function' ? createOfflineError() : new Error('لا يوجد اتصال بالإنترنت — التطبيق يعمل حالياً في الوضع المحلي (أوفلاين). اتصل بالإنترنت لاستخدام الذكاء الاصطناعي أو المزامنة.'));
+    }
     var apiKey = getGeminiKey();
     if (!apiKey) throw new Error('لا يوجد مفتاح Gemini');
     var payload = params.turns
