@@ -6,15 +6,16 @@ var CH = null, CQ = '';
 function vChats() {
   setTopbar(
     'المساعد الذكي',
-    '<button type="button" class="tb-btn" onclick="go(\'home\')">← اليوم</button>',
+    (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml("go('home')", 'اليوم') : '<button type="button" class="jmt-back-btn" onclick="go(\'home\')">اليوم</button>'),
     '<button type="button" class="tb-btn" onclick="newChat()">' + uiIcon('plus', 15) + ' جديدة</button>'
   );
+  var aiIco = (typeof renderOsIcon === 'function') ? renderOsIcon('nav-assistant', { size: 20, eager: true }) : uiIcon('assistant', 16);
   $('view').innerHTML =
     '<div class="ui-portal-banner night">' +
       '<img src="./assets/art/portal-assistant.jpg" alt="" decoding="async" onerror="this.style.display=\'none\'">' +
       '<div class="ui-portal-scrim">' +
         '<div>' +
-          '<span class="ui-portal-eyebrow">' + uiIcon('assistant', 12) + ' المرصد الذكي</span>' +
+          '<span class="ui-portal-eyebrow">' + aiIco + ' المرصد الذكي</span>' +
           '<h1>المساعد الذكي</h1>' +
           '<p class="ui-portal-sub">محادثة متصلة بمحاضراتك، خطط مذاكرة أسبوعية، وشرح عميق فوري.</p>' +
         '</div>' +
@@ -49,12 +50,13 @@ function chatList() {
     (g[k] = g[k] || []).push(c);
   });
   var ks = ['اليوم', 'أمس', 'آخر 7 أيام', 'أقدم'].filter(function (k) { return g[k]; });
+  var rowIco = (typeof renderOsIcon === 'function') ? renderOsIcon('nav-assistant', { size: 28 }) : uiIcon('assistant', 22);
   $('cl').className = 'chat-list-safe';
   $('cl').innerHTML = ks.length ? ks.map(function (k) {
     return '<div class="sec-lbl"><span>' + k + '</span><span>' + g[k].length + '</span></div>' +
       '<div class="ui-row-group">' + g[k].map(function (c) {
         return '<div class="ui-row chat-row" onclick="openChat(\'' + c.id + '\')">' +
-          '<span class="tile-ic chat-medallion" aria-hidden="true">' + uiIcon('assistant', 22) + '</span>' +
+          '<span class="tile-ic chat-medallion" aria-hidden="true">' + rowIco + '</span>' +
           '<span class="grow"><b>' + esc(c.title) + '</b><small>' + esc((c.messages[c.messages.length - 1].content || '').replace(/\n/g, ' ').slice(0, 62)) + '</small></span>' +
           '<span class="chat-row-acts">' +
             '<button type="button" class="chat-del-btn" onclick="event.stopPropagation();delChat(\'' + c.id + '\')" aria-label="حذف">' + uiIcon('trash', 16) + '</button>' +
@@ -95,11 +97,11 @@ function openChat(c) {
   if (!CH) return;
   openOv(
     '<div class="ov-head">' +
-      '<button type="button" class="x-btn danger" onclick="closeChat()">' + uiIcon('close', 14) + ' خروج</button>' +
+      (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('closeChat()', 'رجوع') : '<button type="button" class="jmt-back-btn x-btn" onclick="closeChat()">رجوع</button>') +
       '<b id="ch-t">' + esc(CH.title) + '</b>' +
-      '<button type="button" class="x-btn" onclick="exportCurrentChatPdf()" title="تصدير PDF" aria-label="تصدير PDF">' + uiIcon('download', 16) + '</button>' +
-      '<button type="button" class="x-btn" onclick="toggleVLoop()" title="وضع الصوت الحي" aria-label="وضع الصوت الحي">' + uiIcon('headphones', 16) + '</button>' +
-      '<button type="button" class="x-btn" onclick="renChat()" title="تعديل الاسم" aria-label="تعديل الاسم">' + uiIcon('pen', 15) + '</button>' +
+      '<button type="button" class="ui-icon-btn" onclick="exportCurrentChatPdf()" title="تصدير PDF" aria-label="تصدير PDF">' + uiIcon('download', 16) + '</button>' +
+      '<button type="button" class="ui-icon-btn" onclick="toggleVLoop()" title="وضع الصوت الحي" aria-label="وضع الصوت الحي">' + uiIcon('headphones', 16) + '</button>' +
+      '<button type="button" class="ui-icon-btn" onclick="renChat()" title="تعديل الاسم" aria-label="تعديل الاسم">' + uiIcon('pen', 15) + '</button>' +
     '</div>' +
     '<div class="ov-body" id="ch-box"></div>' +
     '<div class="cmp">' +

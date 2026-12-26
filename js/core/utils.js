@@ -232,7 +232,7 @@ function loadScriptOnce(src, chk) {
 function syncSystemBarColors() {
   try {
     var cs = getComputedStyle(document.body);
-    var barBg = (cs.getPropertyValue('--bar-bg') || '').trim() || '#f1f3f7';
+    var barBg = (cs.getPropertyValue('--bar-bg') || '').trim() || '#061114';
     var meta = $('meta-theme-color');
     if (meta) meta.setAttribute('content', barBg);
     var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
@@ -243,7 +243,7 @@ function syncSystemBarColors() {
 
 function applyTheme() {
   var t = localStorage.getItem(JMT_KEYS.theme);
-  if (!t) t = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  if (!t) t = 'dark';
   document.documentElement.setAttribute('data-theme', t);
   try { document.body.setAttribute('data-bg', localStorage.getItem(JMT_KEYS.bg) || ''); } catch (e) {}
   syncSystemBarColors();

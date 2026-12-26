@@ -14,7 +14,19 @@ var IC = {
   set: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'
 };
 
+var NAV_OS_ICONS = {
+  home: 'nav-today',
+  lec: 'nav-subjects',
+  lib: 'nav-library',
+  ai: 'nav-assistant',
+  tools: 'nav-tools',
+  set: 'nav-profile'
+};
+
 function navSvg(k, active) {
+  if (typeof renderOsIcon === 'function') {
+    return renderOsIcon(NAV_OS_ICONS[k] || 'nav-today', { size: 28, eager: true, cls: active ? 'is-on' : '' });
+  }
   var map = {
     home: active ? 'homeActive' : 'home',
     lec: 'subjects',
@@ -39,9 +51,12 @@ var TABS = [
 function renderNav() {
   var nav = $('nav');
   if (!nav) return;
+  var brandIc = (typeof renderOsIcon === 'function')
+    ? renderOsIcon('brand-logo', { size: 32, eager: true })
+    : (typeof uiIcon === 'function' ? uiIcon('assistant', 20) : '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="currentColor"/></svg>');
   var brandHtml =
     '<div class="nav-brand">' +
-      '<span class="nav-brand-ic" aria-hidden="true">' + (typeof uiIcon === 'function' ? uiIcon('assistant', 20) : '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="currentColor"/></svg>') + '</span>' +
+      '<span class="nav-brand-ic" aria-hidden="true">' + brandIc + '</span>' +
       '<div><b>جامعتي OS</b><small>رفيقك الأكاديمي الذكي</small></div>' +
     '</div>';
   nav.innerHTML = brandHtml + TABS.map(function (t) {
@@ -54,7 +69,14 @@ function renderNav() {
 function setTopbar(title, startHtml, endHtml) {
   var tb = $('topbar');
   if (!tb) return;
-  $('tb-title').textContent = title || 'جامعتي';
+  var ttlEl = $('tb-title');
+  if (ttlEl) {
+    if (title === 'جامعتي OS' && typeof renderOsIcon === 'function') {
+      ttlEl.innerHTML = '<span class="tb-brand"><span>جامعتي OS</span>' + renderOsIcon('brand-logo', { size: 28, eager: true }) + '</span>';
+    } else {
+      ttlEl.textContent = title || 'جامعتي';
+    }
+  }
   $('tb-start').innerHTML = startHtml || '';
   $('tb-end').innerHTML = endHtml || '';
 }
@@ -194,7 +216,7 @@ function render() {
   var routes = {
     home: vHome,
     lec: vLectures,
-    lib: function () { setTopbar('المكتبة الأكاديمية'); if (typeof cRefs === 'function') cRefs(); },
+    lib: function () { setTopbar('المكتبة الأكاديمية', (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml("go('home')", 'اليوم') : '')); if (typeof cRefs === 'function') cRefs(); },
     ai: vChats,
     tools: vToolsHub,
     set: vSettings

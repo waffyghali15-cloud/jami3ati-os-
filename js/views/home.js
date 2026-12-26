@@ -229,7 +229,7 @@ function openLivingCheatSheet(subject) {
 
   var html =
     '<div class="ov-head">' +
-      '<button type="button" class="x-btn" onclick="forceCloseOv()">← رجوع</button>' +
+      (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('forceCloseOv()', 'رجوع') : '<button type="button" class="jmt-back-btn x-btn" onclick="forceCloseOv()">رجوع</button>') +
       '<b>ملخّص ليلة الامتحان · ' + esc(sheet.subject) + '</b>' +
     '</div>' +
     '<div class="ov-body jmt-cs-scroll">' + paper + '</div>';
@@ -239,15 +239,49 @@ function openLivingCheatSheet(subject) {
   }
 }
 
+function _home3d(name, sz, eager) {
+  if (typeof renderOsIcon === 'function') return renderOsIcon(name, { size: sz || 36, eager: !!eager });
+  return _portalSvg('hw');
+}
+
+function _sparkSvg(cls) {
+  return '<svg class="hud-cta-spark ' + cls + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 6.6L20.5 10.5l-6.6 1.9L12 19l-1.9-6.6L3.5 10.5l6.6-1.9z"/></svg>';
+}
+
+function _homeGoalRing(done, total) {
+  var t = Math.max(1, Number(total) || 3);
+  var d = Math.max(0, Math.min(t, Number(done) || 0));
+  var r = 25, c = 2 * Math.PI * r;
+  var off = c * (1 - d / t);
+  var nodes = [
+    [33, 5], [57, 19], [57, 47], [33, 61], [9, 47], [9, 19]
+  ].slice(0, 4);
+  var dots = [
+    [33, 8], [58, 33], [33, 58], [8, 33]
+  ].map(function (pt, idx) {
+    var lit = idx < Math.max(1, d);
+    return '<rect x="' + (pt[0] - 3.2) + '" y="' + (pt[1] - 3.2) + '" width="6.4" height="6.4" rx="1.2" transform="rotate(45 ' + pt[0] + ' ' + pt[1] + ')" fill="' + (lit ? '#f6dc8c' : '#1b353c') + '" stroke="' + (lit ? '#fff6d6' : 'rgba(229,193,104,.55)') + '" stroke-width="1"/>';
+  }).join('');
+  void nodes;
+  return '<svg viewBox="0 0 66 66" aria-hidden="true">' +
+    '<defs><linearGradient id="hud-rg-gold" x1="0%" y1="0%" x2="100%" y2="100%">' +
+      '<stop offset="0%" stop-color="#f6dc8c"/><stop offset="55%" stop-color="#e5c168"/><stop offset="100%" stop-color="#b88a2e"/>' +
+    '</linearGradient></defs>' +
+    '<circle cx="33" cy="33" r="' + r + '" fill="rgba(7,17,22,0.58)" stroke="rgba(229,193,104,0.22)" stroke-width="4.5"/>' +
+    '<circle cx="33" cy="33" r="' + r + '" fill="none" stroke="url(#hud-rg-gold)" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 33 33)"/>' +
+    dots +
+  '</svg>' +
+  '<span class="hud-ring-txt"><b dir="ltr">' + d + '/' + t + '</b><small>اليوم</small></span>';
+}
+
 function renderClassicHomeFallback() {
   var d = getData();
   var last = d.lectures.find(function (l) { return l.id === d.lastLec; }) || d.lectures[d.lectures.length - 1] || null;
   var due = dueCards().length;
   var title = last ? esc(last.title) : (due ? _hudArCount(due, 'بطاقة واحدة جاهزة', 'بطاقتان جاهزتان', 'بطاقات جاهزة', 'بطاقة جاهزة') : 'بداية هادئة لدراستك اليوم');
-  return '<div class="hud-hero"><img class="hud-hero-img" src="./assets/art/hero-sanctuary.jpg" alt="" decoding="async" onerror="this.style.display=\'none\'"><div class="hud-hero-scrim">' +
-    '<h2>' + title + '</h2>' +
-    '<p class="hud-hero-sub">أضف محاضرتك أو تابع القراءة مباشرة.</p>' +
-    '<button type="button" class="hud-cta-emerald" onclick="' + (last ? ('viewLecture(\'' + esc(last.id) + '\')') : 'lecForm()') + '">' + _homeSvg('play', 16) + (last ? 'متابعة المحاضرة' : 'إضافة محاضرة') + '</button>' +
+  return '<div class="hud-hero"><div class="hud-hero-scrim">' +
+    '<div class="hud-hero-head"><span class="hud-hero-ico">' + _home3d('subj-general', 52, true) + '</span><div class="hud-hero-titles"><h2>' + title + '</h2><p class="hud-hero-sub">أضف محاضرتك أو تابع القراءة مباشرة.</p></div></div>' +
+    '<button type="button" class="hud-cta-emerald" onclick="' + (last ? ('viewLecture(\'' + esc(last.id) + '\')') : 'lecForm()') + '">' + _sparkSvg('s1') + _homeSvg('play', 16) + (last ? 'متابعة المحاضرة' : 'إضافة محاضرة') + _sparkSvg('s2') + '</button>' +
   '</div></div>';
 }
 
@@ -264,10 +298,11 @@ function renderAutopilotSurface(d, selectedSubj) {
   var stepLabels = ['مراجعة', 'درس جديد', 'تثبيت'];
   var stepperHtml = mission.stages.length > 1
     ? '<div class="hud-stepper">' + mission.stages.map(function (st, i) {
+        var conn = i < mission.stages.length - 1 ? '<span class="hud-step-conn" aria-hidden="true"><i class="hud-diamond"></i></span>' : '';
         return '<button type="button" class="hud-step" onclick="apLaunchStage(' + i + ')">' +
           '<b>' + (i + 1) + '. ' + (stepLabels[i] || esc(String(st.title || '').replace(/^\d+\.\s*/, ''))) + '</b>' +
           '<span>' + st.minutes + ' د</span>' +
-        '</button>';
+        '</button>' + conn;
       }).join('') + '</div>'
     : '';
 
@@ -275,7 +310,10 @@ function renderAutopilotSurface(d, selectedSubj) {
     return '<button type="button" class="hud-bud' + (curBudget === b ? ' on' : '') + '" onclick="apSetBudget(' + b + ')">' + b + ' د</button>';
   }).join('');
 
-  var subjChip = mission.subject ? ('<span class="hud-subj-chip">' + esc(mission.subject) + '</span>') : '<span class="hud-subj-chip">اختر مادة</span>';
+  var subjIcoKey = (typeof resolveSubjectIcon === 'function') ? resolveSubjectIcon(mission.subject || selectedSubj) : 'subj-general';
+  var subjChip = mission.subject
+    ? ('<span class="hud-subj-chip">' + _homeSvg('compass', 12) + esc(mission.subject) + '</span>')
+    : '<span class="hud-subj-chip">اختر مادة</span>';
   var primaryLabel = mission.mode === 'cold_start' && mission.primaryAction && mission.primaryAction.actionType === 'OPEN_ADD_LECTURE'
     ? 'أضف أول محاضرة'
     : (mission.mode === 'micro_start' ? 'ابدأ المراجعة السريعة' : (mission.mode === 'fatigue_recovery' ? 'ابدأ الاستراحة القصيرة' : 'ابدأ جلسة اليوم الآن'));
@@ -287,13 +325,16 @@ function renderAutopilotSurface(d, selectedSubj) {
         subjChip +
         '<div class="hud-budgets" aria-label="المدة اليومية">' + budgetPills + '</div>' +
       '</div>' +
-      '<div class="hud-hero-mid">' +
-        '<h2>' + esc(mission.headline) + '</h2>' +
-        '<p class="hud-hero-sub">' + esc(mission.subline) + '</p>' +
-        stepperHtml +
+      '<div class="hud-hero-head">' +
+        '<span class="hud-hero-ico" aria-hidden="true">' + _home3d(subjIcoKey, 52, true) + '</span>' +
+        '<div class="hud-hero-titles">' +
+          '<h2>' + esc(mission.headline) + '</h2>' +
+          '<p class="hud-hero-sub">' + esc(mission.subline) + '</p>' +
+        '</div>' +
       '</div>' +
+      stepperHtml +
       '<div class="hud-hero-acts">' +
-        '<button type="button" class="hud-cta-emerald" onclick="apLaunchPrimary()">' + _homeSvg('play', 17) + esc(primaryLabel) + '</button>' +
+        '<button type="button" class="hud-cta-emerald" onclick="apLaunchPrimary()">' + _sparkSvg('s1') + _homeSvg('play', 17) + esc(primaryLabel) + _sparkSvg('s2') + '</button>' +
         (isMissingPdf ? '<button type="button" class="hud-ghost-btn" onclick="go(\'lib\')">اختر ملف PDF محلياً</button>' : '') +
       '</div>' +
     '</div>' +
@@ -309,8 +350,8 @@ function vHome() {
     'جامعتي OS',
     '<span class="chip ' + syncCls + '"><i class="sdot"></i>' + syncTxt + '</span>',
     '<div class="row" style="gap:6px;flex:none">' +
-      '<button type="button" class="ui-icon-btn" style="width:34px;height:34px;border-radius:11px" aria-label="البحث الشامل" onclick="openGlobalSearch()">' + _homeSvg('search', 16) + '</button>' +
-      '<button type="button" class="tb-btn" onclick="openStandalonePdfPicker()">PDF</button>' +
+      '<button type="button" class="ui-icon-btn" aria-label="البحث الشامل" onclick="openGlobalSearch()">' + _homeSvg('search', 17) + '</button>' +
+      '<button type="button" class="ui-icon-btn" aria-label="فتح PDF" onclick="openStandalonePdfPicker()">' + _homeSvg('pdf', 17) + '</button>' +
     '</div>'
   );
 
@@ -343,14 +384,12 @@ function vHome() {
     ? StudyRunner.getTodayStageProgress(d)
     : { done: 0, total: 3, pct: 0 };
 
-  /* حالة الوظيفة اليومية معزولة للمادة المختارة */
   var hwStore = (d.os && d.os.autoHomework) || {};
   var hwKey = dk + ':' + (typeof jmtNormSubj === 'function' ? jmtNormSubj(activeSubj) : activeSubj);
   var hwToday = activeSubj ? hwStore[hwKey] : null;
   var hwGraded = !!(hwToday && hwToday.status === 'graded' && hwToday.score != null);
   var hwBadge = hwGraded ? (hwToday.score + '/10') : 'بانتظار الحل';
 
-  /* عدد نقاط ملخّص ليلة الامتحان للمادة المختارة */
   var csCount = 0;
   if (activeSubj && typeof AutopilotOS !== 'undefined' && AutopilotOS.buildLivingCheatSheet) {
     try {
@@ -359,14 +398,12 @@ function vHome() {
     } catch (e) {}
   }
 
-  /* حالة تحليل الدورات السابقة للمادة المختارة */
   var dnaEntry = null;
   if (activeSubj && d.os && d.os.professorDna) {
     Object.keys(d.os.professorDna).forEach(function (k) { if (!dnaEntry && sameSubj(k, activeSubj)) dnaEntry = d.os.professorDna[k]; });
   }
-  var dnaBadge = dnaEntry ? 'مُحلّل' : 'أضف دورة سابقة';
+  var dnaBadge = dnaEntry ? 'مُحلّل' : '+ أضف دورة سابقة';
 
-  /* أقرب امتحان للمادة المختارة */
   var nextEx = d.exams.filter(function (ex) {
     return isUpcoming(ex) && (!activeSubj || sameSubj(ex.subject, activeSubj));
   }).sort(function (a, b) { return examTs(a) - examTs(b); })[0];
@@ -380,25 +417,21 @@ function vHome() {
     examSlotSub = esc(nextEx.subject || nextEx.kind || 'امتحان');
   }
 
-  var initialLetter = esc((u.name || 'ط').trim().charAt(0));
+  var goalPct = Math.max(0, Math.min(100, Math.round(srProg.pct || 0)));
   var hudTop =
     '<div class="hud-top-bar">' +
       '<div class="hud-user">' +
-        '<span class="hud-avatar" aria-hidden="true">' + initialLetter + '</span>' +
-        '<div class="hud-user-txt"><b>' + esc(u.name.split(' ')[0]) + '</b><small>المستوى ' + xpLevel(d.xp) + '</small></div>' +
+        '<span class="hud-avatar-3d" aria-hidden="true">' + _home3d('avatar-student', 52, true) + '</span>' +
+        '<div class="hud-user-meta">' +
+          '<div class="hud-user-line"><b>' + esc(u.name.split(' ')[0]) + '</b><small>· المستوى ' + xpLevel(d.xp) + '</small></div>' +
+          '<span class="hud-streak-pill" title="سلسلة الأيام">' + _home3d('streak-star', 18, true) + '<span>' + sk + '</span></span>' +
+        '</div>' +
       '</div>' +
-      '<div class="hud-prog-wrap" aria-label="تقدّم جلسة اليوم">' +
-        '<div class="hud-prog-lbl"><span>اليوم</span><b dir="ltr">' + srProg.done + '/' + srProg.total + '</b></div>' +
-        '<div class="hud-prog-track"><i style="width:' + srProg.pct + '%"></i></div>' +
-      '</div>' +
-      '<div class="hud-top-right">' +
-        '<span class="hud-streak" title="سلسلة الأيام">' + _portalSvg('streak') + '<b>' + sk + '</b></span>' +
-        (!hwGraded ? '<span class="hud-pulse-dot" title="وظيفة يومية بانتظار الحل"></span>' : '') +
-        '<button type="button" class="hud-ready-btn" onclick="openReadinessShowcase(decodeURIComponent(\'' + encSubj + '\'))" aria-label="تقرير الجاهزية">' + _portalSvg('gauge') + '</button>' +
-      '</div>' +
+      '<button type="button" class="hud-ring-btn" onclick="openReadinessShowcase(decodeURIComponent(\'' + encSubj + '\'))" aria-label="تقرير الجاهزية وتقدّم اليوم">' +
+        _homeGoalRing(srProg.done, srProg.total) +
+      '</button>' +
     '</div>';
 
-  /* شريط اختيار المادة الإلزامي — يقفل جلسة اليوم وجميع البوابات الـ 5 على مادة واحدة */
   var subjBarHtml = allSubjs.length
     ? '<div class="hud-subj-bar" role="tablist" aria-label="اختر المادة الدراسية">' +
         allSubjs.map(function (s) {
@@ -411,43 +444,57 @@ function vHome() {
   var portalsGrid =
     '<div class="hud-portals" aria-label="بوابات الدراسة الذكية">' +
       '<button type="button" class="hud-portal p-sapphire" onclick="openDailyHomeworkModal(decodeURIComponent(\'' + encSubj + '\'))">' +
-        '<span class="hud-p-ic">' + _portalSvg('hw') + '</span>' +
+        '<span class="hud-p-ic">' + _home3d('portal-homework', 40, true) + '</span>' +
         '<span class="hud-p-badge">' + esc(hwBadge) + '</span>' +
         '<b>الوظيفة اليومية</b>' +
       '</button>' +
       '<button type="button" class="hud-portal p-violet" onclick="openTimedExamSimulator(decodeURIComponent(\'' + encSubj + '\'))">' +
-        '<span class="hud-p-ic">' + _portalSvg('exam') + '</span>' +
+        '<span class="hud-p-ic">' + _home3d('portal-timed-exam', 40, true) + '</span>' +
         '<span class="hud-p-badge">تحدّي الوقت</span>' +
         '<b>محاكاة الامتحان المؤقّت</b>' +
       '</button>' +
       '<button type="button" class="hud-portal p-obsidian" onclick="openLivingCheatSheet(decodeURIComponent(\'' + encSubj + '\'))">' +
-        '<span class="hud-p-ic">' + _portalSvg('summary') + '</span>' +
+        '<span class="hud-p-ic">' + _home3d('portal-cheatsheet', 40, true) + '</span>' +
         '<span class="hud-p-badge">' + _hudArCount(csCount, 'نقطة واحدة', 'نقطتان', 'نقاط', 'نقطة') + '</span>' +
         '<b>ملخّص ليلة الامتحان</b>' +
       '</button>' +
       '<button type="button" class="hud-portal p-teal" onclick="openTeachBackModal(decodeURIComponent(\'' + encSubj + '\'))">' +
-        '<span class="hud-p-ic">' + _portalSvg('teach') + '</span>' +
+        '<span class="hud-p-ic">' + _home3d('portal-teachback', 40, true) + '</span>' +
         '<span class="hud-p-badge">تثبيت الفهم</span>' +
         '<b>اشرح الفكرة بأسلوبك</b>' +
       '</button>' +
       '<button type="button" class="hud-portal p-amber span-2" onclick="openPastExamsModal(decodeURIComponent(\'' + encSubj + '\'))">' +
-        '<span class="hud-p-ic">' + _portalSvg('past') + '</span>' +
+        '<span class="hud-p-ic">' + _home3d('portal-past-exams', 42, true) + '</span>' +
         '<div class="hud-p-wide-txt"><b>تحليل الدورات السابقة</b><small>استخلاص أنماط الأسئلة والمواضيع المتكررة</small></div>' +
         '<span class="hud-p-badge">' + esc(dnaBadge) + '</span>' +
       '</button>' +
     '</div>';
 
   var slotsHtml =
-    '<div class="hud-slots">' +
-      '<button type="button" class="hud-slot" onclick="openDailyHomeworkModal(decodeURIComponent(\'' + encSubj + '\'))">' +
-        '<small>تسليم الوظيفة</small><b id="hud-hw-cd">' + _hwCountdownText() + '</b>' +
-      '</button>' +
-      '<button type="button" class="hud-slot" onclick="go(\'lec\')">' +
-        '<small>أقرب امتحان</small><b>' + examSlotVal + '</b><span class="hud-slot-sub">' + examSlotSub + '</span>' +
-      '</button>' +
-      '<button type="button" class="hud-slot" onclick="openTool(\'cards\')">' +
-        '<small>بطاقات المراجعة</small><b>' + _hudArCount(subjDue, 'بطاقة واحدة', 'بطاقتان', 'بطاقات', 'بطاقة') + '</b>' +
-      '</button>' +
+    '<div class="hud-slots-card">' +
+      '<div class="hud-slots">' +
+        '<button type="button" class="hud-slot" onclick="openDailyHomeworkModal(decodeURIComponent(\'' + encSubj + '\'))">' +
+          _home3d('slot-deadline', 32) +
+          '<small>تسليم الوظيفة</small><b id="hud-hw-cd">' + _hwCountdownText() + '</b>' +
+        '</button>' +
+        '<button type="button" class="hud-slot" onclick="go(\'lec\')">' +
+          _home3d('slot-next-exam', 32) +
+          '<small>أقرب امتحان</small><b>' + examSlotVal + '</b><span class="hud-slot-sub">' + examSlotSub + '</span>' +
+        '</button>' +
+        '<button type="button" class="hud-slot" onclick="openTool(\'cards\')">' +
+          _home3d('slot-flashcards', 32) +
+          '<small>بطاقات المراجعة</small><b>' + _hudArCount(subjDue, 'بطاقة واحدة', 'بطاقتان', 'بطاقات', 'بطاقة') + '</b>' +
+        '</button>' +
+      '</div>' +
+      '<div class="hud-goal-wrap">' +
+        '<div class="hud-goal-hd"><b>الهدف اليومي</b><span dir="ltr">' + goalPct + '%</span></div>' +
+        '<div class="hud-goal-track">' +
+          '<div class="hud-goal-fill" style="width:' + goalPct + '%"></div>' +
+          '<i class="hud-goal-node' + (srProg.done >= 1 ? ' on' : '') + '" style="left:33%"></i>' +
+          '<i class="hud-goal-node' + (srProg.done >= 2 ? ' on' : '') + '" style="left:66%"></i>' +
+          '<i class="hud-goal-node' + (srProg.done >= 3 ? ' on' : '') + '" style="left:96%"></i>' +
+        '</div>' +
+      '</div>' +
     '</div>';
 
   var attWarnHtml = (function () {

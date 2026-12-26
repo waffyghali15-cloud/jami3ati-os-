@@ -464,7 +464,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v88'") && sw.includes('./css/fx.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js') && sw.includes('./js/services/cognitive-engine.js') && sw.includes('./js/services/autopilot-os.js') && sw.includes('./js/services/mentor-ai.js') && sw.includes('./js/tools/stress-arena.js') && sw.includes('./js/tools/study-runner.js'), 'SW v87 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v89'") && sw.includes('./css/fx.css') && sw.includes('./css/theme-royal.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js') && sw.includes('./js/services/cognitive-engine.js') && sw.includes('./js/services/autopilot-os.js') && sw.includes('./js/services/mentor-ai.js') && sw.includes('./js/tools/stress-arena.js') && sw.includes('./js/tools/study-runner.js'), 'SW v89 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -952,7 +952,7 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   assert(fs.readFileSync(path.join(root, 'js/views/chats.js'), 'utf8').includes('fxSpin'), 'chats.js missing circular AI indicator');
   const setSrcV78 = fs.readFileSync(path.join(root, 'js/views/settings.js'), 'utf8');
   assert(setSrcV78.includes("ldShow('توليد عيّنة الصوت'") && setSrcV78.includes("ldShow('المزامنة السحابية'"), 'settings.js missing live loader wraps');
-  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v88'"), 'config.js APP_VERSION must be v88');
+  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v89'"), 'config.js APP_VERSION must be v89');
 }
 
 // 4y. v79 Book Reader Deep Overhaul unit checks
@@ -1668,7 +1668,7 @@ await (async () => {
   const missingPrecache = localScripts.concat(['./js/workers/os-worker.js']).filter((s) => !sw.includes(`'${s}'`) && !sw.includes(`"${s}"`));
   chkB4(missingPrecache.length === 0, `SW missing precached scripts: ${missingPrecache.join(', ')}`);
   chkB4(OSKernel.APP_PROTOCOL_VERSION === OSWorker.APP_PROTOCOL_VERSION && OSKernel.APP_PROTOCOL_VERSION === 1, 'Protocol version mismatch between kernel & worker');
-  chkB4(sw.includes("CACHE_NAME = 'jami3ati-v88'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v88'"), 'v88 / jami3ati-v88 version mismatch');
+  chkB4(sw.includes("CACHE_NAME = 'jami3ati-v89'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v89'"), 'v89 / jami3ati-v89 version mismatch');
   chkB4(html.indexOf('./js/services/autopilot-os.js') < html.indexOf('./js/services/mentor-ai.js') && html.indexOf('./js/services/llm.js') < html.indexOf('./js/services/mentor-ai.js'), 'mentor-ai.js load order invalid');
 
   console.log(`PASS 5f: V10 Batch-4 Mentor AI, Timed Exam & Final Parity Suite (${passedB4}/${passedB4} assertions passed, 0 failed)`);
@@ -1753,11 +1753,11 @@ await (async () => {
     for (const w of bannedB5) chkB5(!clean.includes(w), `Banned/jargon phrase "${w}" found in ${fn}`);
   }
 
-  // (4) v87 / jami3ati-v87 parity + study-runner.js load order + SW update banner in app.js
+  // (4) v89 / jami3ati-v89 parity + study-runner.js load order + SW update banner in app.js
   chkB5(html.includes('./js/tools/study-runner.js') && sw.includes('./js/tools/study-runner.js'), 'study-runner.js missing from index.html or sw.js');
   chkB5(html.indexOf('./js/tools/study-runner.js') < html.indexOf('./js/views/home.js'), 'study-runner.js must load before home.js');
   chkB5(fs.readFileSync(path.join(root, 'js/app.js'), 'utf8').includes('jmt-sw-banner') && fs.readFileSync(path.join(root, 'js/app.js'), 'utf8').includes('تحديث متاح الآن'), 'app.js missing visible SW update banner');
-  chkB5(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v88'") && sw.includes("CACHE_NAME = 'jami3ati-v88'"), 'v88 / jami3ati-v88 parity mismatch');
+  chkB5(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v89'") && sw.includes("CACHE_NAME = 'jami3ati-v89'"), 'v89 / jami3ati-v89 parity mismatch');
 
   console.log(`PASS 5g: V10 Batch-5 Tactile HUD & StudyRunner Suite (${passedB5}/${passedB5} assertions passed, 0 failed)`);
 }
@@ -1823,7 +1823,7 @@ await (async () => {
   const tbNamed = Mentor.buildTeachBackChecklist('ينخفض ضغط المائع المثالي كلما زادت سرعته الأفقية وفق معادلة برنولي.', { subject: 'الفيزياء', conceptTitle: 'معادلة برنولي للسوائل المثالية', requireExplicit: true });
   chkB6(!tbNamed.requiresConcept && tbNamed.subject === 'الفيزياء' && tbNamed.conceptTitle === 'معادلة برنولي للسوائل المثالية' && tbNamed.prompt.includes('معادلة برنولي للسوائل المثالية'), 'Named Teach-Back must include subject & conceptTitle in prompt');
 
-  // (6) Academic Paper Sheet & v88/jami3ati-v88 parity + no legacy duplicate card in home.js
+  // (6) Academic Paper Sheet & v89/jami3ati-v89 parity + no legacy duplicate card in home.js
   const fxAll = fs.readFileSync(path.join(root, 'css/fx.css'), 'utf8');
   const homeAll = fs.readFileSync(path.join(root, 'js/views/home.js'), 'utf8');
   const mentorAll = fs.readFileSync(path.join(root, 'js/services/mentor-ai.js'), 'utf8');
@@ -1832,7 +1832,7 @@ await (async () => {
   chkB6(fxAll.includes('.jmt-paper-sheet') && fxAll.includes('#FAF8F3') && fxAll.includes('.jmt-paper-night') && fxAll.includes('.jmt-cs-scroll'), 'Missing Academic Paper Sheet CSS tokens');
   chkB6(!homeAll.includes('home-col-side') && !homeAll.includes('هدف اليوم · المستوى') && homeAll.includes('hud-subj-bar'), 'home.js must drop duplicate legacy side card & include subject selector');
   chkB6(mentorAll.includes('jmt-paper-opt') && arenaAll.includes('jmt-paper-opt') && srAll.includes('jmt-paper-opt'), 'Paper MCQ UI missing from mentor/arena/study-runner');
-  chkB6(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v88'") && sw.includes("CACHE_NAME = 'jami3ati-v88'"), 'v88 / jami3ati-v88 parity mismatch');
+  chkB6(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v89'") && sw.includes("CACHE_NAME = 'jami3ati-v89'"), 'v89 / jami3ati-v89 parity mismatch');
 
   // Banned UI word guard
   const bannedB6 = ['غرفة حرب', 'إنقاذ', 'طوارئ', 'كاسر تسويف', 'توأم معرفي', 'باريتو', 'قيادة ذاتية', 'أستاذك', 'استنساخ عقل', 'بصمة الدكتور', 'مبارزة'];
@@ -1845,4 +1845,62 @@ await (async () => {
   console.log(`PASS 5h: V10 Batch-6 Subject Isolation, OCR Filter & Paper UI Suite (${passedB6}/${passedB6} assertions passed, 0 failed)`);
 }
 
-console.log('PASS 4: All runtime regression, v57–v88, V10 Batch-1..6 Chaos/Fuzz tests OK!');
+// 5i. V89 Royal Dark Emerald & Champagne Gold Theme + 44 3D WebP Icons Parity Suite
+{
+  let passedV89 = 0;
+  const chk89 = (cond, msg) => { assert(cond, msg); passedV89++; };
+
+  const themeCssPath = path.join(root, 'css/theme-royal.css');
+  chk89(fs.existsSync(themeCssPath), 'css/theme-royal.css missing');
+  const themeCss = fs.readFileSync(themeCssPath, 'utf8');
+  chk89(themeCss.includes('#061114') && themeCss.includes('#e5c168') && themeCss.includes('#25b889') && themeCss.includes('.jmt-back-btn') && themeCss.includes('#FAF8F3'), 'theme-royal.css missing core Dark Emerald & Gold tokens or ivory paper protection');
+
+  // theme-royal.css must load AFTER fx.css and be precached in sw.js
+  chk89(html.includes('./css/theme-royal.css') && html.indexOf('./css/fx.css') < html.indexOf('./css/theme-royal.css'), 'theme-royal.css must be linked after fx.css in index.html');
+  chk89(sw.includes('./css/theme-royal.css'), 'sw.js missing css/theme-royal.css precache');
+  chk89(html.includes('data-theme="dark"'), 'index.html default data-theme must be dark');
+
+  // All 44 assets/icons/3d/*.webp must exist, be precached in sw.js, and registered in ui-art.js
+  const iconDir = path.join(root, 'assets/icons/3d');
+  const diskIcons = fs.readdirSync(iconDir).filter((f) => f.endsWith('.webp')).sort();
+  chk89(diskIcons.length === 44, `Expected 44 3D WebP icons, found ${diskIcons.length}`);
+  const uiArtSrc = fs.readFileSync(path.join(root, 'js/core/ui-art.js'), 'utf8');
+  for (const file of diskIcons) {
+    const base = file.replace(/\.webp$/, '');
+    chk89(sw.includes(`./assets/icons/3d/${file}`), `sw.js missing precache for ${file}`);
+    chk89(uiArtSrc.includes(`'${base}'`), `ui-art.js missing OS_ICON_NAMES entry for ${base}`);
+  }
+
+  // Test renderOsIcon, resolveSubjectIcon, uiBackBtnHtml in VM
+  vm.runInContext(uiArtSrc, ctx);
+  const wArt = ctx.window || ctx;
+  chk89(wArt.OS_ICON_NAMES.length === 44, 'ui-art.js OS_ICON_NAMES count must be 44');
+  chk89(wArt.resolveSubjectIcon('فيزياء حديثة') === 'subj-physics', 'resolveSubjectIcon(physics)');
+  chk89(wArt.resolveSubjectIcon('كيمياء عضوية') === 'subj-chemistry', 'resolveSubjectIcon(chemistry)');
+  chk89(wArt.resolveSubjectIcon('التفاضل والتكامل') === 'subj-math', 'resolveSubjectIcon(math)');
+  chk89(wArt.resolveSubjectIcon('الأدب العربي') === 'subj-arabic', 'resolveSubjectIcon(arabic)');
+  chk89(wArt.resolveSubjectIcon('English Grammar') === 'subj-language', 'resolveSubjectIcon(language)');
+  chk89(wArt.resolveSubjectIcon('خوارزميات البرمجة') === 'subj-cs', 'resolveSubjectIcon(cs)');
+  chk89(wArt.resolveSubjectIcon('اقتصاد كلي') === 'subj-economy', 'resolveSubjectIcon(economy)');
+  chk89(wArt.resolveSubjectIcon('علم الأحياء') === 'subj-science', 'resolveSubjectIcon(science)');
+  chk89(wArt.resolveSubjectIcon('مادة غير معروفة') === 'subj-general', 'resolveSubjectIcon(fallback)');
+  const icoHtml = wArt.renderOsIcon('portal-homework', { size: 'lg' });
+  chk89(icoHtml.includes('./assets/icons/3d/portal-homework.webp') && icoHtml.includes('onerror=') && icoHtml.includes('loading="lazy"'), 'renderOsIcon markup invalid');
+  const backHtml = wArt.uiBackBtnHtml('forceCloseOv()', 'رجوع');
+  chk89(backHtml.includes('jmt-back-btn') && backHtml.includes('jmt-back-arr') && backHtml.includes('رجوع'), 'uiBackBtnHtml markup invalid');
+
+  // lectures.js emoji-free & unified class check
+  const lecSrc = fs.readFileSync(path.join(root, 'js/views/lectures.js'), 'utf8');
+  chk89(!/[📕📄🗑📂📷🖼️💾📸🔍⬇️📖🏛️🎧🗺️✨🔤📋💬🎯📝📎⚡🔥⭐📌🔊❌✅]/.test(lecSrc), 'lectures.js must not contain legacy raw emojis');
+  chk89(lecSrc.includes('lec-study-bar') && lecSrc.includes('lec-src-grid') && lecSrc.includes('_lecBack'), 'lectures.js missing unified v89 UI helpers');
+
+  // router.js uses 3D nav icons and brand-logo
+  const rtrSrc = fs.readFileSync(path.join(root, 'js/core/router.js'), 'utf8');
+  chk89(rtrSrc.includes('NAV_OS_ICONS') && rtrSrc.includes('brand-logo') && rtrSrc.includes('nav-today') && rtrSrc.includes('nav-profile'), 'router.js missing 3D nav icons');
+
+  chk89(sw.includes("CACHE_NAME = 'jami3ati-v89'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v89'"), 'v89 parity mismatch');
+
+  console.log(`PASS 5i: V89 Royal Emerald & Gold Theme + 44 3D Icons Parity Suite (${passedV89}/${passedV89} assertions passed, 0 failed)`);
+}
+
+console.log('PASS 4: All runtime regression, v57–v89, V10 Batch-1..6 + V89 Royal Theme Chaos/Fuzz tests OK!');

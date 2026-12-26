@@ -337,7 +337,7 @@ async function handleRestoreFile(file) {
     var inc = meta.data;
     var pdfCount = (meta.pdfs || []).length || Object.keys(pdfFiles).length;
     openOv(
-      '<div class="ov-head"><button type="button" class="x-btn danger" onclick="_pendingBackup=null;forceCloseOv()">✕ خروج</button><b>معاينة الاستعادة</b></div>' +
+      '<div class="ov-head">' + (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('_pendingBackup=null;forceCloseOv()', 'رجوع') : '<button type="button" class="jmt-back-btn" onclick="_pendingBackup=null;forceCloseOv()">رجوع</button>') + '<b>معاينة الاستعادة</b></div>' +
       '<div class="ov-body">' +
         '<div class="box" style="margin-bottom:12px"><small>نسخة صادرة بتاريخ: <b>' + esc(fmtDate(meta.exportedAt || Date.now())) + '</b> · الإصدار ' + esc(meta.version || '') + '</small></div>' +
         '<div class="ch-kpis">' +

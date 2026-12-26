@@ -656,7 +656,7 @@ function finishQuiz() {
 
   setTopbar(
     'نتيجة الاختبار',
-    '<button type="button" class="tb-btn" onclick="render()">← رجوع</button>',
+    (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('render()', 'رجوع') : '<button type="button" class="jmt-back-btn" onclick="render()">رجوع</button>'),
     '<button type="button" class="tb-btn danger" onclick="go(\'home\')">خروج</button>'
   );
   $('view').innerHTML =

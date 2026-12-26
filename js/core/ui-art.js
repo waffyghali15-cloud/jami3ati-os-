@@ -15,6 +15,85 @@
     return '<svg class="ui-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
   };
 
+  /* زر رجوع ملكي موحّد (RTL Arrow points right) */
+  window.uiBackArrowSvg = function (size) {
+    var sz = size || 16;
+    return '<svg class="jmt-back-arr" viewBox="0 0 24 24" width="' + sz + '" height="' + sz + '" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>';
+  };
+
+  window.uiBackBtnHtml = function (onclickJs, label, extraCls, ariaLabel) {
+    var lbl = label == null ? 'رجوع' : String(label);
+    var cls = 'jmt-back-btn' + (extraCls ? ' ' + extraCls : '');
+    var al = ariaLabel || lbl;
+    return '<button type="button" class="' + cls + '" onclick="' + onclickJs + '" aria-label="' + _esc(al) + '">' +
+      window.uiBackArrowSvg(16) + (lbl ? '<span>' + _esc(lbl) + '</span>' : '') +
+    '</button>';
+  };
+
+  /* حزمة الأيقونات ثلاثية الأبعاد الشفافة (44 ملف WebP في assets/icons/3d/) */
+  var OS_ICON_NAMES = [
+    'avatar-student', 'brand-logo',
+    'lec-camera', 'lec-folder', 'lec-note',
+    'lib-audio', 'lib-bookmark', 'lib-pdf',
+    'nav-assistant', 'nav-library', 'nav-profile', 'nav-subjects', 'nav-today', 'nav-tools',
+    'portal-cheatsheet', 'portal-homework', 'portal-past-exams', 'portal-teachback', 'portal-timed-exam',
+    'set-api-key', 'set-sync', 'set-theme',
+    'slot-deadline', 'slot-flashcards', 'slot-next-exam',
+    'stat-rest', 'stat-target', 'stat-trophy', 'streak-star',
+    'subj-arabic', 'subj-chemistry', 'subj-cs', 'subj-economy', 'subj-general', 'subj-language', 'subj-math', 'subj-physics', 'subj-science',
+    'tool-backup', 'tool-errors', 'tool-gpa', 'tool-pomodoro', 'tool-quiz', 'tool-schedule'
+  ];
+  var OS_ICON_SET = {};
+  OS_ICON_NAMES.forEach(function (n) { OS_ICON_SET[n] = 1; });
+
+  var OS_ICON_SIZES = { sm: 20, md: 28, lg: 40, xl: 52 };
+  var OS_FALLBACK_MAP = {
+    'avatar-student': 'profile', 'brand-logo': 'assistant',
+    'lec-camera': 'pdf', 'lec-folder': 'subjects', 'lec-note': 'hw',
+    'lib-audio': 'headphones', 'lib-bookmark': 'refs', 'lib-pdf': 'pdf',
+    'nav-assistant': 'assistant', 'nav-library': 'refs', 'nav-profile': 'profile',
+    'nav-subjects': 'subjects', 'nav-today': 'home', 'nav-tools': 'tools',
+    'portal-cheatsheet': 'refs', 'portal-homework': 'hw', 'portal-past-exams': 'compare',
+    'portal-teachback': 'feynman', 'portal-timed-exam': 'timer',
+    'set-api-key': 'key', 'set-sync': 'cloud', 'set-theme': 'moon',
+    'slot-deadline': 'timer', 'slot-flashcards': 'cards', 'slot-next-exam': 'schedule',
+    'stat-rest': 'moon', 'stat-target': 'compass', 'stat-trophy': 'prog', 'streak-star': 'prog',
+    'subj-arabic': 'refs', 'subj-chemistry': 'tests', 'subj-cs': 'tools',
+    'subj-economy': 'compare', 'subj-general': 'subjects', 'subj-language': 'oral',
+    'subj-math': 'calc', 'subj-physics': 'compass', 'subj-science': 'tests',
+    'tool-backup': 'archive', 'tool-errors': 'errors', 'tool-gpa': 'gpa',
+    'tool-pomodoro': 'timer', 'tool-quiz': 'tests', 'tool-schedule': 'schedule'
+  };
+
+  window.OS_ICON_NAMES = OS_ICON_NAMES;
+
+  window.resolveSubjectIcon = function (subjectName) {
+    var s = String(subjectName || '').toLowerCase();
+    if (/فيزي|physic|ميكانيك|كهرب|دارات|ضوء|بصر|موج|كهرومغناطيس|كمي|ثرمو|حرار|مائع|موائع/.test(s)) return 'subj-physics';
+    if (/كيمي|chem|عضوي|لاعضوي|تحليلي|تفاعل|جزيئ|ذرة|محاليل/.test(s)) return 'subj-chemistry';
+    if (/رياض|math|تفاضل|تكامل|جبر|هندس|احصاء|إحصاء|stat|calcul|تحليل رياضي|احتمال|معادلات تفاضلية/.test(s)) return 'subj-math';
+    if (/عربي|ادب|أدب|شعر|بلاغ|نحو|صرف|قرآن|اسلام|إسلام|فقه|تاريخ|جغراف|arab|lit/.test(s)) return 'subj-arabic';
+    if (/لغ|انجليز|إنجليز|فرنسي|ألماني|الماني|اسبان|إسبان|ترك|ترجم|english|french|german|lang/.test(s)) return 'subj-language';
+    if (/برمج|حاسب|حاسوب|معلوماتي|خوارزم|ذكاء اصطناعي|شبكات|قواعد بيانات|ويب|كود|هندسة برمج|cs|code|comput|program|data|ai/.test(s)) return 'subj-cs';
+    if (/اقتصاد|محاسب|إدار|ادار|مال|تسويق|قانون|حقوق|سياس|مشاريع|econ|account|market|law|fin/.test(s)) return 'subj-economy';
+    if (/احياء|أحياء|علم حياة|جيولوج|ارض|أرض|طب|تشريح|صيدل|تمريض|جراح|وراث|بيئ|زراع|فلك|bio|geo|med|anat|pharm|earth|science|علوم/.test(s)) return 'subj-science';
+    return 'subj-general';
+  };
+
+  window.renderOsIcon = function (name, opts) {
+    var o = (opts && typeof opts === 'object') ? opts : {};
+    var key = OS_ICON_SET[name] ? name : 'subj-general';
+    var szRaw = o.size || 'md';
+    var px = typeof szRaw === 'number' ? szRaw : (OS_ICON_SIZES[szRaw] || 28);
+    var szCls = typeof szRaw === 'string' && OS_ICON_SIZES[szRaw] ? (' os-ico-' + szRaw) : '';
+    var cls = 'os-ico' + szCls + (o.cls ? (' ' + o.cls) : '');
+    var alt = o.alt != null ? String(o.alt) : '';
+    var load = o.eager ? 'eager' : 'lazy';
+    var fbKey = o.fallback || OS_FALLBACK_MAP[key] || 'subjects';
+    var onErr = "if(!this.dataset.fb){this.dataset.fb='1';var d=document.createElement('span');d.className='os-ico-fb';d.style.width='" + px + "px';d.style.height='" + px + "px';d.innerHTML=(typeof uiIcon==='function'?uiIcon('" + fbKey + "'," + Math.round(px * 0.72) + "):'');this.replaceWith(d);}";
+    return '<img class="' + _esc(cls) + '" src="./assets/icons/3d/' + _esc(key) + '.webp" width="' + px + '" height="' + px + '" style="width:' + px + 'px;height:' + px + 'px" alt="' + _esc(alt) + '" loading="' + load + '" decoding="async" draggable="false" onerror="' + _esc(onErr) + '">';
+  };
+
   /* أيقونة خطّية موحّدة */
   window.uiIconSvg = function (paths, size) {
     var sz = size || 18;

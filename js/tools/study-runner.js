@@ -425,7 +425,7 @@
 
       if (typeof openOv === 'function') {
         openOv(
-          '<div class="ov-head"><button type="button" class="x-btn" onclick="forceCloseOv()">← رجوع</button><b>' + titleTxt + '</b></div>' +
+          '<div class="ov-head">' + (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('forceCloseOv()', 'رجوع') : '<button type="button" class="jmt-back-btn x-btn" onclick="forceCloseOv()">رجوع</button>') + '<b>' + titleTxt + '</b></div>' +
           '<div class="ov-body sr-showcase-wrap">' +
             '<div class="sr-showcase-card">' +
               '<div class="sr-hero-score"><span>' + _escH(subj || 'الأداء العام') + '</span><b>' + mainVal + '</b>' + deltaHtml +
@@ -458,7 +458,7 @@
       var stepCls = function (idx) { return s.stage === idx ? 'on' : (s.stage > idx ? 'done' : ''); };
       var head =
         '<div class="ov-head">' +
-          '<button type="button" class="x-btn" onclick="srExit()">← خروج</button>' +
+          (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('srExit()', 'خروج') : '<button type="button" class="jmt-back-btn x-btn" onclick="srExit()">خروج</button>') +
           '<b>جلسة اليوم · ' + _escH(s.subject) + '</b>' +
           '<span id="sr-elapsed" class="chip" dir="ltr">' + Math.floor(s.elapsedSec / 60) + ':' + ('0' + (s.elapsedSec % 60)).slice(-2) + '</span>' +
         '</div>';

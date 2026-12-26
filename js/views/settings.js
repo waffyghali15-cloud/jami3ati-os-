@@ -17,7 +17,7 @@ var JMT_SET_TAB = 'general';
 function vSettings() {
   setTopbar(
     'حسابي والإعدادات',
-    '<button type="button" class="tb-btn" onclick="go(\'home\')">← اليوم</button>',
+    (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml("go('home')", 'اليوم') : '<button type="button" class="jmt-back-btn" onclick="go(\'home\')">اليوم</button>'),
     ''
   );
 
@@ -36,12 +36,13 @@ function vSettings() {
       '<button type="button" class="' + (JMT_SET_TAB === 'adv' ? 'on' : '') + '" onclick="JMT_SET_TAB=\'adv\';vSettings()">متقدّم</button>' +
     '</div>';
 
+  var setIco = function (k, sz) { return typeof renderOsIcon === 'function' ? renderOsIcon(k, { size: sz || 24 }) : ''; };
   var body = '';
   if (JMT_SET_TAB === 'ai') {
     var gemKey = jmtGet('JMT_K_gemini');
     body =
       '<div class="card" id="jm-gem-card">' +
-        '<div class="hd" style="margin-bottom:8px"><b style="display:flex;align-items:center;gap:6px">' + uiIcon('key', 18) + 'مفتاح Gemini (المحادثة والأصوات)</b>' +
+        '<div class="hd" style="margin-bottom:8px"><b style="display:flex;align-items:center;gap:8px">' + setIco('set-api-key', 26) + 'مفتاح Gemini (المحادثة والأصوات)</b>' +
           '<span class="chip ' + (gemKey ? 'ok' : 'warn') + '">' + (gemKey ? 'مفعّل' : 'بدون مفتاح') + '</span></div>' +
         '<small>' + (gemKey ? 'المفتاح محفوظ محلياً على جهازك — ينتهي بـ ••••' + esc(gemKey.slice(-4)) : 'الصق مفتاح Google AI Studio لتفعيل أصوات Gemini الحديثة والنموذج الذكي (يُحفظ محلياً فقط).') + '</small>' +
         '<div class="row" style="margin:9px 0 8px;gap:6px;align-items:center">' +
@@ -60,7 +61,7 @@ function vSettings() {
         '</div>' +
       '</div>' +
       '<div class="card">' +
-        '<div class="hd" style="margin-bottom:8px"><b>الذكاء الاصطناعي (Groq)</b>' +
+        '<div class="hd" style="margin-bottom:8px"><b style="display:flex;align-items:center;gap:8px">' + setIco('nav-assistant', 24) + 'الذكاء الاصطناعي (Groq)</b>' +
           '<span class="chip ' + (key ? 'ok' : 'warn') + '">' + (key ? 'مفعّل' : 'بدون مفتاح') + '</span></div>' +
         '<small>' + (key ? 'المفتاح محفوظ محلياً — ينتهي بـ ••••' + esc(key.slice(-4)) : 'لم يُحفظ مفتاح بعد (يُحفظ محلياً فقط)') + '</small>' +
         '<div class="row" style="margin:8px 0;gap:6px;align-items:center">' +
@@ -85,7 +86,7 @@ function vSettings() {
   } else if (JMT_SET_TAB === 'adv') {
     body =
       '<div class="card">' +
-        '<div class="hd" style="margin-bottom:6px"><b>Supabase</b><span class="chip ' + (sbOn ? 'info' : 'ok') + '">' + (sbOn ? 'مخصّص' : 'الافتراضي') + '</span></div>' +
+        '<div class="hd" style="margin-bottom:6px"><b style="display:flex;align-items:center;gap:8px">' + setIco('set-sync', 26) + 'Supabase</b><span class="chip ' + (sbOn ? 'info' : 'ok') + '">' + (sbOn ? 'مخصّص' : 'الافتراضي') + '</span></div>' +
         '<input id="jm-sbu" class="in" type="text" dir="ltr" placeholder="https://xxxx.supabase.co" value="' + esc(jmtGet(JMT_KEYS.sbUrl)) + '" style="margin:8px 0">' +
         '<input id="jm-sbk" class="in" type="password" dir="ltr" autocomplete="off" placeholder="' + (sbOn ? 'اتركه فارغاً للإبقاء على المفتاح' : 'anon / publishable key') + '" style="margin-bottom:10px">' +
         '<div class="row">' +
@@ -104,7 +105,7 @@ function vSettings() {
         '<img src="./assets/art/portal-profile.jpg" alt="" decoding="async" onerror="this.style.display=\'none\'">' +
         '<div class="ui-portal-scrim">' +
           '<div class="ui-profile-top">' +
-            uiAvatar(u.name, 54) +
+            (typeof renderOsIcon === 'function' ? renderOsIcon('avatar-student', { size: 54, eager: true }) : uiAvatar(u.name, 54)) +
             '<div class="grow">' +
               '<span class="ui-portal-eyebrow">' + (u.localOnly ? 'حساب محلي' : 'حساب سحابي') + '</span>' +
               '<h1>' + esc(u.name) + '</h1>' +
@@ -122,8 +123,8 @@ function vSettings() {
         '<div><b>' + d.myQuestions.length + '</b>سؤال</div>' +
       '</div>' +
       '<div class="card">' +
-        '<b style="display:flex;align-items:center;gap:7px;margin-bottom:10px">' + uiIcon(theme === 'dark' ? 'moon' : 'sun', 18) + 'المظهر والأجواء</b>' +
-        '<div class="set" style="margin-bottom:12px"><span class="grow">الوضع الداكن<small>مرصد منتصف الليل المريح للعين</small></span>' +
+        '<b style="display:flex;align-items:center;gap:8px;margin-bottom:10px">' + setIco('set-theme', 26) + 'المظهر والأجواء</b>' +
+        '<div class="set" style="margin-bottom:12px"><span class="grow">الوضع الداكن<small>الزمرد الملكي والذهب الهادئ</small></span>' +
           '<label class="switch"><input type="checkbox" ' + (theme === 'dark' ? 'checked' : '') + ' onchange="toggleTheme()"><span class="sw"></span></label></div>' +
         '<small style="display:block;margin-bottom:8px">سمة الألوان والرصيف العائم</small>' +
         '<div class="row-wrap">' + JMT_BGS.map(function (b) {
@@ -131,7 +132,7 @@ function vSettings() {
         }).join('') + '</div>' +
       '</div>' +
       '<div class="card">' +
-        '<b style="display:flex;align-items:center;gap:7px;margin-bottom:4px">' + uiIcon('archive', 18) + 'النسخ الاحتياطي والاستعادة</b>' +
+        '<b style="display:flex;align-items:center;gap:8px;margin-bottom:4px">' + setIco('tool-backup', 26) + 'النسخ الاحتياطي والاستعادة</b>' +
         '<small style="display:block;margin-bottom:10px">احفظ كل محاضراتك وبطاقاتك وأخطائك وملفات PDF في ملف واحد دون إنترنت.</small>' +
         '<button type="button" class="btn" style="margin-bottom:8px" onclick="exportFullBackupZip()">' + uiIcon('download', 16) + 'تصدير نسخة كاملة مع PDF (ZIP)</button>' +
         '<div class="row">' +
@@ -140,7 +141,7 @@ function vSettings() {
         '</div>' +
       '</div>' +
       '<div class="ui-row-group">' +
-        '<button type="button" class="ui-row" onclick="jmtRefreshApp()"><span class="tile-ic">' + uiIcon('refresh', 18) + '</span><span class="grow"><b>تحديث التطبيق</b><small>تفريغ الكاش وجلب آخر نسخة</small></span>' + uiChevronSvg() + '</button>' +
+        '<button type="button" class="ui-row" onclick="jmtRefreshApp()"><span class="tile-ic">' + setIco('set-sync', 24) + '</span><span class="grow"><b>تحديث التطبيق</b><small>تفريغ الكاش وجلب آخر نسخة</small></span>' + uiChevronSvg() + '</button>' +
         '<button type="button" class="ui-row" onclick="requestAppExit()"><span class="tile-ic bronze">' + uiIcon('power', 18) + '</span><span class="grow"><b>إغلاق التطبيق</b><small>الخروج الآمن من الجلسة الحالية</small></span>' + uiChevronSvg() + '</button>' +
         '<button type="button" class="ui-row" onclick="logout()"><span class="tile-ic" style="background:var(--bad-soft);color:var(--bad)">' + uiIcon('logout', 18) + '</span><span class="grow"><b style="color:var(--bad)">تسجيل الخروج</b><small>العودة إلى شاشة الدخول</small></span>' + uiChevronSvg() + '</button>' +
       '</div>';
