@@ -770,7 +770,7 @@ function renderTeacherStage(scrollTargetId) {
 
 async function _tsFetchStage(stage, scrollAnchor, forceRefresh) {
   if (!_tsSession || !_tsFlow) return;
-  if (!forceRefresh && _tsFlow.states[stage] === 'ready') {
+  if (!forceRefresh && (_tsFlow.states[stage] === 'ready' || _tsFlow.states[stage] === 'loading')) {
     renderTeacherStage(scrollAnchor || '');
     return;
   }
@@ -996,6 +996,7 @@ async function tsAskRescue(key, isRetry, chosenOpt) {
   if (!_tsSession || !_tsFlow) return;
   var curId = _tsSession.id;
   var prev = _tsFlow.rescues[key];
+  if (prev && prev.loading) return;
   var nextLv = isRetry && prev ? (prev.level || 1) : Math.min(3, ((prev && prev.level) || 0) + 1);
   _tsFlow.rescues[key] = { loading: true, error: '', level: nextLv, data: prev && prev.data };
 
@@ -1067,6 +1068,7 @@ async function tsSendQuick() {
   var inp = document.getElementById('ts-quick-in');
   var txt = inp ? inp.value.trim() : '';
   if (!txt || !_tsSession || !_tsFlow) return;
+  if (_tsFlow.qaThread.some(function (x) { return x && x.pending; })) return;
   if (inp) inp.value = '';
   var idx = _tsFlow.qaThread.length;
   _tsFlow.qaThread.push({ q: txt, pending: true, reply: null, error: '' });

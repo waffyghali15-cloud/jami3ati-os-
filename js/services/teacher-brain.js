@@ -5,7 +5,7 @@
    - مُجمّع سياق مركّز + استدعاء Gemini 2.5 Flash بـ responseMimeType: application/json
    - آلة البوابات الـ 5 الإجبارية (ambush -> teach -> practice -> defend -> mastered)
      مع تصعيد التوضيح البديل ذي المستويات الـ 3 (rescue 1 -> 2 -> 3 + تسجيل weakPoints)
-   - تقييم الإجابة الصوتية عبر Gemini Multimodal Audio (inlineData base64) بلا speechSynthesis
+   - حوار تدريس وتقييم نصي مباشر عبر Gemini API (نصي 100% — بلا صوت ولا نطق آلي)
    - متوافق مع المتصفح (<script>) وNode.js (module.exports)
    ============================================================================ */
 (function (root) {
@@ -181,7 +181,7 @@
     try {
       if (typeof localStorage !== 'undefined') {
         var u = String(localStorage.getItem('JMT_M_gemini') || '').trim();
-        if (u && /^gemini-/i.test(u)) list.push(u);
+        if (u && /^gemini-/i.test(u) && !/gemini-3\.5-flash-lite|gemini-1\.5-/i.test(u)) list.push(u);
       }
     } catch (e) {}
     ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'].forEach(function (m) {
@@ -596,10 +596,18 @@
       .replace(/\s*```\s*$/i, '')
       .trim();
     if (!s) return null;
-    var tries = [s, _repairJsonText(s)];
+    var tries = [];
     if (root.MathRender && typeof root.MathRender.sanitizeLatexJsonText === 'function') {
-      try { tries.push(root.MathRender.sanitizeLatexJsonText(s)); } catch (e) {}
+      try {
+        var san = root.MathRender.sanitizeLatexJsonText(s);
+        if (san) {
+          tries.push(san);
+          tries.push(_repairJsonText(san));
+        }
+      } catch (e) {}
     }
+    tries.push(s);
+    tries.push(_repairJsonText(s));
     for (var t = 0; t < tries.length; t++) {
       try { return JSON.parse(tries[t]); } catch (e0) {}
     }
@@ -665,7 +673,6 @@
       return { ok: false, offline: true, reason: 'لا يوجد اتصال بالإنترنت.' };
     }
     var apiKey = _getGeminiKey();
-    var hasAudio = Array.isArray(userParts) && userParts.some(function (p) { return p && p.inlineData; });
     var lastReason = '';
 
     if (apiKey) {
@@ -700,6 +707,9 @@
             if (res.status === 401 || res.status === 403) {
               break;
             }
+            if ((res.status === 429 || res.status === 503) && mi < models.length - 1) {
+              await new Promise(function (r) { setTimeout(r, 600); });
+            }
             continue;
           }
           var cand0 = (json.candidates || [])[0] || {};
@@ -720,7 +730,7 @@
       }
     }
 
-    if (!hasAudio && _hasFallbackLlm()) {
+    if (_hasFallbackLlm()) {
       try {
         var userText = Array.isArray(userParts)
           ? userParts.map(function (p) { return (p && p.text) || ''; }).join('\n')
@@ -1020,9 +1030,35 @@
     }
 
     var out = Object.assign({}, res.data, { source: 'gemini', model: res.model });
-    if (stage === 'practice') {
+    if (stage === 'ambush') {
+      var aOpts = Array.isArray(out.options) ? out.options.filter(function (o) { return String(o || '').trim().length > 0; }) : [];
+      if (!String(out.question || '').trim() || aOpts.length < 2) {
+        var afb = localFn();
+        afb.source = 'local';
+        afb.aiError = true;
+        afb.fallbackReason = 'ردّ الذكاء الاصطناعي بسؤال كمين ناقص؛ أعد المحاولة.';
+        return afb;
+      }
+      var aci = Number(out.correctIndex);
+      if (!isFinite(aci) || aci < 0 || aci >= aOpts.length) aci = 0;
+      out.options = aOpts;
+      out.correctIndex = aci;
+    } else if (stage === 'teach') {
+      var hasTeachBody = Boolean(
+        String(out.summary || '').trim() ||
+        (Array.isArray(out.blocks) && out.blocks.length > 0) ||
+        (Array.isArray(out.bullets) && out.bullets.length > 0)
+      );
+      if (!hasTeachBody) {
+        var tfb = localFn();
+        tfb.source = 'local';
+        tfb.aiError = true;
+        tfb.fallbackReason = 'ردّ الذكاء الاصطناعي بشرح فارغ؛ أعد المحاولة.';
+        return tfb;
+      }
+    } else if (stage === 'practice') {
       var validCards = Array.isArray(out.cards) ? out.cards.filter(function (c) {
-        return c && c.question && Array.isArray(c.options) && c.options.length >= 2;
+        return c && String(c.question || '').trim() && Array.isArray(c.options) && c.options.length >= 2;
       }) : [];
       if (validCards.length < 2) {
         var pfb = localFn();
@@ -1036,69 +1072,30 @@
         if (!isFinite(ci) || ci < 0 || ci >= c.options.length) ci = 0;
         return Object.assign({}, c, { correctIndex: ci });
       });
+    } else if (stage === 'rescue') {
+      var hasRescueBody = Boolean(
+        String(out.whyWrong || '').trim() ||
+        String(out.analogy || '').trim() ||
+        String(out.fullSolution || '').trim() ||
+        (Array.isArray(out.steps) && out.steps.length > 0)
+      );
+      if (!hasRescueBody) {
+        var rfb = localFn();
+        rfb.source = 'local';
+        rfb.aiError = true;
+        rfb.fallbackReason = 'ردّ الذكاء الاصطناعي بتوضيح بديل فارغ؛ أعد المحاولة.';
+        return rfb;
+      }
+    } else if (stage === 'defend') {
+      if (!String(out.prompt || '').trim()) {
+        var dfb = localFn();
+        dfb.source = 'local';
+        dfb.aiError = true;
+        dfb.fallbackReason = 'ردّ الذكاء الاصطناعي بسؤال دفاع فارغ؛ أعد المحاولة.';
+        return dfb;
+      }
     }
     return out;
-  }
-
-  /* ---------- 4. تقييم الصوت الحقيقي عبر Gemini Multimodal Audio ---------- */
-  function _blobToBase64(blob) {
-    return new Promise(function (resolve, reject) {
-      if (!blob) { reject(new Error('EMPTY_AUDIO')); return; }
-      if (typeof FileReader !== 'undefined') {
-        var r = new FileReader();
-        r.onloadend = function () {
-          var s = String(r.result || '');
-          var idx = s.indexOf(',');
-          resolve(idx >= 0 ? s.slice(idx + 1) : s);
-        };
-        r.onerror = function () { reject(new Error('READ_FAILED')); };
-        r.readAsDataURL(blob);
-      } else {
-        reject(new Error('NO_FILEREADER'));
-      }
-    });
-  }
-
-  async function evaluateAudioResponse(audioBlob, mimeType, context) {
-    if (!_isOnline()) {
-      return { ok: false, offline: true, reason: 'لا يوجد اتصال بالإنترنت — اكتب إجابتك نصياً بدلاً من الصوت.' };
-    }
-    if (!_getGeminiKey()) {
-      return { ok: false, noKey: true, reason: 'مفتاح Gemini غير مضاف — أضف المفتاح من «حسابي» أو أرسل إجابتك نصياً.' };
-    }
-    var b64;
-    try {
-      b64 = await _blobToBase64(audioBlob);
-    } catch (e) {
-      return { ok: false, reason: 'تعذّرت قراءة المقطع الصوتي — جرّب الإجابة النصية.' };
-    }
-    var cleanMime = String(mimeType || (audioBlob && audioBlob.type) || 'audio/webm').split(';')[0].trim() || 'audio/webm';
-    var sysPrompt = 'أنت معلّم جامعي صارم تسمع إجابة الطالب بأي لهجة عربية أو إنجليزية وتقيّم فهمه العلمي بدقة. أعد JSON فقط بالشكل: {"transcript":"","passed":true,"score":80,"verdict":"","feedback":"","missingPoints":[""]}';
-    var usrText = 'قيّم فهم الطالب للوحدة/السؤال التالي بناءً على التسجيل الصوتي المرفق:\n' + JSON.stringify({
-      subject: (context && context.subject) || '',
-      unitTitle: (context && context.unitTitle) || '',
-      prompt: (context && context.prompt) || '',
-      keyTerms: (context && context.keyTerms) || [],
-      excerpt: String((context && context.unitText) || '').slice(0, 1200)
-    });
-    var res = await _callGeminiJson(sysPrompt, [
-      { text: usrText },
-      { inlineData: { mimeType: cleanMime, data: b64 } }
-    ], 3072);
-    if (!res.ok || !res.data) {
-      return { ok: false, offline: !!res.offline, noKey: !!res.noKey, reason: res.reason || 'تعذّر تقييم الصوت.' };
-    }
-    var d = res.data;
-    return {
-      ok: true,
-      source: 'gemini-audio',
-      transcript: String(d.transcript || ''),
-      passed: Boolean(d.passed || Number(d.score) >= 60),
-      score: Math.max(0, Math.min(100, Math.round(Number(d.score) || 0))),
-      verdict: String(d.verdict || (d.passed ? 'فهم دقيق — اجتزت البوابة' : 'يحتاج توضيحاً أدق')),
-      feedback: String(d.feedback || ''),
-      missingPoints: Array.isArray(d.missingPoints) ? d.missingPoints : []
-    };
   }
 
   /* تقييم الدفاع النصي (محلياً عند الأوفلاين أو عبر Gemini عند التوفر) */
@@ -1442,16 +1439,15 @@
     if (!_isOnline()) {
       return { ok: false, offline: true, reason: 'لا يوجد اتصال بالإنترنت حالياً.' };
     }
-    var unit = session && session.unit;
-    var subject = (session && session.subject) || '';
-    var hasAudio = Boolean(opts.audioBlob);
-    if (hasAudio && !_getGeminiKey()) {
-      return { ok: false, noKey: true, reason: 'التحليل الصوتي يتطلب مفتاح Gemini في «حسابي».' };
+    var qText = String(opts.text || '').trim();
+    if (!qText) {
+      return { ok: false, reason: 'اكتب سؤالك أولاً.' };
     }
-    if (!hasAudio && !_getGeminiKey() && !(typeof _hasFallbackLlm === 'function' && _hasFallbackLlm())) {
+    if (!_getGeminiKey() && !(typeof _hasFallbackLlm === 'function' && _hasFallbackLlm())) {
       return { ok: false, noKey: true, reason: 'أضف مفتاح Gemini في «حسابي» لتفعيل المعلّم الحي.' };
     }
-
+    var unit = session && session.unit;
+    var subject = (session && session.subject) || '';
     var currentQuestion = '';
     if (session && session.stage === 'ambush' && session.ambushData) {
       currentQuestion = session.ambushData.question || '';
@@ -1459,59 +1455,40 @@
       var pc = session.practiceDeck[session.practiceIndex || 0];
       if (pc) currentQuestion = pc.question || '';
     }
-
     var sysPrompt = [
-      'أنت البروفيسور الذكي في «جامعتي OS». الطالب يوجّه لك سؤالاً حياً أثناء الحصة (بالصوت بلهجته الطبيعية أو بالكتابة).',
+      'أنت البروفيسور الذكي في «جامعتي OS». الطالب يوجّه لك سؤالاً نصياً حياً أثناء الحصة.',
       'المادة حصراً: «' + subject + '». ممنوع الخروج عن المادة أو الرد بقوالب عامة.',
-      'افهم بدقة ما أربك الطالب، وأجب بوضوح عميق ومباشر، مع تشبيه واقعي أو صيغة KaTeX (استخدم $...$ داخل الجمل فقط و$$...$$ للمعادلات المستقلة) ($...$ داخل الجملة، أو $$...$$ في حقل formula فقط).',
+      'افهم بدقة ما أربك الطالب، وأجب بوضوح عميق ومباشر، مع تشبيه واقعي أو صيغة KaTeX ($...$ داخل الجملة، أو $$...$$ في حقل formula فقط).',
       'أعد JSON صالحاً فقط بهذا الهيكل:',
-      '{"heard":"ملخص ما قاله الطالب في جملة قصيرة","directAnswer":"إجابة علمية مباشرة وعميقة","analogy":"تشبيه واقعي سريع أو سلسلة فارغة","formula":"صيغة KaTeX اختيارية أو فارغة","nextTip":"خطوة عملية قصيرة"}'
+      '{"directAnswer":"إجابة علمية مباشرة وعميقة","analogy":"تشبيه واقعي سريع أو سلسلة فارغة","formula":"صيغة KaTeX اختيارية أو فارغة","nextTip":"خطوة عملية قصيرة"}'
     ].join('\n');
-
     var ctxObj = {
       subject: subject,
       stage: (session && session.stage) || 'teach',
       unitTitle: (unit && unit.title) || '',
       currentQuestion: currentQuestion,
       unitExcerpt: unit ? String(unit.text || '').slice(0, 1800) : '',
-      studentQuestion: String(opts.text || '').trim()
+      studentQuestion: qText
     };
-
-    var parts = [{
-      text: (hasAudio
-        ? 'استمع بدقة للتسجيل الصوتي المرفق من الطالب بأي لهجة، وأجبه كأفضل أستاذ جامعي بناءً على سياق الحصة:\n'
-        : 'أجب عن سؤال الطالب التالي بعمق ووضوح بناءً على سياق الحصة:\n') + JSON.stringify(ctxObj)
-    }];
-
-    if (hasAudio) {
-      var b64;
-      try {
-        b64 = await _blobToBase64(opts.audioBlob);
-      } catch (e) {
-        return { ok: false, reason: 'تعذّرت قراءة المقطع الصوتي المسجّل.' };
-      }
-      var cleanMime = String(opts.mimeType || (opts.audioBlob && opts.audioBlob.type) || 'audio/webm').split(';')[0].trim() || 'audio/webm';
-      parts.push({ inlineData: { mimeType: cleanMime, data: b64 } });
-    }
-
-    var res = await _callGeminiJson(sysPrompt, parts, 4096);
+    var res = await _callGeminiJson(sysPrompt, [{ text: 'أجب عن سؤال الطالب التالي بعمق ووضوح بناءً على سياق الحصة:\n' + JSON.stringify(ctxObj) }], 4096);
     if (!res.ok || !res.data || typeof res.data !== 'object') {
       return { ok: false, offline: Boolean(res && res.offline), reason: (res && res.reason) || 'تعذّر الحصول على ردّ من المعلّم الذكي.' };
     }
     var d = res.data;
+    var ans = String(d.directAnswer || d.feedback || d.analogy || '').trim();
+    if (!ans) {
+      return { ok: false, reason: 'ردّ الذكاء الاصطناعي بإجابة فارغة؛ أعد المحاولة.' };
+    }
     return {
       ok: true,
-      source: hasAudio ? 'gemini-audio' : 'gemini',
+      source: 'gemini',
       model: res.model || '',
-      heard: String(d.heard || opts.text || ''),
-      directAnswer: String(d.directAnswer || d.feedback || d.analogy || ''),
+      directAnswer: ans,
       analogy: String(d.analogy || ''),
       formula: String(d.formula || ''),
       nextTip: String(d.nextTip || '')
     };
   }
-
-
 
   var api = {
     GEMINI_MODEL: GEMINI_MODEL,
@@ -1532,7 +1509,6 @@
     assembleContextBundle: assembleContextBundle,
     safeParseJson: safeParseJson,
     requestStagePayload: requestStagePayload,
-    evaluateAudioResponse: evaluateAudioResponse,
     askTeacherLive: askTeacherLive,
     evaluateTextDefense: evaluateTextDefense,
     evaluateTextDefenseLocal: evaluateTextDefenseLocal,
