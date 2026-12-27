@@ -1,12 +1,14 @@
 /* ============================================================================
-   مسرح المعلّم المتدفق (TeacherStage) — v96 Continuous Editorial Stream
-   - صفحة واحدة متصلة لا تختفي عند الضغط؛ كل خطوة تتدفق أسفل السابقة وتبقى مرجعاً
-   - صفر صوت / صفر ميكروفون / صفر نطق آلي — تفاعل نصي وتعليمي فائق السرعة والدقة
-   - إنقاذ تكيفي حي عبر Gemini AI في نفس المكان + حوار فوري داخل نفس المسار
+   مسرح المعلّم المتدفق الدائم (TeacherStage) — v97 Persistent Lesson Vault
+   - حفظ دائم لكل درس وحصة (الشرح، الكمين، التمارين، الإجابات، الإنقاذ، والحوار)
+   - عودة فورية لنفس النقطة بلا مسح وبلا إعادة تحميل من الذكاء الاصطناعي
+   - قائمة الدروس المحفوظة داخل كل مادة لمراجعة أي درس سابق أوفلاين
+   - صفر صوت / صفر ميكروفون / صفر نطق آلي
    ============================================================================ */
 var _tsSession = null;
 var _tsFlow = null;
 var _tsUnmountObs = null;
+var _TS_VAULT_KEY = 'JMT_TEACHER_LESSONS_V1';
 
 function _tsEsc(s) {
   if (typeof esc === 'function') return esc(s);
@@ -41,16 +43,149 @@ function _tsAllSubjects() {
   return out;
 }
 
-function _tsPersist() {
-  if (typeof persistData === 'function') {
-    try { persistData(); } catch (e) {}
+function _tsPersistAppData() {
+  try {
+    if (typeof saveData === 'function') { saveData(getData()); return; }
+    if (typeof save === 'function') { save(); return; }
+    if (typeof saveState === 'function') { saveState(); return; }
+    if (typeof persist === 'function') { persist(); return; }
+    if (typeof markDirty === 'function') { markDirty(); return; }
+  } catch (e) {}
+}
+
+function _tsLessonKey(subjectKey, unitId) {
+  return String(subjectKey || '').trim() + '::' + String(unitId || '').trim();
+}
+
+function _tsReadVault() {
+  try {
+    if (typeof localStorage === 'undefined') return {};
+    var raw = localStorage.getItem(_TS_VAULT_KEY);
+    var parsed = raw ? JSON.parse(raw) : {};
+    return (parsed && typeof parsed === 'object') ? parsed : {};
+  } catch (e) {
+    return {};
   }
 }
 
+function _tsWriteVault(vault) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    var keys = Object.keys(vault || {});
+    if (keys.length > 60) {
+      keys.sort(function (a, b) { return ((vault[a] && vault[a].updatedAt) || 0) - ((vault[b] && vault[b].updatedAt) || 0); });
+      while (keys.length > 60) { delete vault[keys.shift()]; }
+    }
+    localStorage.setItem(_TS_VAULT_KEY, JSON.stringify(vault));
+  } catch (e) {
+    try {
+      var ks = Object.keys(vault || {}).sort(function (a, b) {
+        return ((vault[a] && vault[a].updatedAt) || 0) - ((vault[b] && vault[b].updatedAt) || 0);
+      });
+      if (ks.length > 2) {
+        delete vault[ks[0]];
+        delete vault[ks[1]];
+        localStorage.setItem(_TS_VAULT_KEY, JSON.stringify(vault));
+      }
+    } catch (e2) {}
+  }
+}
+
+function _tsCleanFlowForSave(flow) {
+  if (!flow) return null;
+  var cleanStates = {};
+  Object.keys(flow.states || {}).forEach(function (k) {
+    if (flow.states[k] === 'ready' || flow.states[k] === 'offline') {
+      cleanStates[k] = flow.states[k];
+    }
+  });
+  var cleanRescues = {};
+  Object.keys(flow.rescues || {}).forEach(function (k) {
+    var r = flow.rescues[k];
+    if (r && r.data && !r.loading) {
+      cleanRescues[k] = { loading: false, error: '', level: r.level || 1, data: r.data };
+    }
+  });
+  var cleanQa = (Array.isArray(flow.qaThread) ? flow.qaThread : [])
+    .filter(function (x) { return x && x.q && !x.pending && x.reply; })
+    .slice(-15);
+
+  return {
+    showAmbush: Boolean(flow.showAmbush),
+    ambushChosen: flow.ambushChosen != null ? flow.ambushChosen : null,
+    ambushDone: Boolean(flow.ambushDone),
+    showTeach: Boolean(flow.showTeach),
+    teachVisible: Number(flow.teachVisible) || 1,
+    showPractice: Boolean(flow.showPractice),
+    practiceRevealed: Number(flow.practiceRevealed) || 1,
+    showDefend: Boolean(flow.showDefend),
+    showMastered: Boolean(flow.showMastered),
+    defenseText: String(flow.defenseText || ''),
+    evalBusy: false,
+    states: cleanStates,
+    errors: {},
+    rescues: cleanRescues,
+    qaThread: cleanQa
+  };
+}
+
+function _tsSaveLessonNow() {
+  if (!_tsSession || !_tsFlow || !_tsSession.unit) return;
+  var key = _tsLessonKey(_tsSession.subjectKey, _tsSession.unit.id);
+  var vault = _tsReadVault();
+  vault[key] = {
+    version: 1,
+    key: key,
+    subject: _tsSession.subject,
+    subjectKey: _tsSession.subjectKey,
+    unitId: _tsSession.unit.id,
+    unitTitle: _tsSession.unit.title,
+    updatedAt: Date.now(),
+    pct: _tsComputeProgressPct(),
+    stage: _tsSession.stage,
+    ambushPassed: Boolean(_tsSession.ambushPassed),
+    ambushData: _tsSession.ambushData || null,
+    teachData: _tsSession.teachData || null,
+    practiceDeck: Array.isArray(_tsSession.practiceDeck) ? _tsSession.practiceDeck : [],
+    defendData: _tsSession.defendData || null,
+    defenseResult: _tsSession.defenseResult || null,
+    flow: _tsCleanFlowForSave(_tsFlow)
+  };
+  _tsWriteVault(vault);
+  _tsPersistAppData();
+}
+
+function _tsLoadSavedLesson(subjectKey, unitId) {
+  var vault = _tsReadVault();
+  var rec = vault[_tsLessonKey(subjectKey, unitId)];
+  return (rec && typeof rec === 'object') ? rec : null;
+}
+
+function _tsGetSavedLessonsForSubject(subjectKey) {
+  var vault = _tsReadVault();
+  var list = [];
+  Object.keys(vault).forEach(function (k) {
+    var rec = vault[k];
+    if (rec && rec.subjectKey === subjectKey && rec.unitId) {
+      list.push(rec);
+    }
+  });
+  list.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+  return list;
+}
+
 function _tsUpdateTopbar() {
-  if (_tsSession) return;
   if (_tsSession || typeof setTopbar !== 'function') return;
-  try { setTopbar({ title: 'جامعتي OS', icon: 'brand-logo' }); } catch (e) {}
+  var u = (typeof STATE !== 'undefined' && STATE.user) || { name: 'طالب', localOnly: true };
+  var syncTxt = u.localOnly ? 'محلي' : (STATE.syncState === 'syncing' ? 'يزامن…' : (STATE.syncState === 'offline' ? 'غير متصل' : 'متزامن'));
+  var syncCls = (u.localOnly || STATE.syncState === 'offline') ? ' warn' : '';
+  var startHtml = '<span class="tb-sync-pill' + syncCls + '"><i></i><span>' + _tsEsc(syncTxt) + '</span></span>';
+  var endHtml = (typeof openGlobalSearch === 'function')
+    ? '<button type="button" class="tb-icon-btn" onclick="openGlobalSearch()" aria-label="بحث"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>'
+    : '';
+  try {
+    setTopbar('جامعتي OS', startHtml, endHtml);
+  } catch (e) {}
 }
 
 function _tsFormatRichText(raw) {
@@ -109,7 +244,6 @@ function _tsScrollToId(elId) {
   }, 60);
 }
 
-/* ---------- 1. شاشة الإحاطة وقائمة المواد (خارج الحصة) ---------- */
 function _tsRenderBriefing(d) {
   var subjs = _tsAllSubjects();
   var u = (typeof STATE !== 'undefined' && STATE.user) || { name: 'طالب' };
@@ -131,8 +265,8 @@ function _tsRenderBriefing(d) {
       '<div class="ts-home-empty">' +
         _tsIcon('nav-subjects', 48, false) +
         '<h3>أضف أول مادة لتبدأ</h3>' +
-        '<p>أضف محاضراتك من تبويب «موادي»، وسيقسّمها المعلّم تلقائياً إلى دروس تشريحية وتمارين جامعية.</p>' +
-        '<button type="button" class="ts-btn-primary" onclick="go(\'lec\')">إضافة مادة ومحاضرة</button>' +
+        '<p>أضف محاضراتك من تبويب «موادي»، وسيقسّمها المعلّم تلقائياً إلى دروس تشريحية وتمارين محفوظة.</p>' +
+        '<button type="button" class="ts-btn-primary accent" onclick="go(\'lec\')">إضافة مادة ومحاضرة</button>' +
       '</div>';
   } else {
     if (activeList.length) {
@@ -147,15 +281,34 @@ function _tsRenderBriefing(d) {
             ? '<span class="ts-si-badge warn">' + _tsArCount(ov.pendingWeakCount, 'كمين مراجعة', 'كمينا مراجعة', 'كمائن مراجعة', 'كمين مراجعة') + '</span>'
             : '<span class="ts-si-badge">' + ov.completedCount + ' / ' + ov.totalUnits + ' مُتقنة</span>';
           var todayTitle = ov.todayUnit ? _tsEsc(ov.todayUnit.title) : 'مراجعة شاملة';
+          var curSaved = ov.todayUnit ? _tsLoadSavedLesson(ov.subjectKey, ov.todayUnit.id) : null;
+          var btnLabel = curSaved ? 'استكمل الحصة المحفوظة ←' : 'ابدأ الحصة مع المعلّم ←';
+
+          var savedList = _tsGetSavedLessonsForSubject(ov.subjectKey).slice(0, 4);
+          var savedHtml = savedList.length
+            ? '<div class="ts-saved-box">' +
+                '<div class="ts-saved-hd"><span>الدروس المحفوظة للمراجعة</span><span>' + savedList.length + '</span></div>' +
+                savedList.map(function (rec) {
+                  var uidEnc = encodeURIComponent(rec.unitId);
+                  var tag = (rec.flow && rec.flow.showMastered) ? 'مُتقن ✓' : ('محفوظ · ' + (rec.pct || 20) + '%');
+                  return '<button type="button" class="ts-saved-row" onclick="tsEnterSubject(\'' + enc + '\', \'' + uidEnc + '\')">' +
+                    '<span>' + _tsEsc(rec.unitTitle || 'درس محفوظ') + '</span>' +
+                    '<small>' + tag + '</small>' +
+                  '</button>';
+                }).join('') +
+              '</div>'
+            : '';
+
           return '<article class="ts-subj-item">' +
             '<div class="ts-si-top">' +
-              '<span class="ts-v96-sc-ico">' + _tsIcon(icoKey, 44, false) + '</span>' +
+              '<span class="ts-v97-sc-ico">' + _tsIcon(icoKey, 44, false) + '</span>' +
               '<div class="ts-si-info"><b>' + _tsEsc(ov.subject) + '</b><small>' + _tsArCount(ov.totalUnits, 'وحدة واحدة', 'وحدتان', 'وحدات', 'وحدة') + ' · ' + pct + '%</small></div>' +
               badge +
             '</div>' +
             '<div class="ts-si-bar"><i style="width:' + pct + '%"></i></div>' +
-            '<div class="ts-si-unit"><span>الوحدة التالية</span><b>' + todayTitle + '</b></div>' +
-            '<button type="button" class="ts-btn-primary" onclick="tsEnterSubject(\'' + enc + '\')">ادخل الحصة مع المعلّم ←</button>' +
+            '<div class="ts-si-unit"><span>' + (curSaved ? 'الدرس المفتوح حالياً (محفوظ)' : 'الوحدة التالية') + '</span><b>' + todayTitle + '</b></div>' +
+            '<button type="button" class="ts-btn-primary" onclick="tsEnterSubject(\'' + enc + '\')">' + btnLabel + '</button>' +
+            savedHtml +
           '</article>';
         }).join('') +
         '</div>';
@@ -181,7 +334,6 @@ function _tsRenderBriefing(d) {
   return '<div class="ts-home">' + headHtml + bodyHtml + '</div>';
 }
 
-/* ---------- 2. بناء أجزاء الشرح التدريجية في المسار المتصل ---------- */
 function _tsBuildLessonParts(s) {
   var t = (s && s.teachData) || {};
   var parts = [];
@@ -256,7 +408,6 @@ function _tsBuildLessonParts(s) {
   return parts;
 }
 
-/* ---------- 3. تصيير بطاقة الإنقاذ المدمجة في مكانها (Inline Rescue) ---------- */
 function _tsRenderInlineRescue(key) {
   var st = _tsFlow && _tsFlow.rescues && _tsFlow.rescues[key];
   if (!st) return '';
@@ -265,7 +416,7 @@ function _tsRenderInlineRescue(key) {
   }
   if (st.error) {
     return '<div class="ts-err-inline"><b>تعذّر جلب التوضيح البديل</b><p>' + _tsEsc(st.error) + '</p>' +
-      '<div class="ts-row-acts"><button type="button" class="ts-btn-primary sm cobalt" onclick="tsAskRescue(\'' + _tsEsc(key) + '\', true)">إعادة المحاولة</button></div></div>';
+      '<div class="ts-row-acts"><button type="button" class="ts-btn-primary sm accent" onclick="tsAskRescue(\'' + _tsEsc(key) + '\', true)">إعادة المحاولة</button></div></div>';
   }
   var r = st.data;
   if (!r) return '';
@@ -299,7 +450,6 @@ function _tsRenderInlineRescue(key) {
   '</div>';
 }
 
-/* ---------- 4. أقسام المسار المتدفق (تبقى جميعها ظاهرة فوق بعضها) ---------- */
 function _tsComputeProgressPct() {
   if (!_tsFlow) return 15;
   if (_tsFlow.showMastered) return 100;
@@ -321,7 +471,7 @@ function _tsRenderAmbushSection(s) {
   }
   if (st === 'error') {
     return '<section class="ts-turn" id="ts-sec-ambush"><div class="ts-err-inline"><b>تعذّر الاتصال بالمعلّم الذكي</b><p>' + _tsEsc(_tsFlow.errors.ambush || '') + '</p>' +
-      '<div class="ts-row-acts"><button type="button" class="ts-btn-primary sm cobalt" onclick="tsRetryPart(\'ambush\')">إعادة المحاولة</button>' +
+      '<div class="ts-row-acts"><button type="button" class="ts-btn-primary sm accent" onclick="tsRetryPart(\'ambush\')">إعادة المحاولة</button>' +
       '<button type="button" class="ts-btn-subtle sm" onclick="tsGoSettings()">فحص المفتاح</button></div></div></section>';
   }
   var a = s.ambushData || {};
@@ -351,7 +501,7 @@ function _tsRenderAmbushSection(s) {
       : '<div class="ts-help-row"><button type="button" class="ts-link-muted" onclick="tsAskRescue(\'ambush\')">لم أفهم السؤال — اشرحه بأسلوب آخر</button></div>') +
     _tsRenderInlineRescue('ambush') +
     (passed && !_tsFlow.showTeach
-      ? '<button type="button" class="ts-btn-primary" onclick="tsOpenTeach()">افتح شرح وحدة اليوم ↓</button>'
+      ? '<button type="button" class="ts-btn-primary accent" onclick="tsOpenTeach()">افتح شرح وحدة اليوم ↓</button>'
       : '') +
   '</section>';
 }
@@ -364,7 +514,7 @@ function _tsRenderTeachSection(s) {
   }
   if (st === 'error') {
     return '<section class="ts-turn" id="ts-sec-teach"><div class="ts-err-inline"><b>تعذّر تجهيز الشرح من الذكاء الاصطناعي</b><p>' + _tsEsc(_tsFlow.errors.teach || '') + '</p>' +
-      '<div class="ts-row-acts"><button type="button" class="ts-btn-primary sm cobalt" onclick="tsRetryPart(\'teach\')">إعادة المحاولة</button>' +
+      '<div class="ts-row-acts"><button type="button" class="ts-btn-primary sm accent" onclick="tsRetryPart(\'teach\')">إعادة المحاولة</button>' +
       '<button type="button" class="ts-btn-subtle sm" onclick="tsGoSettings()">فحص المفتاح</button></div></div></section>';
   }
   var parts = _tsBuildLessonParts(s);
@@ -393,7 +543,7 @@ function _tsRenderTeachSection(s) {
     (hasMore
       ? '<button type="button" class="ts-btn-primary" onclick="tsNextTeachPart()">تابع الشرح (' + count + '/' + parts.length + ') ↓</button>'
       : (!_tsFlow.showPractice
-          ? '<button type="button" class="ts-btn-primary cobalt" onclick="tsOpenPractice()">اختبر فهمك بالتمارين ↓</button>'
+          ? '<button type="button" class="ts-btn-primary accent" onclick="tsOpenPractice()">اختبر فهمك بالتمارين ↓</button>'
           : '')) +
   '</section>';
 }
@@ -406,7 +556,7 @@ function _tsRenderPracticeSection(s) {
   }
   if (st === 'error') {
     return '<section class="ts-turn" id="ts-sec-practice"><div class="ts-err-inline"><b>تعذّر توليد التمارين من الذكاء الاصطناعي</b><p>' + _tsEsc(_tsFlow.errors.practice || '') + '</p>' +
-      '<div class="ts-row-acts"><button type="button" class="ts-btn-primary sm cobalt" onclick="tsRetryPart(\'practice\')">إعادة المحاولة</button></div></div></section>';
+      '<div class="ts-row-acts"><button type="button" class="ts-btn-primary sm accent" onclick="tsRetryPart(\'practice\')">إعادة المحاولة</button></div></div></section>';
   }
   var deck = s.practiceDeck || [];
   var clearedCount = deck.filter(function (c) { return c.status === 'correct' || c.status === 'rescue_resolved'; }).length;
@@ -447,7 +597,7 @@ function _tsRenderPracticeSection(s) {
       ? '<button type="button" class="ts-btn-primary" onclick="tsShowNextExercise()">التمرين التالي (' + (revealN + 1) + '/' + deck.length + ') ↓</button>'
       : '') +
     (allDone && !_tsFlow.showDefend
-      ? '<button type="button" class="ts-btn-primary cobalt" onclick="tsOpenDefend()">انتقل لبوابة الدفاع النهائي ↓</button>'
+      ? '<button type="button" class="ts-btn-primary accent" onclick="tsOpenDefend()">انتقل لبوابة الدفاع النهائي ↓</button>'
       : '') +
   '</section>';
 }
@@ -460,7 +610,7 @@ function _tsRenderDefendSection(s) {
   }
   if (st === 'error') {
     return '<section class="ts-turn" id="ts-sec-defend"><div class="ts-err-inline"><b>تعذّر تجهيز سؤال الدفاع</b><p>' + _tsEsc(_tsFlow.errors.defend || '') + '</p>' +
-      '<div class="ts-row-acts"><button type="button" class="ts-btn-primary sm cobalt" onclick="tsRetryPart(\'defend\')">إعادة المحاولة</button></div></div></section>';
+      '<div class="ts-row-acts"><button type="button" class="ts-btn-primary sm accent" onclick="tsRetryPart(\'defend\')">إعادة المحاولة</button></div></div></section>';
   }
   var d = s.defendData || {};
   var res = s.defenseResult;
@@ -469,12 +619,12 @@ function _tsRenderDefendSection(s) {
       (d.model ? '<span class="ts-model-pill">' + _tsEsc(d.model) + '</span>' : '') +
     '</div>' +
     '<h2 class="ts-h2">' + _tsFormatRichText(d.prompt || 'اشرح الفكرة المحورية للوحدة بـ 2 إلى 3 جمل بكلماتك الخاصة.') + '</h2>' +
-    '<textarea id="ts-defend-in" class="ts-textarea" rows="4" placeholder="اكتب شرحك المختصر هنا بكلماتك الخاصة…" oninput="_tsFlow.defenseText=this.value">' + _tsEsc(_tsFlow.defenseText || '') + '</textarea>' +
+    '<textarea id="ts-defend-in" class="ts-textarea" rows="4" placeholder="اكتب شرحك المختصر هنا بكلماتك الخاصة…" oninput="_tsFlow.defenseText=this.value;_tsSaveLessonNow()">' + _tsEsc(_tsFlow.defenseText || '') + '</textarea>' +
     (res && res.feedback
       ? '<div class="ts-fb-box ' + (res.passed ? '' : 'warn') + '"><b>' + _tsEsc(res.verdict || '') + ' · ' + (res.score || 0) + '%</b><p>' + _tsFormatRichText(res.feedback) + '</p></div>'
       : '') +
     (!_tsFlow.showMastered
-      ? '<button type="button" class="ts-btn-primary cobalt" onclick="tsSubmitTextDefense()"' + (_tsFlow.evalBusy ? ' disabled' : '') + '>' + (_tsFlow.evalBusy ? 'المعلّم يقيّم إجابتك…' : 'تقييم فهمي وختم الوحدة') + '</button>'
+      ? '<button type="button" class="ts-btn-primary accent" onclick="tsSubmitTextDefense()"' + (_tsFlow.evalBusy ? ' disabled' : '') + '>' + (_tsFlow.evalBusy ? 'المعلّم يقيّم إجابتك…' : 'تقييم فهمي وختم الوحدة') + '</button>'
       : '') +
   '</section>';
 }
@@ -486,12 +636,12 @@ function _tsRenderMasteredSection(s) {
   return '<section class="ts-turn" id="ts-sec-mastered">' +
     '<div class="ts-mastered-box">' +
       _tsIcon('stat-trophy', 54, false) +
-      '<span class="ts-eyebrow ok">تم ختم الوحدة بنجاح · ' + sc + '%</span>' +
+      '<span class="ts-eyebrow ok">تم ختم الوحدة وحفظها بنجاح · ' + sc + '%</span>' +
       '<h2 class="ts-h2">' + _tsEsc(s.unit.title) + '</h2>' +
       '<p class="ts-sub">' + (nxt ? ('الوحدة القادمة: ' + _tsEsc(nxt.title)) : 'أنهيت جميع وحدات هذه المادة الحالية.') + '</p>' +
       '<div class="ts-row-acts" style="width:100%;justify-content:center;margin-top:6px;">' +
         '<button type="button" class="ts-btn-subtle" onclick="tsExitStage()">العودة للمواد</button>' +
-        (nxt ? '<button type="button" class="ts-btn-primary sm" onclick="tsEnterSubject(\'' + _tsEsc(encodeURIComponent(s.subject)) + '\')">انتقل للوحدة التالية ←</button>' : '') +
+        (nxt ? '<button type="button" class="ts-btn-primary sm accent" onclick="tsEnterSubject(\'' + _tsEsc(encodeURIComponent(s.subject)) + '\')">انتقل للوحدة التالية ←</button>' : '') +
       '</div>' +
     '</div>' +
   '</section>';
@@ -500,7 +650,7 @@ function _tsRenderMasteredSection(s) {
 function _tsRenderQaThread() {
   if (!_tsFlow || !Array.isArray(_tsFlow.qaThread) || !_tsFlow.qaThread.length) return '';
   return '<section class="ts-turn" id="ts-sec-qa">' +
-    '<div class="ts-turn-meta"><span class="ts-eyebrow">أسئلتك المباشرة للمعلّم</span></div>' +
+    '<div class="ts-turn-meta"><span class="ts-eyebrow">أسئلتك المحفوظة مع المعلّم</span></div>' +
     _tsFlow.qaThread.map(function (item, idx) {
       var ansHtml = '';
       if (item.pending) {
@@ -523,7 +673,6 @@ function _tsRenderQaThread() {
   '</section>';
 }
 
-/* ---------- 5. المصيّر الرئيسي للمسرح ---------- */
 function renderTeacherStage(scrollTargetId) {
   var view = document.getElementById('view');
   if (!view) return;
@@ -540,7 +689,7 @@ function renderTeacherStage(scrollTargetId) {
           '<div class="ts-sh-row">' +
             '<button type="button" class="ts-sh-back" onclick="tsExitStage()" aria-label="العودة للمواد">' + _tsBackSvg() + '</button>' +
             '<div class="ts-sh-titles"><span>' + _tsEsc(_tsSession.subject) + '</span><h1>' + _tsEsc((_tsSession.unit && _tsSession.unit.title) || '') + '</h1></div>' +
-            '<span class="ts-sh-pct" dir="ltr">' + pct + '%</span>' +
+            '<span class="ts-sh-saved">محفوظ · ' + pct + '%</span>' +
           '</div>' +
           '<div class="ts-sh-line"><i style="width:' + pct + '%"></i></div>' +
         '</header>' +
@@ -581,9 +730,12 @@ function renderTeacherStage(scrollTargetId) {
   } catch (e) {}
 }
 
-/* ---------- 6. جلب المحتوى من الذكاء الاصطناعي والتحكم بالتدفق ---------- */
-async function _tsFetchStage(stage, scrollAnchor) {
+async function _tsFetchStage(stage, scrollAnchor, forceRefresh) {
   if (!_tsSession || !_tsFlow) return;
+  if (!forceRefresh && _tsFlow.states[stage] === 'ready') {
+    renderTeacherStage(scrollAnchor || '');
+    return;
+  }
   var curId = _tsSession.id;
   _tsFlow.states[stage] = 'loading';
   _tsFlow.errors[stage] = '';
@@ -595,7 +747,7 @@ async function _tsFetchStage(stage, scrollAnchor) {
       if (stage === 'ambush') _tsSession.ambushData = res;
       else if (stage === 'teach') {
         _tsSession.teachData = res;
-        _tsFlow.teachVisible = 1;
+        _tsFlow.teachVisible = Math.max(1, _tsFlow.teachVisible || 1);
       } else if (stage === 'practice' && Array.isArray(res.cards)) {
         _tsSession.practiceDeck = res.cards.map(function (c) {
           return Object.assign({}, c, { status: 'pending', attempts: 0, chosenIndex: null, resolvedByRescue: false });
@@ -603,9 +755,10 @@ async function _tsFetchStage(stage, scrollAnchor) {
         _tsFlow.practiceRevealed = 1;
       } else if (stage === 'defend') _tsSession.defendData = res;
       _tsFlow.states[stage] = 'ready';
-      _tsPersist();
+      _tsSaveLessonNow();
     } else if (res && res.offline) {
       _tsFlow.states[stage] = 'offline';
+      _tsSaveLessonNow();
     } else {
       _tsFlow.states[stage] = 'error';
       _tsFlow.errors[stage] = (res && res.fallbackReason) || 'تعذّر الاتصال بالمعلّم الذكي.';
@@ -619,15 +772,57 @@ async function _tsFetchStage(stage, scrollAnchor) {
   if (_tsSession && _tsSession.id === curId) renderTeacherStage();
 }
 
-function tsEnterSubject(encSubj) {
+function tsEnterSubject(encSubj, encUnitId) {
   var subj = decodeURIComponent(encSubj || '');
-  var res = TeacherBrain.startSession(getData(), subj);
+  var unitId = encUnitId ? decodeURIComponent(encUnitId) : '';
+  var res = TeacherBrain.startSession(getData(), subj, unitId ? { unitId: unitId } : {});
   if (!res.ok) {
     if (typeof toast === 'function') toast(res.reason || 'أضف أول محاضرة لهذه المادة أولاً.');
     tsAddLectureFor(encSubj);
     return;
   }
   _tsSession = res.session;
+
+  var saved = _tsLoadSavedLesson(_tsSession.subjectKey, _tsSession.unit.id);
+  if (saved && saved.flow) {
+    if (saved.ambushData) _tsSession.ambushData = saved.ambushData;
+    if (saved.teachData) _tsSession.teachData = saved.teachData;
+    if (Array.isArray(saved.practiceDeck) && saved.practiceDeck.length) _tsSession.practiceDeck = saved.practiceDeck;
+    if (saved.defendData) _tsSession.defendData = saved.defendData;
+    if (saved.defenseResult) _tsSession.defenseResult = saved.defenseResult;
+    if (saved.stage) _tsSession.stage = saved.stage;
+    if (saved.ambushPassed != null) _tsSession.ambushPassed = Boolean(saved.ambushPassed);
+
+    _tsFlow = Object.assign({
+      showAmbush: false,
+      ambushChosen: null,
+      ambushDone: true,
+      showTeach: true,
+      teachVisible: 1,
+      showPractice: false,
+      practiceRevealed: 1,
+      showDefend: false,
+      showMastered: false,
+      defenseText: '',
+      evalBusy: false,
+      states: {},
+      errors: {},
+      rescues: {},
+      qaThread: []
+    }, saved.flow);
+    _tsFlow.evalBusy = false;
+    _tsFlow.errors = {};
+
+    if (typeof window !== 'undefined') window.scrollTo(0, 0);
+    renderTeacherStage();
+
+    if (_tsFlow.showDefend && _tsFlow.states.defend !== 'ready') _tsFetchStage('defend');
+    else if (_tsFlow.showPractice && _tsFlow.states.practice !== 'ready') _tsFetchStage('practice');
+    else if (_tsFlow.showTeach && _tsFlow.states.teach !== 'ready') _tsFetchStage('teach');
+    else if (_tsFlow.showAmbush && _tsFlow.states.ambush !== 'ready') _tsFetchStage('ambush');
+    return;
+  }
+
   var hasAmbush = Boolean(_tsSession.stage === 'ambush');
   _tsFlow = {
     showAmbush: hasAmbush,
@@ -646,13 +841,13 @@ function tsEnterSubject(encSubj) {
     rescues: {},
     qaThread: []
   };
-  _tsPersist();
+  _tsSaveLessonNow();
   if (typeof window !== 'undefined') window.scrollTo(0, 0);
   _tsFetchStage(hasAmbush ? 'ambush' : 'teach');
 }
 
 function tsRetryPart(stage) {
-  _tsFetchStage(stage);
+  _tsFetchStage(stage, '', true);
 }
 
 function tsAddLectureFor(encSubj) {
@@ -663,6 +858,7 @@ function tsAddLectureFor(encSubj) {
 }
 
 function tsExitStage() {
+  _tsSaveLessonNow();
   _tsSession = null;
   _tsFlow = null;
   _tsSetImmersive(false);
@@ -680,11 +876,12 @@ function tsPickAmbush(optIdx) {
   var opts = (_tsSession.ambushData && Array.isArray(_tsSession.ambushData.options)) ? _tsSession.ambushData.options : [];
   var chosenTxt = opts[optIdx] || '';
   var r = TeacherBrain.submitAmbushAnswer(getData(), _tsSession, optIdx);
-  _tsPersist();
   if (r && r.passed) {
     _tsFlow.ambushDone = true;
+    _tsSaveLessonNow();
     renderTeacherStage();
   } else {
+    _tsSaveLessonNow();
     renderTeacherStage();
     tsAskRescue('ambush', false, chosenTxt);
   }
@@ -694,7 +891,7 @@ function tsOpenTeach() {
   if (!_tsSession || !_tsFlow) return;
   _tsSession.stage = 'teach';
   _tsFlow.showTeach = true;
-  _tsPersist();
+  _tsSaveLessonNow();
   _tsFetchStage('teach', 'ts-sec-teach');
 }
 
@@ -703,6 +900,7 @@ function tsNextTeachPart() {
   var parts = _tsBuildLessonParts(_tsSession);
   var nextIdx = Math.min(parts.length, (_tsFlow.teachVisible || 1) + 1);
   _tsFlow.teachVisible = nextIdx;
+  _tsSaveLessonNow();
   renderTeacherStage('ts-part-' + (nextIdx - 1));
 }
 
@@ -710,6 +908,7 @@ function tsRevealAllTeach() {
   if (!_tsSession || !_tsFlow) return;
   var parts = _tsBuildLessonParts(_tsSession);
   _tsFlow.teachVisible = parts.length;
+  _tsSaveLessonNow();
   renderTeacherStage();
 }
 
@@ -717,7 +916,7 @@ function tsOpenPractice() {
   if (!_tsSession || !_tsFlow) return;
   TeacherBrain.advanceFromTeach(getData(), _tsSession);
   _tsFlow.showPractice = true;
-  _tsPersist();
+  _tsSaveLessonNow();
   _tsFetchStage('practice', 'ts-sec-practice');
 }
 
@@ -728,7 +927,7 @@ function tsPickExercise(cardIdx, optIdx) {
   if (!card || card.status === 'correct' || card.status === 'rescue_resolved') return;
   var chosenTxt = (Array.isArray(card.options) && card.options[optIdx]) || '';
   var r = TeacherBrain.answerPracticeCard(getData(), _tsSession, cardIdx, optIdx);
-  _tsPersist();
+  _tsSaveLessonNow();
   if (r && r.correct) {
     renderTeacherStage();
   } else {
@@ -742,6 +941,7 @@ function tsShowNextExercise() {
   var deck = _tsSession.practiceDeck || [];
   var nextN = Math.min(deck.length, (_tsFlow.practiceRevealed || 1) + 1);
   _tsFlow.practiceRevealed = nextN;
+  _tsSaveLessonNow();
   renderTeacherStage('ts-ex-' + (nextN - 1));
 }
 
@@ -750,7 +950,7 @@ function tsOpenDefend() {
   var r = TeacherBrain.advanceFromPractice(getData(), _tsSession);
   if (!r.ok) return;
   _tsFlow.showDefend = true;
-  _tsPersist();
+  _tsSaveLessonNow();
   _tsFetchStage('defend', 'ts-sec-defend');
 }
 
@@ -777,7 +977,7 @@ async function tsAskRescue(key, isRetry, chosenOpt) {
         c.status = 'rescue_resolved';
         c.resolvedByRescue = true;
         TeacherBrain.recordWeakPoint(getData(), _tsSession.subject, { concept: issue.concept, question: issue.question, reason: 'احتاج إنقاذ المستوى 3' });
-        _tsPersist();
+        _tsSaveLessonNow();
       }
     }
   } else {
@@ -789,17 +989,16 @@ async function tsAskRescue(key, isRetry, chosenOpt) {
     _tsFlow.ambushDone = true;
     _tsSession.ambushPassed = true;
     TeacherBrain.recordWeakPoint(getData(), _tsSession.subject, { concept: issue.concept, question: issue.question, reason: 'احتاج إنقاذ المستوى 3 في الكمين' });
-    _tsPersist();
+    _tsSaveLessonNow();
   }
 
   renderTeacherStage();
   try {
     var res = await TeacherBrain.requestStagePayload(getData(), _tsSession, 'rescue', issue);
     if (!_tsSession || _tsSession.id !== curId || !_tsFlow) return;
-    if (res && res.source === 'gemini') {
+    if (res && (res.source === 'gemini' || res.offline)) {
       _tsFlow.rescues[key] = { loading: false, error: '', level: nextLv, data: res };
-    } else if (res && res.offline) {
-      _tsFlow.rescues[key] = { loading: false, error: '', level: nextLv, data: res };
+      _tsSaveLessonNow();
     } else {
       _tsFlow.rescues[key] = { loading: false, error: (res && res.fallbackReason) || 'تعذّر جلب الشرح البديل.', level: nextLv, data: null };
     }
@@ -822,7 +1021,7 @@ async function tsSubmitTextDefense() {
   _tsFlow.evalBusy = false;
   TeacherBrain.submitDefense(getData(), _tsSession, ev);
   if (ev && ev.passed) _tsFlow.showMastered = true;
-  _tsPersist();
+  _tsSaveLessonNow();
   renderTeacherStage(ev && ev.passed ? 'ts-sec-mastered' : '');
 }
 
@@ -843,6 +1042,7 @@ async function tsSendQuick() {
   if (!_tsSession || _tsSession.id !== curId || !_tsFlow) return;
   if (res && res.ok) {
     _tsFlow.qaThread[idx] = { q: txt, pending: false, reply: res, error: '' };
+    _tsSaveLessonNow();
   } else {
     _tsFlow.qaThread[idx] = { q: txt, pending: false, reply: null, error: (res && res.reason) || 'تعذّر الاتصال بالمعلّم.' };
   }

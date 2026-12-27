@@ -1,165 +1,223 @@
 /* ============================================================================
-   جامعتي OS v96 — Pure Obsidian Dark & Cobalt Editorial System (Zero Green)
-   هوية حديثة نظيفة مستوحاة من Claude / Linear / Apple Pro لكامل التطبيق
-   مع الحفاظ على الورقة العاجية (#FAF8F3) عند الحاجة وتوافق 100% مع كل الشاشات.
+   جامعتي OS v97 — Pure Neutral Graphite & Warm Alabaster (Zero Green, Zero Navy)
+   توحيد كامل من شريط الحالة العلوي حتى أسفل الشريط السفلي بدون أي كحلي أو أخضر
+   مع حماية الورقة العاجية (#FAF8F3) للأدوات القديمة.
    ============================================================================ */
 
-/* --- 1. متغيرات الهوية الأساسية (Obsidian Dark + Royal Cobalt) --- */
+/* --- 1. متغيرات الهوية المحايدة النقية (Pure Graphite — 0% Blue / 0% Green) --- */
 :root,
+html,
 [data-theme="dark"] {
-  --bg: #0D0E11;
-  --bg-2: #12141A;
-  --bg-3: #0A0B0E;
-  --bg-elev: #151820;
-  --card: #151820;
-  --card-2: #1B1F29;
-  --c2: #1B1F29;
-  --c3: #242936;
+  --bg: #121212;
+  --bg-2: #181818;
+  --bg-3: #0D0D0D;
+  --bg-elev: #1A1A1A;
+  --card: #1A1A1A;
+  --card-2: #222222;
+  --c2: #222222;
+  --c3: #2B2B2B;
 
-  --ink: #F3F4F6;
-  --ink-2: #B4BCCB;
-  --mut: #7D869B;
-  --m: #7D869B;
+  --ink: #F2F2F2;
+  --ink-2: #B3B3B3;
+  --mut: #808080;
+  --m: #808080;
 
   --line: rgba(255, 255, 255, 0.08);
-  --line-strong: rgba(255, 255, 255, 0.15);
+  --line-strong: rgba(255, 255, 255, 0.14);
 
-  --a: #5B8DEF;
-  --b: #3E72DF;
-  --btn-a: #F3F4F6;
-  --btn-b: #E5E7EB;
-  --a-soft: rgba(91, 141, 239, 0.14);
-  --brand-glow: rgba(91, 141, 239, 0.24);
+  --a: #D49B54;
+  --b: #B8803B;
+  --btn-a: #D49B54;
+  --btn-b: #B8803B;
+  --a-soft: rgba(212, 155, 84, 0.14);
+  --brand-glow: rgba(212, 155, 84, 0.22);
 
-  --gold: #D4B26A;
-  --gold-2: #E6C988;
-  --gold-deep: #A68643;
-  --gold-soft: rgba(212, 178, 106, 0.14);
+  --gold: #D49B54;
+  --gold-2: #E4B77A;
+  --gold-deep: #9E6E30;
+  --gold-soft: rgba(212, 155, 84, 0.14);
 
-  --ok: #38BDF8;
-  --ok-soft: rgba(56, 189, 248, 0.14);
-  --warn: #F5B951;
-  --warn-soft: rgba(245, 185, 81, 0.14);
-  --bad: #F87171;
-  --bad-soft: rgba(248, 113, 113, 0.16);
-  --info: #7DA7F8;
-  --info-soft: rgba(125, 167, 248, 0.14);
+  --ok: #D49B54;
+  --ok-soft: rgba(212, 155, 84, 0.14);
+  --warn: #E2A94B;
+  --warn-soft: rgba(226, 169, 75, 0.14);
+  --bad: #E06C6C;
+  --bad-soft: rgba(224, 108, 108, 0.16);
+  --info: #C7C7CC;
+  --info-soft: rgba(255, 255, 255, 0.08);
 
-  --bar-bg: rgba(13, 14, 17, 0.88);
-  --bar-solid: #0D0E11;
-  --bar-ink: #F3F4F6;
-  --dock-bg: rgba(20, 22, 28, 0.94);
+  --bar-bg: rgba(18, 18, 18, 0.94);
+  --bar-solid: #121212;
+  --bar-ink: #F2F2F2;
+  --dock-bg: #181818;
   --dock-border: rgba(255, 255, 255, 0.09);
-  --dock-shadow: 0 18px 44px rgba(0, 0, 0, 0.64), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  --dock-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
 
-  --glass-bg: #151820;
-  --glass-bg-hi: #1B1F29;
-  --glass-border: rgba(255, 255, 255, 0.09);
+  --glass-bg: #1A1A1A;
+  --glass-bg-hi: #222222;
+  --glass-border: rgba(255, 255, 255, 0.08);
   --glass-border-soft: rgba(255, 255, 255, 0.06);
-  --glass-border-strong: rgba(91, 141, 239, 0.36);
-  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.36);
-  --glass-rim-hover: 0 0 0 1px rgba(91, 141, 239, 0.35), 0 14px 36px rgba(0, 0, 0, 0.48);
+  --glass-border-strong: rgba(212, 155, 84, 0.34);
+  --glass-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  --glass-rim-hover: 0 0 0 1px rgba(212, 155, 84, 0.32), 0 12px 28px rgba(0, 0, 0, 0.5);
 
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
-  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42);
-  --shadow-lg: 0 22px 50px rgba(0, 0, 0, 0.58);
-  --shadow-3d: 0 14px 36px rgba(0, 0, 0, 0.46);
-  --r-card: 18px;
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.30);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.44);
+  --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.60);
+  --shadow-3d: 0 12px 30px rgba(0, 0, 0, 0.48);
+  --r-card: 16px;
   color-scheme: dark;
 }
 
-/* --- 2. الخلفية الفحمية النظيفة عبر كامل التطبيق (صفر أخضر) --- */
+/* --- 2. الخلفية الفحمية المحايدة 100% لكامل التطبيق (بلا أي تدرج كحلي أو أخضر) --- */
+html,
+body,
 html[data-theme="dark"],
 [data-theme="dark"] body,
 [data-theme="dark"] .app-shell,
 [data-theme="dark"] .ov,
+.app-shell,
 body[data-bg="aurora"] .app-shell,
 body[data-bg="forest"] .app-shell,
 body[data-bg="sunset"] .app-shell,
 body[data-bg="mono"] .app-shell {
-  background:
-    radial-gradient(640px 340px at 50% -10%, rgba(91, 141, 239, 0.08), transparent 70%),
-    #0D0E11 !important;
-  background-color: #0D0E11 !important;
-  color: var(--ink) !important;
+  background: #121212 !important;
+  background-image: none !important;
+  background-color: #121212 !important;
+  color: #F2F2F2 !important;
 }
 
+body::before,
+body::after,
 [data-theme="dark"] body::before,
 [data-theme="dark"] body::after {
   opacity: 0 !important;
   display: none !important;
+  background: none !important;
 }
 
-/* درع الأرضية السفلية المغلق + مساحة تمرير مريحة فوق الشريط السفلي */
+/* درع الأرضية السفلية بلون مطابق 100% للخلفية الفحمية (بلا خط كحلي في الأسفل) */
+.app-shell::after,
 [data-theme="dark"] .app-shell::after {
-  background: linear-gradient(180deg, rgba(13, 14, 17, 0) 0%, rgba(13, 14, 17, 0.94) 45%, #0D0E11 100%) !important;
+  background: linear-gradient(180deg, rgba(18, 18, 18, 0) 0%, rgba(18, 18, 18, 0.94) 45%, #121212 100%) !important;
 }
 
+.view,
 [data-theme="dark"] .view {
   padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
-/* شريط التحديث أسفل التوب بار دون تغطية الشعار */
+/* شريط التحديث أسفل التوب بار */
 .jmt-sw-bar,
 #sw-update-bar {
   position: relative !important;
   grid-area: banner !important;
   z-index: 25 !important;
-  background: #171B24 !important;
-  border-bottom: 1px solid rgba(91, 141, 239, 0.28) !important;
-  color: #F3F4F6 !important;
+  background: #1C1C1C !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10) !important;
+  color: #F2F2F2 !important;
 }
 
-/* --- 3. الأشرطة (Topbar & Bottom Nav) بالهوية الفحمية الراقية --- */
+/* --- 3. الشريط العلوي والسفلي متطابقان تماماً مع الفحمي المحايد --- */
+.topbar,
 [data-theme="dark"] .topbar {
-  background: rgba(13, 14, 17, 0.88) !important;
+  background: rgba(18, 18, 18, 0.94) !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
-  backdrop-filter: blur(18px) !important;
-  -webkit-backdrop-filter: blur(18px) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
   box-shadow: none !important;
 }
 
+.topbar-title,
 [data-theme="dark"] .topbar-title {
-  color: #F3F4F6 !important;
+  color: #F2F2F2 !important;
   font-weight: 800 !important;
-  letter-spacing: -0.01em;
 }
 
+.tb-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #F2F2F2;
+  font-weight: 800;
+}
+
+.tb-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #1D1D1D;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #B3B3B3;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tb-sync-pill i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #D49B54;
+}
+.tb-sync-pill.warn i { background: #808080; }
+
+.tb-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: #1D1D1D;
+  color: #E5E5E5;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.bottom-nav,
 [data-theme="dark"] .bottom-nav {
-  background: rgba(18, 20, 26, 0.94) !important;
+  background: #181818 !important;
   border: 1px solid rgba(255, 255, 255, 0.09) !important;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62) !important;
-  backdrop-filter: blur(22px) !important;
-  -webkit-backdrop-filter: blur(22px) !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
 }
 
+.bottom-nav button,
+.bottom-nav .nav-item,
 [data-theme="dark"] .bottom-nav button,
 [data-theme="dark"] .bottom-nav .nav-item {
-  color: #8892A6 !important;
+  color: #888888 !important;
   background: transparent !important;
   border: 1px solid transparent !important;
+  box-shadow: none !important;
 }
 
+.bottom-nav button.on,
+.bottom-nav button.active,
+.bottom-nav .nav-item.on,
+.bottom-nav .nav-item.active,
 [data-theme="dark"] .bottom-nav button.on,
 [data-theme="dark"] .bottom-nav button.active,
 [data-theme="dark"] .bottom-nav .nav-item.on,
 [data-theme="dark"] .bottom-nav .nav-item.active {
-  background: rgba(91, 141, 239, 0.14) !important;
-  border-color: rgba(91, 141, 239, 0.28) !important;
-  color: #F3F4F6 !important;
+  background: #242424 !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #F2F2F2 !important;
   box-shadow: none !important;
 }
 
-/* توازن الأيقونات ثلاثية الأبعاد (v91 parity) */
+/* الأيقونات ثلاثية الأبعاد (v91 parity) */
 .os-ico {
   object-fit: contain !important;
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
 }
 .bottom-nav .os-ico { width: 30px !important; height: 30px !important; }
-.portal-ico .os-ico, .ts-v96-sc-ico .os-ico { width: 44px !important; height: 44px !important; }
+.portal-ico .os-ico, .ts-v97-sc-ico .os-ico { width: 44px !important; height: 44px !important; }
 .hero-ico .os-ico { width: 54px !important; height: 54px !important; }
 
-/* --- 4. البطاقات والحقول والأزرار العامة عبر بقية الشاشات (موادي، المكتبة، حسابي) --- */
+/* --- 4. توحيد البطاقات والأزرار والحقول في بقية شاشات التطبيق --- */
 [data-theme="dark"] .card,
 [data-theme="dark"] .box,
 [data-theme="dark"] .panel,
@@ -169,62 +227,62 @@ body[data-bg="mono"] .app-shell {
 [data-theme="dark"] .lec-card,
 [data-theme="dark"] .subj-card,
 [data-theme="dark"] .book-card {
-  background: #151820 !important;
+  background: #1A1A1A !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.30) !important;
-  color: #F3F4F6 !important;
+  box-shadow: none !important;
+  color: #F2F2F2 !important;
 }
 
 [data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
 [data-theme="dark"] textarea,
 [data-theme="dark"] select {
-  background: #101218 !important;
+  background: #141414 !important;
   border: 1px solid rgba(255, 255, 255, 0.11) !important;
-  color: #F3F4F6 !important;
+  color: #F2F2F2 !important;
 }
 
 [data-theme="dark"] input:focus,
 [data-theme="dark"] textarea:focus,
 [data-theme="dark"] select:focus {
-  border-color: rgba(91, 141, 239, 0.55) !important;
-  box-shadow: 0 0 0 3px rgba(91, 141, 239, 0.14) !important;
+  border-color: rgba(212, 155, 84, 0.55) !important;
+  box-shadow: 0 0 0 3px rgba(212, 155, 84, 0.14) !important;
   outline: none !important;
 }
 
 [data-theme="dark"] .btn,
 [data-theme="dark"] .btn-primary,
 [data-theme="dark"] .btn-a {
-  background: #5B8DEF !important;
-  color: #FFFFFF !important;
-  border: 1px solid rgba(255, 255, 255, 0.10) !important;
-  box-shadow: 0 6px 18px rgba(91, 141, 239, 0.24) !important;
+  background: #2C2C2C !important;
+  color: #F2F2F2 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: none !important;
 }
 
 [data-theme="dark"] .btn-sec,
 [data-theme="dark"] .btn-ghost,
 [data-theme="dark"] .jmt-back-btn {
-  background: rgba(255, 255, 255, 0.06) !important;
-  color: #E5E7EB !important;
-  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  background: #1E1E1E !important;
+  color: #D4D4D4 !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
   box-shadow: none !important;
 }
 
 [data-theme="dark"] .pill,
 [data-theme="dark"] .badge,
 [data-theme="dark"] .chip {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.10);
-  color: #D1D5DB;
+  background: #222222;
+  border-color: rgba(255, 255, 255, 0.09);
+  color: #D4D4D4;
 }
 
-/* حماية الورقة العاجية للأدوات legacy (.jmt-paper-sheet) */
+/* حماية الورقة العاجية للأدوات القديمة */
 .jmt-paper-sheet {
   background: #FAF8F3;
-  color: #1A1D23;
+  color: #181818;
 }
 
 /* ============================================================================
-   5. وضع الانغماس الكامل ومسار المعلّم المتدفق (v96 Continuous Editorial Stream)
+   5. شاشة المعلّم ومسار الدروس المحفوظة المتدفق (v97 Persistent Stream)
    ============================================================================ */
 body.jmt-stage-immersive #nav,
 body.jmt-stage-immersive #topbar,
@@ -237,7 +295,6 @@ body.jmt-stage-immersive #view {
   max-width: none !important;
 }
 
-/* --- أ) شاشة المواد والإحاطة (Tab 1: المعلّم) --- */
 .ts-home {
   display: flex;
   flex-direction: column;
@@ -246,37 +303,36 @@ body.jmt-stage-immersive #view {
 }
 
 .ts-home-head {
-  padding: 6px 2px 2px;
+  padding: 4px 2px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .ts-home-kicker {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-size: 12px;
   font-weight: 700;
-  color: #8BAEF5;
+  color: #D49B54;
 }
 .ts-home-kicker i {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: #5B8DEF;
+  background: #D49B54;
 }
 .ts-home-head h2 {
   margin: 0;
-  font-size: 24px;
+  font-size: 23px;
   font-weight: 800;
-  color: #F9FAFB;
-  letter-spacing: -0.02em;
+  color: #F5F5F5;
 }
 .ts-home-head p {
   margin: 0;
-  font-size: 14.5px;
-  line-height: 1.72;
-  color: #9CA3AF;
+  font-size: 14px;
+  line-height: 1.75;
+  color: #9E9E9E;
 }
 
 .ts-home-sec {
@@ -285,36 +341,38 @@ body.jmt-stage-immersive #view {
   justify-content: space-between;
   padding: 0 2px;
 }
-.ts-home-sec b { font-size: 13.5px; font-weight: 700; color: #D1D5DB; }
-.ts-home-sec span { font-size: 12px; color: #6B7280; }
+.ts-home-sec b { font-size: 13.5px; font-weight: 700; color: #D4D4D4; }
+.ts-home-sec span { font-size: 12px; color: #787878; }
 
-.ts-home-list { display: flex; flex-direction: column; gap: 12px; }
+.ts-home-list { display: flex; flex-direction: column; gap: 14px; }
 .ts-subj-item {
-  border-radius: 20px;
-  padding: 18px 16px;
-  background: #151820;
+  border-radius: 18px;
+  padding: 16px;
+  background: #1A1A1A;
   border: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 13px;
 }
 .ts-si-top { display: flex; align-items: center; gap: 12px; }
-.ts-v96-sc-ico { flex: 0 0 44px; display: grid; place-items: center; }
+.ts-v97-sc-ico { flex: 0 0 44px; display: grid; place-items: center; }
 .ts-si-info { flex: 1 1 auto; min-width: 0; }
-.ts-si-info b { display: block; font-size: 17px; font-weight: 800; color: #F9FAFB; }
-.ts-si-info small { font-size: 12.5px; color: #8B95A9; }
+.ts-si-info b { display: block; font-size: 16.5px; font-weight: 800; color: #F5F5F5; }
+.ts-si-info small { font-size: 12.5px; color: #8C8C8C; }
 .ts-si-badge {
   font-size: 11.5px;
   font-weight: 700;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(91, 141, 239, 0.14);
-  color: #93B8F9;
+  background: #242424;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #D4D4D4;
   white-space: nowrap;
 }
 .ts-si-badge.warn {
-  background: rgba(245, 185, 81, 0.14);
-  color: #F7C973;
+  background: rgba(212, 155, 84, 0.14);
+  border-color: rgba(212, 155, 84, 0.30);
+  color: #E4B77A;
 }
 .ts-si-bar {
   height: 3px;
@@ -325,56 +383,102 @@ body.jmt-stage-immersive #view {
 .ts-si-bar i {
   display: block;
   height: 100%;
-  background: #5B8DEF;
+  background: #D49B54;
   border-radius: 999px;
 }
 .ts-si-unit {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
-.ts-si-unit span { font-size: 11.5px; color: #8B95A9; }
-.ts-si-unit b { font-size: 14.5px; color: #E5E7EB; line-height: 1.55; font-weight: 600; }
+.ts-si-unit span { font-size: 11.5px; color: #8C8C8C; }
+.ts-si-unit b { font-size: 14.5px; color: #EAEAEA; line-height: 1.55; font-weight: 600; }
 
 .ts-btn-primary {
   width: 100%;
-  height: 48px;
+  height: 46px;
   padding: 0 18px;
-  border-radius: 14px;
-  border: 0;
-  background: #F3F4F6;
-  color: #0D0E11;
+  border-radius: 13px;
+  border: 1px solid rgba(212, 155, 84, 0.42);
+  background: #26221C;
+  color: #F3DEC0;
   font-family: inherit;
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 800;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: transform 0.12s ease, opacity 0.15s ease;
+  transition: transform 0.12s ease, background 0.16s ease;
 }
-.ts-btn-primary:active { transform: scale(0.985); }
+.ts-btn-primary:active { transform: scale(0.988); background: #2F2920; }
 .ts-btn-primary:disabled { opacity: 0.45; cursor: default; }
-.ts-btn-primary.cobalt {
-  background: #5B8DEF;
-  color: #FFFFFF;
+.ts-btn-primary.accent {
+  background: #D49B54;
+  border-color: #D49B54;
+  color: #121212;
 }
-.ts-btn-primary.sm { height: 42px; font-size: 13.5px; border-radius: 12px; width: auto; }
+.ts-btn-primary.sm { height: 40px; font-size: 13.5px; border-radius: 11px; width: auto; }
 
 .ts-btn-subtle {
-  height: 44px;
-  padding: 0 16px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  background: rgba(255, 255, 255, 0.04);
-  color: #D1D5DB;
+  height: 42px;
+  padding: 0 15px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: #222222;
+  color: #D4D4D4;
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
 }
-.ts-btn-subtle.sm { height: 38px; font-size: 13px; padding: 0 14px; }
+.ts-btn-subtle.sm { height: 36px; font-size: 12.5px; padding: 0 13px; }
+
+.ts-saved-box {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.ts-saved-hd {
+  font-size: 12px;
+  font-weight: 700;
+  color: #9E9E9E;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ts-saved-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: #141414;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: #E5E5E5;
+  font-family: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+.ts-saved-row span {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ts-saved-row small {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  color: #D49B54;
+  font-weight: 700;
+}
 
 .ts-empty-rows { display: flex; flex-direction: column; gap: 8px; }
 .ts-empty-row {
@@ -384,35 +488,34 @@ body.jmt-stage-immersive #view {
   width: 100%;
   padding: 12px 14px;
   border-radius: 14px;
-  background: #12141B;
+  background: #161616;
   border: 1px solid rgba(255, 255, 255, 0.06);
-  color: #CBD5E1;
+  color: #CCCCCC;
   font-family: inherit;
   text-align: right;
   cursor: pointer;
 }
-.ts-er-name { flex: 1 1 auto; font-size: 14px; font-weight: 700; color: #D1D5DB; }
-.ts-er-cta { font-size: 12.5px; font-weight: 700; color: #8BAEF5; white-space: nowrap; }
+.ts-er-name { flex: 1 1 auto; font-size: 14px; font-weight: 700; color: #D4D4D4; }
+.ts-er-cta { font-size: 12.5px; font-weight: 700; color: #D49B54; white-space: nowrap; }
 
 .ts-home-empty {
   text-align: center;
-  padding: 40px 20px;
-  border-radius: 20px;
-  background: #151820;
+  padding: 36px 20px;
+  border-radius: 18px;
+  background: #1A1A1A;
   border: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
 }
-.ts-home-empty h3 { margin: 0; font-size: 18px; color: #F9FAFB; }
-.ts-home-empty p { margin: 0; font-size: 14px; color: #9CA3AF; line-height: 1.7; max-width: 300px; }
+.ts-home-empty h3 { margin: 0; font-size: 18px; color: #F5F5F5; }
+.ts-home-empty p { margin: 0; font-size: 14px; color: #9E9E9E; line-height: 1.7; max-width: 300px; }
 
-/* --- ب) مسرح الحصة المتدفق (Continuous Editorial Stream — لا شيء يختفي) --- */
 .ts-stream-root {
   min-height: 100dvh;
-  background: #0D0E11;
-  color: #F3F4F6;
+  background: #121212;
+  color: #F2F2F2;
   display: flex;
   flex-direction: column;
 }
@@ -421,9 +524,9 @@ body.jmt-stage-immersive #view {
   position: sticky;
   top: 0;
   z-index: 35;
-  background: rgba(13, 14, 17, 0.90);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(18, 18, 18, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 0;
 }
@@ -432,7 +535,7 @@ body.jmt-stage-immersive #view {
   margin: 0 auto 10px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
 }
 .ts-sh-back {
   width: 36px;
@@ -440,8 +543,8 @@ body.jmt-stage-immersive #view {
   flex: 0 0 36px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.09);
-  background: rgba(255, 255, 255, 0.04);
-  color: #F3F4F6;
+  background: #1D1D1D;
+  color: #F2F2F2;
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -451,7 +554,7 @@ body.jmt-stage-immersive #view {
   display: block;
   font-size: 11.5px;
   font-weight: 700;
-  color: #8BAEF5;
+  color: #D49B54;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -460,17 +563,21 @@ body.jmt-stage-immersive #view {
   margin: 1px 0 0;
   font-size: 15px;
   font-weight: 800;
-  color: #F9FAFB;
+  color: #F5F5F5;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.ts-sh-pct {
+.ts-sh-saved {
   flex: 0 0 auto;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
-  color: #9CA3AF;
-  font-variant-numeric: tabular-nums;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #1E1E1E;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #A8A8A8;
+  white-space: nowrap;
 }
 .ts-sh-line {
   height: 2px;
@@ -482,8 +589,8 @@ body.jmt-stage-immersive #view {
 .ts-sh-line i {
   display: block;
   height: 100%;
-  background: #5B8DEF;
-  transition: width 0.35s ease;
+  background: #D49B54;
+  transition: width 0.3s ease;
 }
 
 .ts-stream-feed {
@@ -491,26 +598,20 @@ body.jmt-stage-immersive #view {
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
-  padding: 24px 18px calc(116px + env(safe-area-inset-bottom, 0px));
+  padding: 22px 18px calc(114px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: 30px;
 }
 
-/* كتل المسار المتدفق (بلا صناديق متداخلة مزعجة) */
 .ts-turn {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  animation: tsFadeUp 0.26s ease both;
-}
-@keyframes tsFadeUp {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
 }
 .ts-turn + .ts-turn {
-  padding-top: 28px;
+  padding-top: 26px;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 
@@ -524,21 +625,19 @@ body.jmt-stage-immersive #view {
 .ts-eyebrow {
   font-size: 12px;
   font-weight: 800;
-  color: #8BAEF5;
-  letter-spacing: 0.01em;
+  color: #D49B54;
 }
-.ts-eyebrow.warn { color: #F5B951; }
-.ts-eyebrow.ok { color: #38BDF8; }
+.ts-eyebrow.warn { color: #E2A94B; }
+.ts-eyebrow.ok { color: #E4B77A; }
 .ts-model-pill {
   font-size: 11px;
   font-weight: 600;
-  color: #8B95A9;
+  color: #8C8C8C;
   padding: 3px 9px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.05);
+  background: #1C1C1C;
 }
 
-/* طباعة تحريرية نقية 100% — مع حماية KaTeX داخل السطر العربي */
 .ts-h2,
 .ts-h3,
 .ts-prose,
@@ -556,33 +655,10 @@ body.jmt-stage-immersive #view {
   overflow-wrap: break-word !important;
 }
 
-.ts-h2 {
-  margin: 0;
-  font-size: 21px;
-  font-weight: 800;
-  line-height: 1.55;
-  color: #FFFFFF;
-  letter-spacing: -0.01em;
-}
-.ts-h3 {
-  margin: 4px 0 0;
-  font-size: 17.5px;
-  font-weight: 800;
-  line-height: 1.55;
-  color: #F3F4F6;
-}
-.ts-sub {
-  margin: -4px 0 0;
-  font-size: 13.5px;
-  line-height: 1.65;
-  color: #8B95A9;
-}
-.ts-prose {
-  margin: 0;
-  font-size: 16px;
-  line-height: 1.92;
-  color: #DCE1EB;
-}
+.ts-h2 { margin: 0; font-size: 20.5px; font-weight: 800; line-height: 1.58; color: #FFFFFF; }
+.ts-h3 { margin: 2px 0 0; font-size: 17px; font-weight: 800; line-height: 1.58; color: #F2F2F2; }
+.ts-sub { margin: -2px 0 0; font-size: 13.5px; line-height: 1.65; color: #8C8C8C; }
+.ts-prose { margin: 0; font-size: 16px; line-height: 1.92; color: #DEDEDE; }
 .ts-prose strong { color: #FFFFFF; font-weight: 700; }
 
 .ts-stream-root .katex {
@@ -602,44 +678,22 @@ body.jmt-stage-immersive #view {
   margin: 0 3px !important;
 }
 
-/* عناصر الشرح التحريرية المميزة */
 .ts-callout {
   padding: 14px 16px;
-  border-radius: 14px;
-  background: #151820;
-  border-right: 3px solid #5B8DEF;
+  border-radius: 13px;
+  background: #1A1A1A;
+  border-right: 3px solid #D49B54;
 }
-.ts-callout.analogy {
-  background: #141923;
-  border-right-color: #8BAEF5;
-}
-.ts-callout.trap {
-  background: rgba(245, 185, 81, 0.08);
-  border-right-color: #F5B951;
-}
-.ts-callout.check {
-  background: rgba(91, 141, 239, 0.08);
-  border-right-color: #5B8DEF;
-}
-.ts-callout small {
-  display: block;
-  font-size: 12px;
-  font-weight: 800;
-  color: #93B8F9;
-  margin-bottom: 5px;
-}
-.ts-callout.trap small { color: #F7C973; }
-.ts-callout p {
-  margin: 0;
-  font-size: 15.5px;
-  line-height: 1.88;
-  color: #E5E7EB;
-}
+.ts-callout.analogy { background: #1B1A18; border-right-color: #C79A5E; }
+.ts-callout.trap { background: rgba(226, 169, 75, 0.08); border-right-color: #E2A94B; }
+.ts-callout.check { background: #1C1C1C; border-right-color: #9E9E9E; }
+.ts-callout small { display: block; font-size: 12px; font-weight: 800; color: #E4B77A; margin-bottom: 5px; }
+.ts-callout p { margin: 0; font-size: 15.5px; line-height: 1.88; color: #EAEAEA; }
 
 .ts-formula-strip {
   padding: 14px 16px;
-  border-radius: 14px;
-  background: #14171F;
+  border-radius: 13px;
+  background: #181818;
   border: 1px solid rgba(255, 255, 255, 0.07);
   overflow-x: auto;
   text-align: center !important;
@@ -648,9 +702,9 @@ body.jmt-stage-immersive #view {
 .ts-table-wrap {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  border-radius: 14px;
+  border-radius: 13px;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #13161D;
+  background: #171717;
 }
 .ts-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 .ts-table th, .ts-table td {
@@ -659,12 +713,8 @@ body.jmt-stage-immersive #view {
   text-align: right;
   line-height: 1.65;
 }
-.ts-table th {
-  background: rgba(255, 255, 255, 0.04);
-  color: #F3F4F6;
-  font-weight: 800;
-}
-.ts-table td { color: #D1D5DB; }
+.ts-table th { background: #202020; color: #F2F2F2; font-weight: 800; }
+.ts-table td { color: #D4D4D4; }
 
 .ts-list {
   margin: 0;
@@ -674,58 +724,39 @@ body.jmt-stage-immersive #view {
   gap: 10px;
   font-size: 15.5px;
   line-height: 1.86;
-  color: #DCE1EB;
+  color: #DEDEDE;
 }
 
 .ts-mermaid-wrap {
   padding: 16px;
-  border-radius: 14px;
-  background: #14171F;
+  border-radius: 13px;
+  background: #181818;
   border: 1px solid rgba(255, 255, 255, 0.07);
   overflow-x: auto;
 }
 
-/* كتل الشرح المتتابعة داخل نفس الصفحة */
 .ts-lesson-part {
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding-top: 18px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-  animation: tsFadeUp 0.25s ease both;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
-.ts-lesson-part:first-of-type {
-  padding-top: 0;
-  border-top: 0;
-}
+.ts-lesson-part:first-of-type { padding-top: 0; border-top: 0; }
 
-/* أسئلة الكمين والتمارين (تصحيح في المكان بلا اختفاء للشاشة) */
 .ts-ex-block {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 18px 16px;
-  border-radius: 18px;
-  background: #14171F;
+  padding: 16px;
+  border-radius: 16px;
+  background: #181818;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  animation: tsFadeUp 0.25s ease both;
 }
-.ts-ex-block.is-solved {
-  border-color: rgba(56, 189, 248, 0.30);
-}
-.ts-ex-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.ts-ex-tag {
-  font-size: 12px;
-  font-weight: 700;
-  color: #93B8F9;
-}
-.ts-ex-block.is-solved .ts-ex-tag { color: #38BDF8; }
-.ts-ex-num { font-size: 12px; font-weight: 700; color: #6B7280; font-variant-numeric: tabular-nums; }
+.ts-ex-block.is-solved { border-color: rgba(212, 155, 84, 0.34); }
+.ts-ex-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ts-ex-tag { font-size: 12px; font-weight: 700; color: #D49B54; }
+.ts-ex-num { font-size: 12px; font-weight: 700; color: #787878; font-variant-numeric: tabular-nums; }
 
 .ts-opts { display: flex; flex-direction: column; gap: 9px; }
 .ts-opt {
@@ -734,23 +765,21 @@ body.jmt-stage-immersive #view {
   gap: 12px;
   width: 100%;
   padding: 13px 14px;
-  border-radius: 14px;
-  background: #1A1E28;
+  border-radius: 13px;
+  background: #202020;
   border: 1px solid rgba(255, 255, 255, 0.07);
-  color: #F3F4F6;
+  color: #F2F2F2;
   font-family: inherit;
   text-align: right;
   cursor: pointer;
-  transition: border-color 0.16s ease, background 0.16s ease;
 }
-.ts-opt:active { transform: scale(0.992); }
 .ts-opt.ok {
-  background: rgba(56, 189, 248, 0.12);
-  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(212, 155, 84, 0.14);
+  border-color: rgba(212, 155, 84, 0.55);
 }
 .ts-opt.bad {
-  background: rgba(248, 113, 113, 0.12);
-  border-color: rgba(248, 113, 113, 0.52);
+  background: rgba(224, 108, 108, 0.14);
+  border-color: rgba(224, 108, 108, 0.52);
 }
 .ts-opt-k {
   width: 26px;
@@ -758,217 +787,116 @@ body.jmt-stage-immersive #view {
   flex: 0 0 26px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.07);
-  color: #D1D5DB;
+  color: #D4D4D4;
   font-size: 12.5px;
   font-weight: 800;
   display: grid;
   place-items: center;
   margin-top: 2px;
 }
-.ts-opt.ok .ts-opt-k { background: #38BDF8; color: #0D0E11; }
-.ts-opt.bad .ts-opt-k { background: #F87171; color: #0D0E11; }
-.ts-opt-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: 15px;
-  line-height: 1.78;
-  color: #F3F4F6;
-}
+.ts-opt.ok .ts-opt-k { background: #D49B54; color: #121212; }
+.ts-opt.bad .ts-opt-k { background: #E06C6C; color: #121212; }
+.ts-opt-text { flex: 1 1 auto; min-width: 0; font-size: 15px; line-height: 1.78; color: #F2F2F2; }
 
 .ts-fb-box {
   padding: 13px 15px;
-  border-radius: 13px;
-  background: rgba(56, 189, 248, 0.09);
-  border-right: 3px solid #38BDF8;
+  border-radius: 12px;
+  background: rgba(212, 155, 84, 0.10);
+  border-right: 3px solid #D49B54;
 }
 .ts-fb-box.warn {
-  background: rgba(245, 185, 81, 0.09);
-  border-right-color: #F5B951;
+  background: rgba(224, 108, 108, 0.10);
+  border-right-color: #E06C6C;
 }
-.ts-fb-box b { display: block; font-size: 13px; color: #7DD3FC; margin-bottom: 4px; }
-.ts-fb-box.warn b { color: #F7C973; }
-.ts-fb-box p { margin: 0; font-size: 14.5px; line-height: 1.8; color: #E5E7EB; }
+.ts-fb-box b { display: block; font-size: 13px; color: #E4B77A; margin-bottom: 4px; }
+.ts-fb-box.warn b { color: #F09A9A; }
+.ts-fb-box p { margin: 0; font-size: 14.5px; line-height: 1.8; color: #EAEAEA; }
 
-/* الإنقاذ المدمج في المكان (Inline AI Rescue) */
 .ts-rescue-inline {
   margin-top: 4px;
-  padding: 15px 16px;
-  border-radius: 15px;
-  background: #171B26;
-  border: 1px solid rgba(91, 141, 239, 0.28);
+  padding: 14px 15px;
+  border-radius: 14px;
+  background: #1D1C19;
+  border: 1px solid rgba(212, 155, 84, 0.28);
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.ts-ri-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.ts-ri-head b { font-size: 14px; color: #93B8F9; }
-.ts-ri-sec small { display: block; font-size: 12px; font-weight: 700; color: #9CA3AF; margin-bottom: 3px; }
-.ts-ri-sec p { margin: 0; font-size: 14.5px; line-height: 1.82; color: #F3F4F6; }
+.ts-ri-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ts-ri-head b { font-size: 13.5px; color: #E4B77A; }
+.ts-ri-sec small { display: block; font-size: 12px; font-weight: 700; color: #9E9E9E; margin-bottom: 3px; }
+.ts-ri-sec p { margin: 0; font-size: 14.5px; line-height: 1.82; color: #F2F2F2; }
 
-.ts-help-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
+.ts-help-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .ts-link-muted {
-  background: none;
-  border: 0;
-  padding: 6px 2px;
-  color: #8BAEF5;
-  font-family: inherit;
-  font-size: 13.5px;
-  font-weight: 700;
-  cursor: pointer;
+  background: none; border: 0; padding: 6px 2px;
+  color: #D49B54; font-family: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
 }
-.ts-row-acts {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
+.ts-row-acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-/* حالات التحميل والخطأ */
 .ts-loader-inline {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 18px 16px;
-  border-radius: 16px;
-  background: #14171F;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  color: #D1D5DB;
-  font-size: 14px;
+  display: flex; align-items: center; gap: 12px;
+  padding: 16px; border-radius: 14px;
+  background: #1A1A1A; border: 1px solid rgba(255, 255, 255, 0.07);
+  color: #D4D4D4; font-size: 14px;
 }
 .ts-spin {
-  width: 20px;
-  height: 20px;
-  flex: 0 0 20px;
-  border-radius: 50%;
+  width: 20px; height: 20px; flex: 0 0 20px; border-radius: 50%;
   border: 2.5px solid rgba(255, 255, 255, 0.14);
-  border-top-color: #5B8DEF;
-  animation: tsSpin96 0.8s linear infinite;
+  border-top-color: #D49B54;
+  animation: tsSpin97 0.8s linear infinite;
 }
-@keyframes tsSpin96 { to { transform: rotate(360deg); } }
+@keyframes tsSpin97 { to { transform: rotate(360deg); } }
 
 .ts-err-inline {
-  padding: 16px;
-  border-radius: 16px;
-  background: rgba(248, 113, 113, 0.10);
-  border: 1px solid rgba(248, 113, 113, 0.34);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  padding: 15px; border-radius: 14px;
+  background: rgba(224, 108, 108, 0.10); border: 1px solid rgba(224, 108, 108, 0.34);
+  display: flex; flex-direction: column; gap: 10px;
 }
-.ts-err-inline b { font-size: 14.5px; color: #FCA5A5; }
-.ts-err-inline p { margin: 0; font-size: 13.5px; line-height: 1.7; color: #FECACA; word-break: break-word; }
+.ts-err-inline b { font-size: 14px; color: #F09A9A; }
+.ts-err-inline p { margin: 0; font-size: 13.5px; line-height: 1.7; color: #FAD1D1; word-break: break-word; }
 
-/* الدفاع الكتابي وختم الوحدة */
 .ts-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  border-radius: 14px;
-  padding: 14px 15px;
-  background: #14171F !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  color: #F3F4F6 !important;
-  font-family: inherit;
-  font-size: 15px;
-  line-height: 1.75;
-  resize: vertical;
+  width: 100%; box-sizing: border-box; border-radius: 13px; padding: 14px;
+  background: #181818 !important; border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  color: #F2F2F2 !important; font-family: inherit; font-size: 15px; line-height: 1.75; resize: vertical;
 }
 .ts-mastered-box {
-  padding: 24px 18px;
-  border-radius: 20px;
-  background: #141822;
-  border: 1px solid rgba(91, 141, 239, 0.32);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 12px;
+  padding: 22px 18px; border-radius: 18px;
+  background: #1A1917; border: 1px solid rgba(212, 155, 84, 0.32);
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 11px;
 }
-.ts-mastered-box .ts-h2,
-.ts-mastered-box .ts-sub { text-align: center !important; }
+.ts-mastered-box .ts-h2, .ts-mastered-box .ts-sub { text-align: center !important; }
 
-/* حوار الطالب مع المعلّم داخل نفس المسار (Text Q&A) */
-.ts-qa-turn {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
+.ts-qa-turn { display: flex; flex-direction: column; gap: 10px; }
 .ts-qa-q {
-  align-self: flex-start;
-  max-width: 88%;
-  padding: 11px 15px;
-  border-radius: 16px 16px 4px 16px;
-  background: #1E2433;
-  color: #F9FAFB;
-  font-size: 14.5px;
-  line-height: 1.7;
+  align-self: flex-start; max-width: 88%; padding: 11px 15px;
+  border-radius: 15px 15px 4px 15px; background: #242424; color: #F5F5F5;
+  font-size: 14.5px; line-height: 1.7;
 }
-.ts-qa-a {
-  padding: 4px 2px;
-  font-size: 15.5px;
-  line-height: 1.88;
-  color: #E5E7EB;
-}
+.ts-qa-a { padding: 4px 2px; font-size: 15.5px; line-height: 1.88; color: #E5E5E5; }
 
-/* شريط الكتابة السفلي النقي (نص فقط — صفر ميكروفون، صفر صوت) */
 .ts-composer-dock {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 40;
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
   padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(180deg, rgba(13, 14, 17, 0) 0%, rgba(13, 14, 17, 0.94) 32%, #0D0E11 100%);
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
+  background: linear-gradient(180deg, rgba(18, 18, 18, 0) 0%, rgba(18, 18, 18, 0.94) 32%, #121212 100%);
+  display: flex; justify-content: center; pointer-events: none;
 }
 .ts-composer-bar {
-  width: 100%;
-  max-width: 700px;
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 6px 6px 14px;
-  border-radius: 999px;
-  background: #171A23;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  width: 100%; max-width: 700px; pointer-events: auto;
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 6px 6px 14px; border-radius: 999px;
+  background: #1C1C1C; border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
 }
 .ts-composer-in {
-  flex: 1 1 auto;
-  min-width: 0;
-  border: 0 !important;
-  outline: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  color: #F3F4F6 !important;
-  font-family: inherit;
-  font-size: 14.5px;
-  padding: 6px 4px;
+  flex: 1 1 auto; min-width: 0; border: 0 !important; outline: none !important;
+  background: transparent !important; box-shadow: none !important;
+  color: #F2F2F2 !important; font-family: inherit; font-size: 14.5px; padding: 6px 4px;
 }
-.ts-composer-in::placeholder { color: #7C8599; }
+.ts-composer-in::placeholder { color: #7C7C7C; }
 .ts-composer-send {
-  width: 38px;
-  height: 38px;
-  flex: 0 0 38px;
-  border-radius: 50%;
-  border: 0;
-  background: #F3F4F6;
-  color: #0D0E11;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
+  width: 38px; height: 38px; flex: 0 0 38px; border-radius: 50%; border: 0;
+  background: #D49B54; color: #121212; display: grid; place-items: center; cursor: pointer;
 }
 .ts-composer-send:disabled { opacity: 0.4; cursor: default; }

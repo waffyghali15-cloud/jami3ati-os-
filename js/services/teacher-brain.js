@@ -506,7 +506,7 @@
 
     var parts = [];
     if (lastSubj) parts.push('توقّفت مؤخّراً في ' + lastSubj.subject + ' عند «' + lastSubj.lastStoppedUnitTitle + '».');
-    if (todayLog.totalCount > 0) parts.push('أنجزت اليوم ' + todayLog.totalCount + (todayLog.totalCount === 1 ? ' وحدة' : (todayLog.totalCount === 2 ? ' وحدتين' : ' وحدات')) + ' عبر موادك.');
+    if (todayLog.totalCount > 0) parts.push('أنجزت اليوم ' + (todayLog.totalCount === 1 ? 'وحدة واحدة' : (todayLog.totalCount === 2 ? 'وحدتين' : (todayLog.totalCount + (todayLog.totalCount <= 10 ? ' وحدات' : ' وحدة')))) + ' عبر موادك.');
     else parts.push('جاهز لبدء حصة تدريس حقيقية الآن.');
     if (priority && priority.hasContent) {
       parts.push('أولويتك الآن: ' + priority.subject + (priority.pendingWeakCount > 0 ? (' (' + priority.pendingWeakCount + (priority.pendingWeakCount === 1 ? ' نقطة مراجعة' : ' نقاط مراجعة') + ').') : '.'));
