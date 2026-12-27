@@ -1084,7 +1084,7 @@
     var res = await _callGeminiJson(sysPrompt, [
       { text: usrText },
       { inlineData: { mimeType: cleanMime, data: b64 } }
-    ], 1024);
+    ], 3072);
     if (!res.ok || !res.data) {
       return { ok: false, offline: !!res.offline, noKey: !!res.noKey, reason: res.reason || 'تعذّر تقييم الصوت.' };
     }
@@ -1437,6 +1437,81 @@
   function canAdvanceToNextUnit(session) {
     return Boolean(session && session.stage === 'mastered');
   }
+  async function askTeacherLive(data, session, opts) {
+    opts = opts || {};
+    if (!_isOnline()) {
+      return { ok: false, offline: true, reason: 'لا يوجد اتصال بالإنترنت حالياً.' };
+    }
+    var unit = session && session.unit;
+    var subject = (session && session.subject) || '';
+    var hasAudio = Boolean(opts.audioBlob);
+    if (hasAudio && !_getGeminiKey()) {
+      return { ok: false, noKey: true, reason: 'التحليل الصوتي يتطلب مفتاح Gemini في «حسابي».' };
+    }
+    if (!hasAudio && !_getGeminiKey() && !(typeof _hasFallbackLlm === 'function' && _hasFallbackLlm())) {
+      return { ok: false, noKey: true, reason: 'أضف مفتاح Gemini في «حسابي» لتفعيل المعلّم الحي.' };
+    }
+
+    var currentQuestion = '';
+    if (session && session.stage === 'ambush' && session.ambushData) {
+      currentQuestion = session.ambushData.question || '';
+    } else if (session && session.stage === 'practice' && Array.isArray(session.practiceDeck)) {
+      var pc = session.practiceDeck[session.practiceIndex || 0];
+      if (pc) currentQuestion = pc.question || '';
+    }
+
+    var sysPrompt = [
+      'أنت البروفيسور الذكي في «جامعتي OS». الطالب يوجّه لك سؤالاً حياً أثناء الحصة (بالصوت بلهجته الطبيعية أو بالكتابة).',
+      'المادة حصراً: «' + subject + '». ممنوع الخروج عن المادة أو الرد بقوالب عامة.',
+      'افهم بدقة ما أربك الطالب، وأجب بوضوح عميق ومباشر، مع تشبيه واقعي أو صيغة KaTeX (استخدم $...$ داخل الجمل فقط و$$...$$ للمعادلات المستقلة) ($...$ داخل الجملة، أو $$...$$ في حقل formula فقط).',
+      'أعد JSON صالحاً فقط بهذا الهيكل:',
+      '{"heard":"ملخص ما قاله الطالب في جملة قصيرة","directAnswer":"إجابة علمية مباشرة وعميقة","analogy":"تشبيه واقعي سريع أو سلسلة فارغة","formula":"صيغة KaTeX اختيارية أو فارغة","nextTip":"خطوة عملية قصيرة"}'
+    ].join('\n');
+
+    var ctxObj = {
+      subject: subject,
+      stage: (session && session.stage) || 'teach',
+      unitTitle: (unit && unit.title) || '',
+      currentQuestion: currentQuestion,
+      unitExcerpt: unit ? String(unit.text || '').slice(0, 1800) : '',
+      studentQuestion: String(opts.text || '').trim()
+    };
+
+    var parts = [{
+      text: (hasAudio
+        ? 'استمع بدقة للتسجيل الصوتي المرفق من الطالب بأي لهجة، وأجبه كأفضل أستاذ جامعي بناءً على سياق الحصة:\n'
+        : 'أجب عن سؤال الطالب التالي بعمق ووضوح بناءً على سياق الحصة:\n') + JSON.stringify(ctxObj)
+    }];
+
+    if (hasAudio) {
+      var b64;
+      try {
+        b64 = await _blobToBase64(opts.audioBlob);
+      } catch (e) {
+        return { ok: false, reason: 'تعذّرت قراءة المقطع الصوتي المسجّل.' };
+      }
+      var cleanMime = String(opts.mimeType || (opts.audioBlob && opts.audioBlob.type) || 'audio/webm').split(';')[0].trim() || 'audio/webm';
+      parts.push({ inlineData: { mimeType: cleanMime, data: b64 } });
+    }
+
+    var res = await _callGeminiJson(sysPrompt, parts, 4096);
+    if (!res.ok || !res.data || typeof res.data !== 'object') {
+      return { ok: false, offline: Boolean(res && res.offline), reason: (res && res.reason) || 'تعذّر الحصول على ردّ من المعلّم الذكي.' };
+    }
+    var d = res.data;
+    return {
+      ok: true,
+      source: hasAudio ? 'gemini-audio' : 'gemini',
+      model: res.model || '',
+      heard: String(d.heard || opts.text || ''),
+      directAnswer: String(d.directAnswer || d.feedback || d.analogy || ''),
+      analogy: String(d.analogy || ''),
+      formula: String(d.formula || ''),
+      nextTip: String(d.nextTip || '')
+    };
+  }
+
+
 
   var api = {
     GEMINI_MODEL: GEMINI_MODEL,
@@ -1458,6 +1533,7 @@
     safeParseJson: safeParseJson,
     requestStagePayload: requestStagePayload,
     evaluateAudioResponse: evaluateAudioResponse,
+    askTeacherLive: askTeacherLive,
     evaluateTextDefense: evaluateTextDefense,
     evaluateTextDefenseLocal: evaluateTextDefenseLocal,
     startSession: startSession,
