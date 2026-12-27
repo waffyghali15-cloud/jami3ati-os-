@@ -311,9 +311,6 @@ function renderAutopilotSurface(d, selectedSubj) {
   }).join('');
 
   var subjIcoKey = (typeof resolveSubjectIcon === 'function') ? resolveSubjectIcon(mission.subject || selectedSubj) : 'subj-general';
-  var subjChip = mission.subject
-    ? ('<span class="hud-subj-chip">' + _homeSvg('compass', 12) + esc(mission.subject) + '</span>')
-    : '<span class="hud-subj-chip">اختر مادة</span>';
   var primaryLabel = mission.mode === 'cold_start' && mission.primaryAction && mission.primaryAction.actionType === 'OPEN_ADD_LECTURE'
     ? 'أضف أول محاضرة'
     : (mission.mode === 'micro_start' ? 'ابدأ المراجعة السريعة' : (mission.mode === 'fatigue_recovery' ? 'ابدأ الاستراحة القصيرة' : 'ابدأ جلسة اليوم الآن'));
@@ -321,8 +318,8 @@ function renderAutopilotSurface(d, selectedSubj) {
   return '<section class="hud-hero mode-' + esc(mission.mode) + '" aria-label="جلسة اليوم">' +
     '<img class="hud-hero-img" src="./assets/art/hero-sanctuary.jpg" alt="" decoding="async" onerror="this.style.display=\'none\'">' +
     '<div class="hud-hero-scrim">' +
-      '<div class="hud-hero-top">' +
-        subjChip +
+      '<div class="hud-hero-top hud-hero-top-clean">' +
+        '<span class="hud-dur-lbl">مدة الجلسة</span>' +
         '<div class="hud-budgets" aria-label="المدة اليومية">' + budgetPills + '</div>' +
       '</div>' +
       '<div class="hud-hero-head">' +
