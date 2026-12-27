@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jami3ati-v109';
+const CACHE_NAME = 'jami3ati-v110';
 const RUNTIME_CACHE = 'jami3ati-runtime-v1';
 const RUNTIME_HOSTS = new Set([
   'fonts.googleapis.com',
@@ -127,6 +127,7 @@ const ASSETS = [
   './js/services/study-pipeline.js',
   './js/services/katex-engine.js',
   './js/services/teacher-brain.js',
+  './js/services/teacher-clinic.js',
   './js/services/book-ai.js',
   './js/services/book-store.js',
   './js/tools/study-runner.js',

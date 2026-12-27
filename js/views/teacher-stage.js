@@ -315,9 +315,11 @@ function _tsRenderBriefing(d) {
           var icoKey = (typeof resolveSubjectIcon === 'function') ? resolveSubjectIcon(ov.subject) : 'subj-general';
           var enc = (typeof ea === 'function') ? ea(ov.subject) : encodeURIComponent(ov.subject);
           var pct = ov.totalUnits ? Math.round((ov.completedCount / ov.totalUnits) * 100) : 0;
-          var badge = ov.pendingWeakCount > 0
+          var rdInfo = (typeof TeacherClinic !== 'undefined' && TeacherClinic.computeReadiness) ? TeacherClinic.computeReadiness(d, ov.subject) : null;
+          var rdPill = rdInfo ? '<button type="button" class="ts-si-badge" style="cursor:pointer;border:1px solid rgba(255,255,255,0.14)" onclick="event.stopPropagation();tsOpenClinic(\'' + enc + '\')">جاهزية ' + rdInfo.score + '% · عيادة</button>' : '';
+          var badge = (ov.pendingWeakCount > 0
             ? '<span class="ts-si-badge warn">' + _tsArCount(ov.pendingWeakCount, 'كمين مراجعة', 'كمينا مراجعة', 'كمائن مراجعة', 'كمين مراجعة') + '</span>'
-            : '<span class="ts-si-badge">' + ov.completedCount + ' / ' + ov.totalUnits + ' مُتقنة</span>';
+            : '<span class="ts-si-badge">' + ov.completedCount + ' / ' + ov.totalUnits + ' مُتقنة</span>') + rdPill;
           var todayTitle = ov.todayUnit ? _tsEsc(ov.todayUnit.title) : 'مراجعة شاملة';
           var curSaved = ov.todayUnit ? _tsLoadSavedLesson(ov.subjectKey, ov.todayUnit.id) : null;
           var btnLabel = curSaved ? 'استكمل الحصة المحفوظة ←' : 'ابدأ الحصة مع المعلّم ←';
@@ -1163,11 +1165,63 @@ function tsPickRescueCheck(key, optIdx) {
   renderTeacherStage();
 }
 
+
+function tsOpenClinic(encSubj) {
+  var subj = decodeURIComponent(encSubj || '');
+  if (!subj || typeof TeacherClinic === 'undefined') return;
+  var d = getData();
+  var rd = TeacherClinic.computeReadiness(d, subj);
+  var q = TeacherClinic.buildClinicQueue(d, subj, { minutes: 25 });
+  var itemsHtml = q.items.length
+    ? q.items.map(function (it, idx) {
+        var uidArg = it.unitId ? (',\'' + _tsEsc(encodeURIComponent(it.unitId)) + '\'') : '';
+        return '<div class="ts-fb-box warn" style="margin-bottom:8px">' +
+          '<b>' + (idx + 1) + '. ' + _tsEsc(it.concept) + ' · ' + it.estMin + ' د</b>' +
+          '<p>' + _tsEsc(it.reason) + '</p>' +
+          '<div class="ts-row-acts" style="margin-top:6px"><button type="button" class="ts-btn-primary sm accent" onclick="tsCloseClinic();tsEnterSubject(\'' + _tsEsc(encodeURIComponent(subj)) + '\'' + uidArg + ')">ابدأ معالجة النقطة ←</button></div>' +
+        '</div>';
+      }).join('')
+    : '<div class="ts-fb-box"><b>لا توجد ثغرات مفتوحة حالياً ✓</b><p>واصل دراسة الوحدة التالية لرفع تغطية المنهج.</p></div>';
+
+  var facHtml = rd.factors.length
+    ? '<ul class="ts-list" style="margin:6px 0 10px">' + rd.factors.map(function (f) { return '<li>' + _tsEsc(f.text) + '</li>'; }).join('') + '</ul>'
+    : '';
+
+  var ov = document.getElementById('ts-clinic-modal');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'ts-clinic-modal';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.78);display:flex;align-items:center;justify-content:center;padding:14px';
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML =
+    '<div style="background:var(--bg2,#16161a);border:1px solid rgba(255,255,255,0.12);border-radius:16px;max-width:520px;width:100%;max-height:86vh;overflow-y:auto;padding:18px;color:var(--tx,#f3f4f6)">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
+        '<b>عيادة الضعف وإنقاذ 25 دقيقة · ' + _tsEsc(subj) + '</b>' +
+        '<button type="button" class="ts-btn-subtle sm" onclick="tsCloseClinic()">إغلاق</button>' +
+      '</div>' +
+      '<div class="ts-fb-box" style="margin-bottom:10px">' +
+        '<b>جاهزية تقديرية: ' + rd.score + '% (ثقة ' + _tsEsc(rd.confidenceAr) + ')</b>' +
+        '<p style="opacity:.8;font-size:12px">تغطية ' + rd.breakdown.coverage + '% · إتقان ' + rd.breakdown.mastery + '% · ثبات ' + rd.breakdown.retention + '%</p>' +
+        facHtml +
+      '</div>' +
+      itemsHtml +
+    '</div>';
+  ov.style.display = 'flex';
+}
+
+function tsCloseClinic() {
+  var ov = document.getElementById('ts-clinic-modal');
+  if (ov) ov.style.display = 'none';
+}
+
 if (typeof window !== 'undefined') {
   window.renderTeacherStage = renderTeacherStage;
   window.tsEnterSubject = tsEnterSubject;
   window.tsAddLectureFor = tsAddLectureFor;
   window.tsExitStage = tsExitStage;
+  window.tsOpenClinic = tsOpenClinic;
+  window.tsCloseClinic = tsCloseClinic;
   window.tsIsInStage = function () { return Boolean(_tsSession && _tsFlow); };
   window.tsGoSettings = tsGoSettings;
   window.tsRetryPart = tsRetryPart;

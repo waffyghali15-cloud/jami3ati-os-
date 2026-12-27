@@ -1758,6 +1758,7 @@
     if (typeof answerOrBool === 'number') card.chosenIndex = answerOrBool;
 
     _recordProfileEvent(data, session.subject, 'attempt', { wrong: !isCorrect, level: card.level || '' });
+    if (root.TeacherClinic && typeof root.TeacherClinic.syncOutcomeToEngines === 'function') { root.TeacherClinic.syncOutcomeToEngines(data, { kind: 'answer', subject: session.subject, unitId: session.unit && session.unit.id, unitTitle: session.unit && session.unit.title, concept: card.concept || '', refId: card.id || String(cardIndex), correct: isCorrect, ts: nowMs }); }
     if (isCorrect) {
       card.status = 'correct';
       session.rescueActive = false;
@@ -1802,6 +1803,7 @@
     var dk = _dateKey(nowMs);
     session.defenseResult = evalResult;
     if (evalResult && evalResult.score != null) _recordProfileEvent(data, session.subject, 'defense', { score: evalResult.score });
+    if (root.TeacherClinic && typeof root.TeacherClinic.syncOutcomeToEngines === 'function' && evalResult) { root.TeacherClinic.syncOutcomeToEngines(data, { kind: 'defense', subject: session.subject, unitId: session.unit && session.unit.id, unitTitle: session.unit && session.unit.title, refId: session.id, correct: Boolean(evalResult.passed), score: evalResult.score, ts: nowMs }); }
     if (!evalResult || !evalResult.passed) {
       return { ok: true, passed: false, stage: 'defend', result: evalResult };
     }
