@@ -89,12 +89,12 @@ html[data-theme="dark"],
 /* --- 3. الأيقونات ثلاثية الأبعاد (renderOsIcon) --- */
 .os-ico {
   display: inline-block;
-  object-fit: contain;
+  object-fit: contain !important;
   vertical-align: middle;
   flex: none;
   user-select: none;
   -webkit-user-drag: none;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
 }
 .os-ico-sm { width: 20px; height: 20px; }
 .os-ico-md { width: 28px; height: 28px; }
@@ -167,9 +167,10 @@ html[data-theme="dark"],
   letter-spacing: -0.01em;
 }
 .tb-brand .os-ico {
-  width: 28px !important;
-  height: 28px !important;
-  filter: drop-shadow(0 3px 10px rgba(229, 193, 104, 0.35));
+  width: 30px !important;
+  height: 30px !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
 }
 [data-theme="dark"] #tb-title {
   color: #f6dc8c !important;
@@ -220,15 +221,18 @@ html[data-theme="dark"],
 #nav.bottom-nav button i {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 30px;
+  width: 36px;
+  height: 34px;
+  overflow: visible;
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
 }
 #nav.bottom-nav button i .os-ico {
-  width: 28px !important;
-  height: 28px !important;
+  width: 30px !important;
+  height: 30px !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
   transition: transform 0.18s ease, filter 0.18s ease;
 }
 [data-theme="dark"] #nav.bottom-nav button span {
@@ -257,8 +261,8 @@ html[data-theme="dark"],
   color: #f6dc8c !important;
 }
 [data-theme="dark"] #nav.bottom-nav button.on i .os-ico {
-  transform: translateY(-1px) scale(1.06);
-  filter: drop-shadow(0 4px 12px rgba(229, 193, 104, 0.35));
+  transform: translateY(-1px) scale(1.07);
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 8px rgba(229, 193, 104, 0.30));
 }
 [data-theme="dark"] #nav .nav-brand {
   border-bottom-color: rgba(212, 175, 55, 0.20) !important;
@@ -520,19 +524,29 @@ html[data-theme="dark"],
   display: inline-grid;
   place-items: center;
 }
+[data-theme="dark"] .sj-card .sj-tile,
+[data-theme="dark"] .sj-banner .sj-tile,
+[data-theme="dark"] .tile-ic {
+  overflow: visible !important;
+}
 [data-theme="dark"] .sj-card .sj-tile .os-ico,
 [data-theme="dark"] .tile-ic .os-ico {
-  width: 28px !important;
-  height: 28px !important;
+  width: 34px !important;
+  height: 34px !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
 }
 [data-theme="dark"] .sj-banner .sj-tile.big {
-  width: 56px !important;
-  height: 56px !important;
+  width: 60px !important;
+  height: 60px !important;
   border-radius: 16px !important;
+  overflow: visible !important;
 }
 [data-theme="dark"] .sj-banner .sj-tile.big .os-ico {
-  width: 40px !important;
-  height: 40px !important;
+  width: 46px !important;
+  height: 46px !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
 }
 [data-theme="dark"] .sj-wm { opacity: 0.06 !important; color: #e5c168 !important; }
 [data-theme="dark"] .sj-name,
@@ -614,7 +628,8 @@ html[data-theme="dark"],
 .hud-avatar-3d .os-ico {
   width: 52px !important;
   height: 52px !important;
-  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5));
+  object-fit: contain !important;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
 }
 .hud-user-meta {
   display: flex;
@@ -756,16 +771,18 @@ html[data-theme="dark"],
   gap: 12px;
 }
 .hud-hero-ico {
-  width: 56px;
-  height: 56px;
+  width: 58px;
+  height: 58px;
   display: grid;
   place-items: center;
+  overflow: visible;
   flex: none;
 }
 .hud-hero-ico .os-ico {
-  width: 52px !important;
-  height: 52px !important;
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.52));
+  width: 54px !important;
+  height: 54px !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
 }
 .hud-hero-titles {
   flex: 1;
@@ -891,16 +908,19 @@ html[data-theme="dark"],
   font-weight: 800 !important;
 }
 [data-theme="dark"] .hud-p-ic {
-  width: 42px !important;
-  height: 42px !important;
+  width: 46px !important;
+  height: 46px !important;
+  overflow: visible !important;
   border-radius: 12px !important;
   background: transparent !important;
   border: 0 !important;
   padding: 0 !important;
 }
 [data-theme="dark"] .hud-p-ic .os-ico {
-  width: 40px !important;
-  height: 40px !important;
+  width: 44px !important;
+  height: 44px !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
 }
 [data-theme="dark"] .hud-p-badge {
   background: rgba(184, 138, 46, 0.16) !important;
@@ -955,8 +975,10 @@ html[data-theme="dark"],
   border-inline-start: 1px solid rgba(255, 255, 255, 0.09) !important;
 }
 .hud-slot .os-ico {
-  width: 34px !important;
-  height: 34px !important;
+  width: 36px !important;
+  height: 36px !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
   margin-bottom: 1px;
 }
 [data-theme="dark"] .hud-slot small {
@@ -1106,8 +1128,10 @@ html[data-theme="dark"],
   cursor: pointer;
 }
 .lec-src-btn .os-ico {
-  width: 28px !important;
-  height: 28px !important;
+  width: 32px !important;
+  height: 32px !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
 }
 
 /* --- 10. حماية وترقية الورقة الجامعية العاجية (.jmt-paper-sheet) --- */
@@ -1149,13 +1173,14 @@ html[data-theme="dark"],
 @media (max-width: 420px) {
   .hud-shell { gap: 6px; padding-bottom: 8px; }
   .hud-top-bar { padding: 7px 11px !important; border-radius: 17px !important; }
-  .hud-avatar-3d, .hud-avatar-3d .os-ico { width: 42px !important; height: 42px !important; }
+  .hud-avatar-3d, .hud-avatar-3d .os-ico { width: 44px !important; height: 44px !important; }
   .hud-ring-btn, .hud-ring-btn svg { width: 54px !important; height: 54px !important; }
   .hud-subj-bar { padding: 1px 2px 2px !important; }
   .hud-subj-pill { height: 30px !important; padding: 0 11px !important; font-size: 11.5px !important; }
   .hud-hero { border-radius: 20px !important; }
   .hud-hero-scrim { padding: 10px 11px 11px !important; gap: 7px !important; }
-  .hud-hero-ico, .hud-hero-ico .os-ico { width: 42px !important; height: 42px !important; }
+  .hud-hero-ico { width: 50px !important; height: 50px !important; }
+  .hud-hero-ico .os-ico { width: 48px !important; height: 48px !important; }
   .hud-hero-titles h2 { font-size: 17.5px !important; line-height: 1.22 !important; }
   .hud-hero-sub { font-size: 11.2px !important; margin-top: 2px !important; }
   .hud-stepper { padding: 6px 8px !important; border-radius: 13px !important; }
@@ -1163,11 +1188,12 @@ html[data-theme="dark"],
   .hud-portals { gap: 7px !important; }
   .hud-portal { min-height: 76px !important; padding: 9px 10px 9px !important; border-radius: 16px !important; gap: 5px !important; }
   .hud-portal b { font-size: 12.2px !important; }
-  .hud-p-ic, .hud-p-ic .os-ico { width: 32px !important; height: 32px !important; }
+  .hud-p-ic { width: 40px !important; height: 40px !important; }
+  .hud-p-ic .os-ico { width: 38px !important; height: 38px !important; }
   .hud-portal.span-2 { min-height: 54px !important; padding: 8px 12px !important; }
   .hud-slots-card { padding: 8px 8px 10px; border-radius: 17px; }
   .hud-slots { margin-bottom: 7px !important; }
-  .hud-slot .os-ico { width: 26px !important; height: 26px !important; }
+  .hud-slot .os-ico { width: 30px !important; height: 30px !important; }
   .hud-goal-wrap { padding-top: 6px; }
   .hud-goal-hd { margin-bottom: 5px; font-size: 11px; }
 }
