@@ -11,7 +11,7 @@
 (function (root) {
   'use strict';
 
-  var GEMINI_MODEL = 'gemini-3.8-flash';
+  var GEMINI_MODEL = 'gemini-3.5-flash-lite';
   var TARGET_MIN_WORDS = 350;
   var TARGET_MAX_WORDS = 500;
   var STAGES = ['ambush', 'teach', 'practice', 'defend', 'mastered'];
@@ -203,7 +203,7 @@
         if (u && /^gemini-/i.test(u) && !/gemini-2\.|gemini-1\.5-|gemini-3\.8-flash-lite/i.test(u)) list.push(u);
       }
     } catch (e) {}
-    ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'].forEach(function (m) {
+    ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'].forEach(function (m) {
       if (list.indexOf(m) === -1) list.push(m);
     });
     return list;
@@ -912,7 +912,7 @@
           }
         };
         var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-        var timer = ctl ? setTimeout(function () { ctl.abort(); }, 55000) : null;
+        var timer = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
         try {
           var res = await fetch(endpoint, {
             method: 'POST',
@@ -949,7 +949,7 @@
           if (!_isOnline()) return { ok: false, offline: true, reason: 'انقطع الاتصال بالإنترنت.' };
           _trace.push(model + ':' + ((e && e.name === 'AbortError') ? 'TIMEOUT' : 'NET_ERR') + ':' + Math.round((Date.now() - _tOne) / 1000) + 's');
           lastReason = (e && e.name === 'AbortError')
-            ? ('انتهت مهلة الاتصال بـ ' + model + ' (55 ثانية).')
+            ? ('انتهت مهلة الاتصال بـ ' + model + ' (25 ثانية).')
             : ('فشل الشبكة مع ' + model + ': ' + ((e && e.message) || 'Network error'));
         }
       }
