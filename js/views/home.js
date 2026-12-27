@@ -39,8 +39,7 @@ function apRunAction(act) {
   else if (t === 'OPEN_TESTS' && typeof openTool === 'function') {
     if (typeof TS !== 'undefined' && act.subject) { TS.mode = 'subject'; TS.sub = act.subject; }
     openTool('tests');
-  } else if (t === 'OPEN_PODCAST' && typeof openSubjectPodcast === 'function' && act.subject) openSubjectPodcast(act.subject);
-  else if (t === 'REST_TIMER' && typeof openTool === 'function') openTool('timer');
+  } else if (t === 'REST_TIMER' && typeof openTool === 'function') openTool('timer');
   else if (t === 'OPEN_ADD_LECTURE' && typeof lecForm === 'function') lecForm();
   else if (t === 'OPEN_CHEATSHEET') openLivingCheatSheet(act.subject || '');
   else if (typeof go === 'function') go('home');

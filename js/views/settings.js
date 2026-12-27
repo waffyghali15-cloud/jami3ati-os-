@@ -17,7 +17,7 @@ var JMT_SET_TAB = 'general';
 function vSettings() {
   setTopbar(
     'حسابي والإعدادات',
-    (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml("go('home')", 'اليوم') : '<button type="button" class="jmt-back-btn" onclick="go(\'home\')">اليوم</button>'),
+    (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml("go('home')", 'المعلّم') : '<button type="button" class="jmt-back-btn" onclick="go(\'home\')">المعلّم</button>'),
     ''
   );
 
@@ -32,7 +32,7 @@ function vSettings() {
   var seg =
     '<div class="seg">' +
       '<button type="button" class="' + (JMT_SET_TAB === 'general' ? 'on' : '') + '" onclick="JMT_SET_TAB=\'general\';vSettings()">عام والحساب</button>' +
-      '<button type="button" class="' + (JMT_SET_TAB === 'ai' ? 'on' : '') + '" onclick="JMT_SET_TAB=\'ai\';vSettings()">الذكاء والصوت</button>' +
+      '<button type="button" class="' + (JMT_SET_TAB === 'ai' ? 'on' : '') + '" onclick="JMT_SET_TAB=\'ai\';vSettings()">الذكاء والمفاتيح</button>' +
       '<button type="button" class="' + (JMT_SET_TAB === 'adv' ? 'on' : '') + '" onclick="JMT_SET_TAB=\'adv\';vSettings()">متقدّم</button>' +
     '</div>';
 
@@ -42,9 +42,9 @@ function vSettings() {
     var gemKey = jmtGet('JMT_K_gemini');
     body =
       '<div class="card" id="jm-gem-card">' +
-        '<div class="hd" style="margin-bottom:8px"><b style="display:flex;align-items:center;gap:8px">' + setIco('set-api-key', 26) + 'مفتاح Gemini (المحادثة والأصوات)</b>' +
+        '<div class="hd" style="margin-bottom:8px"><b style="display:flex;align-items:center;gap:8px">' + setIco('set-api-key', 26) + 'مفتاح Gemini (المعلّم والذكاء)</b>' +
           '<span class="chip ' + (gemKey ? 'ok' : 'warn') + '">' + (gemKey ? 'مفعّل' : 'بدون مفتاح') + '</span></div>' +
-        '<small>' + (gemKey ? 'المفتاح محفوظ محلياً على جهازك — ينتهي بـ ••••' + esc(gemKey.slice(-4)) : 'الصق مفتاح Google AI Studio لتفعيل أصوات Gemini الحديثة والنموذج الذكي (يُحفظ محلياً فقط).') + '</small>' +
+        '<small>' + (gemKey ? 'المفتاح محفوظ محلياً على جهازك — ينتهي بـ ••••' + esc(gemKey.slice(-4)) : 'الصق مفتاح Google AI Studio لتفعيل المعلّم الذكي وشرح الدروس (يُحفظ محلياً فقط).') + '</small>' +
         '<div class="row" style="margin:9px 0 8px;gap:6px;align-items:center">' +
           '<input id="jm-gem-key" class="in" type="password" dir="ltr" autocomplete="off" spellcheck="false" placeholder="' + (gemKey ? 'الصق مفتاحاً جديداً للاستبدال' : 'AIza... أو مفتاح Gemini') + '" style="flex:1;min-width:0">' +
           '<button type="button" class="btn g sm" style="flex:none" onclick="jmtPasteToInput(\'jm-gem-key\')">' + uiIcon('copy', 14) + 'لصق</button>' +
@@ -81,8 +81,7 @@ function vSettings() {
           '<button type="button" class="btn g sm" onclick="openTool(\'ai\')">كل مزوّدي الذكاء</button>' +
           (key ? '<button type="button" class="btn d sm" onclick="jmtClearGroq()">حذف المفتاح</button>' : '') +
         '</div>' +
-      '</div>' +
-      renderVoiceSettingsCard(voice);
+      '</div>';
   } else if (JMT_SET_TAB === 'adv') {
     body =
       '<div class="card">' +
@@ -120,16 +119,13 @@ function vSettings() {
       '<div class="kpi-strip" style="margin-bottom:12px">' +
         '<div><b>' + d.lectures.length + '</b>محاضرة</div>' +
         '<div><b>' + d.chats.length + '</b>محادثة</div>' +
-        '<div><b>' + d.myQuestions.length + '</b>سؤال</div>' +
+        '<div><b>' + (typeof window.jmtReadTeacherVault === 'function' ? Object.keys(window.jmtReadTeacherVault() || {}).length : 0) + '</b>درس محفوظ</div>' +
       '</div>' +
       '<div class="card">' +
-        '<b style="display:flex;align-items:center;gap:8px;margin-bottom:10px">' + setIco('set-theme', 26) + 'المظهر والأجواء</b>' +
-        '<div class="set" style="margin-bottom:12px"><span class="grow">الوضع الداكن<small>الزمرد الملكي والذهب الهادئ</small></span>' +
+        '<b style="display:flex;align-items:center;gap:8px;margin-bottom:10px">' + setIco('set-theme', 26) + 'المظهر</b>' +
+        '<div class="set" style="margin-bottom:12px"><span class="grow">الوضع الداكن<small>الفحمي المحايد والكهرماني الهادئ</small></span>' +
           '<label class="switch"><input type="checkbox" ' + (theme === 'dark' ? 'checked' : '') + ' onchange="toggleTheme()"><span class="sw"></span></label></div>' +
-        '<small style="display:block;margin-bottom:8px">سمة الألوان والرصيف العائم</small>' +
-        '<div class="row-wrap">' + JMT_BGS.map(function (b) {
-          return '<button type="button" class="pill ' + (bg === b[0] ? 'on' : '') + '" onclick="jmtBg(\'' + b[0] + '\')">' + b[1] + '</button>';
-        }).join('') + '</div>' +
+
       '</div>' +
       '<div class="card">' +
         '<b style="display:flex;align-items:center;gap:8px;margin-bottom:4px">' + setIco('tool-backup', 26) + 'النسخ الاحتياطي والاستعادة</b>' +
@@ -282,108 +278,6 @@ function jmtTestGroq() {
     .catch(function () { st.textContent = 'تعذّر الوصول للشبكة'; });
 }
 
-function renderVoiceSettingsCard(voice) {
-  var hasG = typeof GeminiTTS !== 'undefined';
-  var cfg = hasG ? GeminiTTS.getConfig() : { engine: 'browser', model: 'gemini-3.8-flash-lite-tts', voice: 'Charon', voice2: 'Zephyr', styleKey: 'professor' };
-  var st = hasG ? GeminiTTS.statusInfo() : { mode: 'browser', ready: true, label: 'صوت المتصفح' };
-  var cacheN = hasG ? GeminiTTS.cacheCount() : 0;
-  var voices = (hasG && typeof GEMINI_VOICES !== 'undefined') ? GEMINI_VOICES : [];
-  var models = (hasG && typeof GEMINI_TTS_MODELS !== 'undefined') ? GEMINI_TTS_MODELS : [];
-  var styles = (hasG && typeof GEMINI_TTS_STYLES !== 'undefined') ? GEMINI_TTS_STYLES : {};
-  var isGemini = cfg.engine !== 'browser';
-
-  return '<div class="card">' +
-    '<div class="hd" style="margin-bottom:8px"><b style="display:flex;align-items:center;gap:6px">' + uiIcon('headphones', 18) + 'الصوت وأصوات Gemini الحديثة</b>' +
-      '<span class="chip ' + (st.ready ? 'ok' : 'warn') + '">' +
-      (st.mode === 'gateway' ? 'Gateway' : st.mode === 'direct' ? 'Gemini' : st.mode === 'browser' ? 'أوفلاين' : 'يحتاج مفتاح') +
-      '</span></div>' +
-    '<div class="set" style="margin-bottom:10px"><span class="grow">الرد الصوتي التلقائي<small>ينطق المساعد ردوده تلقائياً</small></span>' +
-      '<label class="switch"><input type="checkbox" ' + (voice ? 'checked' : '') + ' onchange="jmtVoice(this.checked)"><span class="sw"></span></label></div>' +
-    '<div class="row-wrap" style="margin-bottom:8px">' +
-      '<button type="button" class="pill ' + (isGemini ? 'on' : '') + '" onclick="jmtTtsSet(JMT_KEYS.ttsEngine,\'gemini\')">أصوات Gemini الحديثة</button>' +
-      '<button type="button" class="pill ' + (!isGemini ? 'on' : '') + '" onclick="jmtTtsSet(JMT_KEYS.ttsEngine,\'browser\')">صوت المتصفح (أوفلاين)</button>' +
-    '</div>' +
-    '<small style="display:block;margin-bottom:10px;color:var(--m)">' + esc(st.label) + '</small>' +
-    (isGemini
-      ? fld('نموذج الصوت', '<select class="in" id="jm-tts-model" onchange="jmtTtsSet(JMT_KEYS.ttsModel,this.value)">' +
-          models.map(function (m) {
-            return '<option value="' + esc(m.id) + '" ' + (cfg.model === m.id ? 'selected' : '') + '>' + esc(m.label) + '</option>';
-          }).join('') +
-        '</select>') +
-        fld('الصوت الأساسي (للمحادثة والأستاذ الشفهي)', '<select class="in" id="jm-tts-voice" onchange="jmtTtsSet(JMT_KEYS.ttsVoice,this.value)">' +
-          voices.map(function (v) {
-            return '<option value="' + esc(v.id) + '" ' + (cfg.voice === v.id ? 'selected' : '') + '>' + esc(v.name) + ' · ' + esc(v.gender) + ' (' + esc(v.role) + ')</option>';
-          }).join('') +
-        '</select>') +
-        fld('صوت المذيع الثاني (للبودكاست الثنائي)', '<select class="in" id="jm-tts-voice2" onchange="jmtTtsSet(JMT_KEYS.ttsVoice2,this.value)">' +
-          voices.map(function (v) {
-            return '<option value="' + esc(v.id) + '" ' + (cfg.voice2 === v.id ? 'selected' : '') + '>' + esc(v.name) + ' · ' + esc(v.gender) + '</option>';
-          }).join('') +
-        '</select>') +
-        fld('نبرة وأسلوب الإلقاء', '<select class="in" id="jm-tts-style" onchange="jmtTtsSet(JMT_KEYS.ttsStyle,this.value)">' +
-          Object.keys(styles).map(function (k) {
-            return '<option value="' + esc(k) + '" ' + (cfg.styleKey === k ? 'selected' : '') + '>' + esc(styles[k].label) + '</option>';
-          }).join('') +
-        '</select>') +
-        '<div id="jm-tts-st" style="font-size:12px;min-height:18px;margin-bottom:8px;color:var(--a)"></div>' +
-        '<div class="row-wrap">' +
-          '<button type="button" class="btn sm" onclick="jmtTtsPreview()">' + uiIcon('speaker', 15) + 'تجربة الصوت</button>' +
-          '<button type="button" class="btn g sm" onclick="stopSpeaking()">' + uiIcon('stop', 14) + 'إيقاف</button>' +
-          '<button type="button" class="btn g sm" onclick="jmtFocusGeminiKey()">' + uiIcon('key', 14) + (st.ready ? 'تغيير مفتاح Gemini' : 'إضافة مفتاح Gemini') + '</button>' +
-          (cacheN ? '<button type="button" class="btn g sm" onclick="jmtClearTtsCache()">' + uiIcon('broom', 14) + 'مسح الكاش (' + cacheN + ')</button>' : '') +
-        '</div>'
-      : '<button type="button" class="btn g sm" onclick="speakText(\'مرحباً بك في جامعتي، أنا مساعدك الدراسي الذكي.\',null,{forceBrowser:true})">' + uiIcon('speaker', 15) + 'تجربة صوت المتصفح</button>') +
-  '</div>';
-}
-
-function jmtTtsSet(key, val) {
-  jmtSet(key, val);
-  vSettings();
-}
-
-function jmtTtsPreview() {
-  var stEl = $('jm-tts-st');
-  if (typeof GeminiTTS === 'undefined') return;
-  if (!GeminiTTS.isActive()) {
-    if (stEl) stEl.textContent = '⚠ أضف مفتاح Gemini (أو فعّل ai-gateway) لتجربة أصوات Gemini الحديثة';
-    speakText('مرحباً بك في جامعتي، أعمل حالياً بصوت المتصفح.', null, { forceBrowser: true });
-    return;
-  }
-  var cfg = GeminiTTS.getConfig();
-  var sample = 'أهلاً بك في جامعتي. أنا صوت ' + cfg.voice + ' من جيمناي، جاهز لمساعدتك في المذاكرة وشرح المحاضرات بوضوح.';
-  if (stEl) stEl.textContent = '⏳ جارٍ توليد عيّنة بصوت ' + cfg.voice + '…';
-  if (typeof ldShow === 'function') ldShow('توليد عيّنة الصوت', 'جارٍ التوليد عبر Gemini بصوت ' + cfg.voice + '…');
-  var _ttsLdTimer = setTimeout(function () { if (typeof ldHide === 'function') ldHide(); }, 12000);
-  GeminiTTS.speak(
-    sample,
-    { model: cfg.model, voice: cfg.voice, styleKey: cfg.styleKey, noCache: true },
-    function () {
-      clearTimeout(_ttsLdTimer);
-      if (typeof ldHide === 'function') ldHide();
-      if (stEl) stEl.textContent = '✅ تم تشغيل صوت ' + cfg.voice + ' (' + cfg.model + ')';
-    },
-    function (reason) {
-      clearTimeout(_ttsLdTimer);
-      if (typeof ldHide === 'function') ldHide();
-      if (stEl) stEl.textContent = '⚠ تعذّر الاتصال بـ Gemini (' + (reason || '') + ') — تحقق من المفتاح أو VPN أو البوابة';
-    }
-  );
-}
-
-function jmtClearTtsCache() {
-  if (typeof GeminiTTS === 'undefined') return;
-  GeminiTTS.clearCache().then(function (n) {
-    toast('تم مسح ' + n + ' مقطع صوتي من الذاكرة المحلية ✓');
-    vSettings();
-  });
-}
-
-function jmtVoice(on) {
-  jmtSet(JMT_KEYS.voiceReply, on ? '1' : '');
-  VOICE_AUTO_SPEAK = !!on;
-  toast(on ? 'فُعّل الرد الصوتي' : 'أُوقف الرد الصوتي');
-}
-
 function jmtBg(v) {
   jmtSet(JMT_KEYS.bg, v);
   applyTheme();
@@ -415,7 +309,7 @@ function jmtResetSb() {
 function jmtReset() {
   openConfirmModal({
     title: 'مسح الإعدادات المحلية',
-    message: 'سيتم مسح جميع مفاتيح الذكاء (Groq, Gemini, Cerebras, OpenRouter) والصوت والخلفية وإعدادات Supabase من هذا الجهاز دون حذف محاضراتك.',
+    message: 'سيتم مسح جميع مفاتيح الذكاء (Gemini, Groq, Cerebras, OpenRouter) وإعدادات Supabase من هذا الجهاز دون حذف محاضراتك ودروسك المحفوظة.',
     confirmText: 'مسح الكل',
     cancelText: 'إلغاء',
     danger: true,

@@ -176,6 +176,10 @@ function exitCurrentScreen() {
   if (hasOpenModal()) { closeConfirmModal(); return; }
   if (window.VM_ON && typeof vmStop === 'function') { vmStop(); return; }
   if (hasOpenOverlay()) { closeOv(); return; }
+  if (TAB === 'home' && typeof window.tsIsInStage === 'function' && window.tsIsInStage() && typeof window.tsExitStage === 'function') {
+    window.tsExitStage();
+    return;
+  }
   if (typeof QUIZ !== 'undefined' && QUIZ) {
     confirmLeaveQuiz(function () { killQuiz(); go('tools', 'tests'); });
     return;

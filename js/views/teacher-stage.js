@@ -820,6 +820,7 @@ function tsEnterSubject(encSubj, encUnitId) {
     return;
   }
   _tsSession = res.session;
+  if (typeof pushHistoryGuard === 'function') pushHistoryGuard();
 
   var saved = _tsLoadSavedLesson(_tsSession.subjectKey, _tsSession.unit.id);
   if (saved && saved.flow) {
@@ -1094,6 +1095,7 @@ if (typeof window !== 'undefined') {
   window.tsEnterSubject = tsEnterSubject;
   window.tsAddLectureFor = tsAddLectureFor;
   window.tsExitStage = tsExitStage;
+  window.tsIsInStage = function () { return Boolean(_tsSession && _tsFlow); };
   window.tsGoSettings = tsGoSettings;
   window.tsRetryPart = tsRetryPart;
   window.tsPickAmbush = tsPickAmbush;

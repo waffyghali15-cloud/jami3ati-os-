@@ -639,13 +639,9 @@ function openLectureExportMenu(id) {
   var l = getData().lectures.find(function (x) { return x.id === id; });
   if (!l) return;
   openOv(
-    '<div class="ov-head">' + _lecBack("viewLecture('" + id + "'," + CUR.n + ",'" + CUR.mode + "')", 'رجوع') + '<b>تصدير واستوديو المحاضرة</b></div>' +
+    '<div class="ov-head">' + _lecBack("viewLecture('" + id + "'," + CUR.n + ",'" + CUR.mode + "')", 'رجوع') + '<b>تصدير المحاضرة</b></div>' +
     '<div class="ov-body">' +
       '<div class="card"><b style="display:block">' + esc(l.title) + '</b><small style="display:block;margin-top:2px">' + esc(l.subject) + ' · ' + lecPages(l).length + ' صفحة</small></div>' +
-      '<button type="button" class="sj-pod-hero" style="margin-bottom:12px" onclick="openSubjectPodcast(\'' + esc(l.subject) + '\',\'' + esc(id) + '\')">' +
-        '<span class="sj-pod-icon" aria-hidden="true">' + _lec3d('lib-audio', 34) + '</span>' +
-        '<span class="sj-pod-body"><b>استمع وحمّل المحاضرة كاملة صوتياً</b><small>قراءة حرفية كاملة · متابعة من حيث توقفت · حفظ WAV</small></span>' +
-      '</button>' +
       (l.pdfId ? '<button type="button" class="btn" style="margin-bottom:10px" onclick="exportLectureOriginal(\'' + id + '\')">' + _lecIco('pdf', 16) + 'تصدير ملف PDF الأصلي</button>' : '') +
       '<button type="button" class="btn g" style="margin-bottom:10px" onclick="exportLectureFormattedPdf(\'' + id + '\')">' + _lecIco('download', 16) + 'استخراج وتصدير النص الكامل + التظليلات كـ PDF</button>' +
       '<button type="button" class="btn g" onclick="exportLectureTxt(\'' + id + '\')">' + _lecIco('copy', 16) + 'استخراج وتصدير كملف نصي (.txt)</button>' +

@@ -108,7 +108,7 @@ function vToolsHub() {
 
   setTopbar(
     'الأدوات',
-    (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml("go('home')", 'اليوم') : '<button type="button" class="jmt-back-btn" onclick="go(\'home\')">اليوم</button>'),
+    (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml("go('home')", 'المعلّم') : '<button type="button" class="jmt-back-btn" onclick="go(\'home\')">المعلّم</button>'),
     ''
   );
 

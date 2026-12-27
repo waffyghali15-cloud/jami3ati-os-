@@ -6,7 +6,7 @@ var CH = null, CQ = '';
 function vChats() {
   setTopbar(
     'المساعد الذكي',
-    (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml("go('home')", 'اليوم') : '<button type="button" class="jmt-back-btn" onclick="go(\'home\')">اليوم</button>'),
+    (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml("go('home')", 'المعلّم') : '<button type="button" class="jmt-back-btn" onclick="go(\'home\')">المعلّم</button>'),
     '<button type="button" class="tb-btn" onclick="newChat()">' + uiIcon('plus', 15) + ' جديدة</button>'
   );
   var aiIco = (typeof renderOsIcon === 'function') ? renderOsIcon('nav-assistant', { size: 20, eager: true }) : uiIcon('assistant', 16);
@@ -100,12 +100,10 @@ function openChat(c) {
       (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml('closeChat()', 'رجوع') : '<button type="button" class="jmt-back-btn x-btn" onclick="closeChat()">رجوع</button>') +
       '<b id="ch-t">' + esc(CH.title) + '</b>' +
       '<button type="button" class="ui-icon-btn" onclick="exportCurrentChatPdf()" title="تصدير PDF" aria-label="تصدير PDF">' + uiIcon('download', 16) + '</button>' +
-      '<button type="button" class="ui-icon-btn" onclick="toggleVLoop()" title="وضع الصوت الحي" aria-label="وضع الصوت الحي">' + uiIcon('headphones', 16) + '</button>' +
       '<button type="button" class="ui-icon-btn" onclick="renChat()" title="تعديل الاسم" aria-label="تعديل الاسم">' + uiIcon('pen', 15) + '</button>' +
     '</div>' +
     '<div class="ov-body" id="ch-box"></div>' +
     '<div class="cmp">' +
-      '<button type="button" class="mic" onclick="toggleVoiceInput(\'ch-in\')" aria-label="إدخال صوتي">' + uiIcon('mic', 17) + '</button>' +
       '<textarea id="ch-in" rows="1" placeholder="اكتب رسالتك…" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();chSend()}"></textarea>' +
       '<button type="button" class="snd" onclick="chSend()" aria-label="إرسال">' + uiIcon('send', 17) + '</button>' +
     '</div>'
@@ -171,7 +169,6 @@ function drawCh() {
       : '<div class="am"><span class="mk">' + uiIcon('assistant', 16) + '</span>' + md(m.content) +
         '<div class="acts">' +
           '<button type="button" onclick="copyMsg(' + i + ')">' + uiIcon('copy', 12) + ' نسخ</button>' +
-          '<button type="button" onclick="speakText(CH.messages[' + i + '].content)">' + uiIcon('speaker', 12) + ' استماع</button>' +
           (i === n - 1 ? '<button type="button" onclick="chRegen()">' + uiIcon('refresh', 12) + ' إعادة</button>' : '') +
         '</div></div>';
   }).join('') :
@@ -225,8 +222,6 @@ async function chSend(txt) {
     var a = await callGroqMessages([{ role: 'system', content: sys }].concat(cleanHist), 0.5, 2048);
 
     cur.messages.push({ role: 'assistant', content: a });
-    if (VOICE_AUTO_SPEAK && !window.VM_ON) speakText(a);
-
     if (first) {
       cur.title = q.slice(0, 40);
       callGroqMessages([

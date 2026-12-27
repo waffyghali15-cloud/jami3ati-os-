@@ -97,7 +97,7 @@ function vLectures() {
 
   setTopbar(
     'موادي',
-    (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml("go('home')", 'اليوم') : '<button type="button" class="jmt-back-btn" onclick="go(\'home\')">اليوم</button>'),
+    (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml("go('home')", 'المعلّم') : '<button type="button" class="jmt-back-btn" onclick="go(\'home\')">المعلّم</button>'),
     '<button type="button" class="tb-btn" onclick="openStandalonePdfPicker()">' + (typeof uiIcon === 'function' ? uiIcon('pdf', 15) : '') + 'PDF</button>'
   );
 
@@ -161,14 +161,11 @@ function jmtDocThumb(color) {
 
 function jmtLecRow(l, color) {
   var n = lecPages(l).length, m = l.maxPage || 0, pct = n ? Math.round(Math.min(n, m) / n * 100) : 0, id = esc(l.id), im = l.thumb || l.img;
-  var podP = (typeof GeminiTTS !== 'undefined' && GeminiTTS.getBestProgressForLecture) ? GeminiTTS.getBestProgressForLecture(l.id) : null;
-  var podIc = typeof uiIcon === 'function' ? uiIcon('headphones', 18) : jmtIc('headphones', 18);
   var trIc = typeof uiIcon === 'function' ? uiIcon('trash', 17) : jmtIc('trash', 17);
   return '<div class="lc" onclick="viewLecture(\'' + id + '\')">' +
     (im ? '<img class="lc-th" alt="" src="' + esc(im) + '">' : jmtDocThumb(color)) +
-    '<span class="lc-b"><b>' + esc(l.title) + '</b><small>' + n + ' صفحة' + (l.pdfId ? ' · PDF' : '') + (l.proof ? ' · منقّحة' : '') + (pct ? ' · ' + pct + '%' : '') + (podP && podP.pct > 0 ? ' · صوت ' + podP.pct + '%' : '') + '</small>' +
+    '<span class="lc-b"><b>' + esc(l.title) + '</b><small>' + n + ' صفحة' + (l.pdfId ? ' · PDF' : '') + (l.proof ? ' · منقّحة' : '') + (pct ? ' · ' + pct + '%' : '') + '</small>' +
     '<span class="sj-bar dk"><i style="width:' + pct + '%"></i></span></span>' +
-    '<button type="button" class="lc-x" style="color:var(--b)" aria-label="استماع للبودكاست الكامل" onclick="event.stopPropagation();openSubjectPodcast(jmtSubjOpen,\'' + id + '\')" title="استوديو البودكاست الكامل">' + podIc + '</button>' +
     '<button type="button" class="lc-x" aria-label="حذف" onclick="event.stopPropagation();delLecture(\'' + id + '\')">' + trIc + '</button></div>';
 }
 
@@ -193,32 +190,9 @@ function jmtVSubject() {
   var lecs = s.lecs.slice().sort(function (a, b) { return a.title.localeCompare(b.title, 'ar', { numeric: true }) || a.created - b.created; });
   var att = (typeof attCalc === 'function') ? attCalc(name) : null;
 
-  /* البحث عن آخر موضع استماع محفوظ في هذه المادة لعرض زر المتابعة */
-  var resumeLec = null, resumeProg = null;
-  if (typeof GeminiTTS !== 'undefined' && GeminiTTS.getBestProgressForLecture) {
-    lecs.forEach(function (x) {
-      var p = GeminiTTS.getBestProgressForLecture(x.id);
-      if (p && p.pct > 0 && p.pct < 100 && (!resumeProg || (p.updatedAt || 0) > (resumeProg.updatedAt || 0))) {
-        resumeProg = p;
-        resumeLec = x;
-      }
-    });
-  }
-  var podIco = (typeof renderOsIcon === 'function') ? renderOsIcon('lib-audio', { size: 36 }) : (typeof uiIcon === 'function' ? uiIcon('headphones', 24) : jmtIc('headphones', 24));
-  var podCta =
-    '<button type="button" class="sj-pod-hero" onclick="openSubjectPodcast(jmtSubjOpen' + (resumeLec ? ',\'' + esc(resumeLec.id) + '\'' : '') + ')">' +
-      '<img class="sj-pod-art" src="./assets/art/portal-podcast.jpg" alt="" decoding="async" onerror="this.style.display=\'none\'">' +
-      '<span class="sj-pod-glow" aria-hidden="true"></span>' +
-      '<span class="sj-pod-icon" aria-hidden="true">' + podIco + '</span>' +
-      '<span class="sj-pod-body">' +
-        '<span class="sj-pod-badge">استوديو Gemini 3.8 · قراءة حرفية كاملة</span>' +
-        '<b>بودكاست وصوت المادة الكامل</b>' +
-        '<small>' + (resumeLec
-          ? ('متابعة «' + esc(resumeLec.title) + '» من حيث توقفت (' + resumeProg.pct + '%)')
-          : 'استمع لكل محاضرة كاملة حرفياً · متابعة فورية · تحميل أوفلاين') + '</small>' +
-      '</span>' +
-      '<span class="sj-pod-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' +
-    '</button>';
+  var podCta = lecs.length
+    ? '<button type="button" class="btn" style="width:100%;margin-bottom:14px" onclick="go(\'home\');if(typeof tsEnterSubject===\'function\')tsEnterSubject(\'' + ek + '\')">ادخل الحصة مع المعلّم الذكي ←</button>'
+    : '';
 
   var seg =
     '<div class="seg" style="margin-bottom:14px">' +
