@@ -92,9 +92,10 @@ img, svg, canvas, video { max-width: 100%; }
     box-shadow: none;
     display: grid;
     grid-template-columns: 256px minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
     grid-template-areas:
       "nav topbar"
+      "nav banner"
       "nav view";
   }
   .topbar {
@@ -277,7 +278,7 @@ img, svg, canvas, video { max-width: 100%; }
   width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 14px 16px calc(120px + env(safe-area-inset-bottom, 0px));
+  padding: 14px 16px calc(128px + env(safe-area-inset-bottom, 0px));
   scrollbar-width: thin;
   word-break: break-word;
   scroll-behavior: smooth;
@@ -290,6 +291,23 @@ img, svg, canvas, video { max-width: 100%; }
 .view::-webkit-scrollbar { width: 4px; }
 .view::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 9px; }
 .view > * { animation: fadeSlide 0.28s var(--ease); }
+
+/* طبقة تغطية سفلية مغلقة تمتد خلف وأسفل الشريط السفلي العائم حتى الحافة السفلية (bottom: 0) */
+.app-shell::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(88px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, transparent 0%, var(--bg) 34%, var(--bg) 100%);
+  pointer-events: none;
+  z-index: 16;
+}
+.app-shell:has(.view.auth-mode)::after { display: none; }
+@media (min-width: 1024px) {
+  .app-shell::after { display: none; }
+}
 
 /* رصيف التنقّل الزجاجي العائم (Floating Pill Dock) */
 .bottom-nav {

@@ -24,15 +24,24 @@ function startTickers() {
   }, 400);
 }
 
-/* تسجيل Service Worker لـ PWA مع إشعار تحديث واضح دون إعادة تحميل قسرية */
+/* تسجيل Service Worker لـ PWA مع إشعار تحديث أنيق أسفل الرأس العلوي دون تغطية الشعار أو البحث */
 function _showSwUpdateBanner() {
   if (document.getElementById('jmt-sw-banner')) return;
   var bar = document.createElement('div');
   bar.id = 'jmt-sw-banner';
   bar.className = 'jmt-sw-banner';
   bar.setAttribute('role', 'status');
-  bar.innerHTML = '<span>تحديث متاح الآن</span><button type="button" id="jmt-sw-reload">أعد التحميل</button>';
-  document.body.appendChild(bar);
+  bar.innerHTML =
+    '<span class="jmt-sw-msg"><i class="jmt-sw-dot" aria-hidden="true"></i>تحديث متاح الآن</span>' +
+    '<div class="jmt-sw-acts">' +
+      '<button type="button" id="jmt-sw-reload" class="jmt-sw-reload">أعد التحميل</button>' +
+      '<button type="button" id="jmt-sw-close" class="jmt-sw-close" aria-label="إغلاق">×</button>' +
+    '</div>';
+  var tb = document.getElementById('topbar');
+  var shell = document.getElementById('app-shell');
+  if (tb && tb.parentElement) tb.insertAdjacentElement('afterend', bar);
+  else if (shell) shell.insertBefore(bar, shell.firstChild);
+  else document.body.appendChild(bar);
   var btn = document.getElementById('jmt-sw-reload');
   if (btn) {
     btn.onclick = function () {
@@ -41,6 +50,10 @@ function _showSwUpdateBanner() {
       }
       location.reload();
     };
+  }
+  var clsBtn = document.getElementById('jmt-sw-close');
+  if (clsBtn) {
+    clsBtn.onclick = function () { bar.remove(); };
   }
 }
 
