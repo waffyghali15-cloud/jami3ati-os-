@@ -2188,3 +2188,31 @@ html[data-theme="dark"],
   color: #f4f7f5;
   font-size: 13px;
 }
+
+/* === V93_TEACHER_DYNAMIC_STAGE_START === */
+.ts-sc-toprow { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+.ts-ai-live-badge { font-size:11px; font-weight:700; padding:4px 10px; border-radius:999px; background:rgba(52,211,153,0.14); border:1px solid rgba(52,211,153,0.35); color:#6EE7B7; }
+.ts-ai-live-badge.warn { background:rgba(229,193,104,0.14); border-color:rgba(229,193,104,0.38); color:#F3D891; }
+.ts-ai-loading { text-align:center; padding:34px 20px !important; }
+.ts-ai-spinner { width:44px; height:44px; margin:0 auto 14px; border-radius:50%; border:3px solid rgba(229,193,104,0.2); border-top-color:#E5C168; border-right-color:#34D399; animation:tsSpin 0.85s linear infinite; }
+@keyframes tsSpin { to { transform:rotate(360deg); } }
+.ts-ai-error-card { border-color:rgba(248,113,113,0.45) !important; }
+.ts-err-detail { background:rgba(127,29,29,0.28); border:1px solid rgba(248,113,113,0.35); border-radius:12px; padding:12px 14px; font-size:13px; line-height:1.65; color:#FECACA; margin:10px 0 16px; word-break:break-word; }
+.ts-hook-box { background:linear-gradient(135deg, rgba(229,193,104,0.14), rgba(16,185,129,0.08)); border-right:3px solid #E5C168; border-radius:12px; padding:12px 14px; margin:10px 0 14px; font-size:14.5px; line-height:1.75; color:#F8FAFC; }
+.ts-dyn-blocks { display:flex; flex-direction:column; gap:12px; margin:14px 0; }
+.ts-dyn-block { background:rgba(9,26,22,0.72); border:1px solid rgba(229,193,104,0.2); border-radius:14px; padding:13px 14px; }
+.ts-dyn-block h4 { margin:0 0 8px; font-size:14.5px; color:#E5C168; font-weight:800; }
+.ts-dyn-block p { margin:0; font-size:14px; line-height:1.8; color:#E7F1EC; }
+.ts-dyn-block.is-analogy { background:linear-gradient(135deg, rgba(16,185,129,0.13), rgba(9,26,22,0.82)); border-color:rgba(52,211,153,0.35); }
+.ts-dyn-block.is-analogy h4 { color:#6EE7B7; }
+.ts-dyn-steps { margin:0; padding-inline-start:20px; display:flex; flex-direction:column; gap:7px; font-size:14px; line-height:1.75; color:#E7F1EC; }
+.ts-dyn-table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; margin-top:6px; }
+.ts-dyn-table { width:100%; border-collapse:collapse; font-size:13px; }
+.ts-dyn-table th, .ts-dyn-table td { border:1px solid rgba(229,193,104,0.22); padding:8px 10px; text-align:right; line-height:1.55; }
+.ts-dyn-table th { background:rgba(229,193,104,0.14); color:#F3D891; font-weight:700; }
+.ts-summary-box { background:rgba(7,20,17,0.65); border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:12px 14px; margin:12px 0; }
+.ts-summary-box > small { display:block; color:#E5C168; font-weight:700; margin-bottom:6px; font-size:12px; }
+.ts-check-q { background:rgba(52,211,153,0.09); border:1px dashed rgba(52,211,153,0.4); border-radius:12px; padding:12px 14px; margin:12px 0; }
+.ts-check-q small { display:block; color:#6EE7B7; font-weight:700; margin-bottom:4px; font-size:12px; }
+.ts-check-q p { margin:0; font-size:14px; line-height:1.7; color:#F1F5F9; }
+/* === V93_TEACHER_DYNAMIC_STAGE_END === */

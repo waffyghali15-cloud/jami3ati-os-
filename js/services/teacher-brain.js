@@ -176,14 +176,33 @@
     return '';
   }
 
-  function _getGeminiModel() {
+  function _getGeminiModels() {
+    var list = [];
     try {
       if (typeof localStorage !== 'undefined') {
         var u = String(localStorage.getItem('JMT_M_gemini') || '').trim();
-        if (u && /gemini-2\.5-flash/i.test(u)) return u;
+        if (u && /^gemini-/i.test(u)) list.push(u);
       }
     } catch (e) {}
-    return GEMINI_MODEL;
+    ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'].forEach(function (m) {
+      if (list.indexOf(m) === -1) list.push(m);
+    });
+    return list;
+  }
+
+  function _getGeminiModel() {
+    return _getGeminiModels()[0] || GEMINI_MODEL;
+  }
+
+  function _hasFallbackLlm() {
+    if (typeof callGroqMessages !== 'function') return false;
+    try {
+      if (typeof localStorage === 'undefined') return false;
+      if (localStorage.getItem('JMT_USE_GATEWAY') === '1') return true;
+      var keys = ['GROQ_API_KEY', 'JMT_K_cerebras', 'JMT_K_openrouter', 'JMT_K_gemini'];
+      return keys.some(function (k) { return Boolean(String(localStorage.getItem(k) || '').trim()); });
+    } catch (e) {}
+    return false;
   }
 
   /* ---------- 1. مفكك المحاضرات الذكي (عزل صارم 100% بين المواد) ---------- */
@@ -437,26 +456,27 @@
 
   function getSubjectOverview(data, subject, nowMs) {
     var units = sliceSubjectCurriculum(data, subject);
+    var hasContent = units.length > 0;
     var sm = getSubjectMemory(data, subject);
-    var weak = getUnresolvedWeakPoints(data, subject);
+    var weak = hasContent ? getUnresolvedWeakPoints(data, subject) : [];
     var ptrs = _resolveUnitPointers(units, sm);
     var dk = _dateKey(nowMs);
-    var todayDone = (ensureMemory(data).dailyCrossSubjectLog[dk] || []).filter(function (x) {
+    var todayDone = hasContent ? (ensureMemory(data).dailyCrossSubjectLog[dk] || []).filter(function (x) {
       return x && x.subjectKey === _normalizeSubject(subject) && x.action === 'mastered';
-    }).length;
+    }).length : 0;
     return {
       subject: String(subject || '').trim(),
       subjectKey: _normalizeSubject(subject),
       totalUnits: units.length,
-      completedCount: ptrs.completedCount,
+      completedCount: hasContent ? ptrs.completedCount : 0,
       pendingWeakCount: weak.length,
       weakPoints: weak,
-      lastStoppedUnitTitle: sm.lastStoppedUnitTitle || '',
-      lastStoppedDate: sm.lastStoppedDate || '',
-      todayUnit: ptrs.todayUnit,
-      tomorrowUnit: ptrs.tomorrowUnit || (sm.tomorrowUnitTitle ? { title: sm.tomorrowUnitTitle, id: sm.tomorrowUnitId } : null),
+      lastStoppedUnitTitle: hasContent ? (sm.lastStoppedUnitTitle || '') : '',
+      lastStoppedDate: hasContent ? (sm.lastStoppedDate || '') : '',
+      todayUnit: hasContent ? ptrs.todayUnit : null,
+      tomorrowUnit: hasContent ? (ptrs.tomorrowUnit || (sm.tomorrowUnitTitle ? { title: sm.tomorrowUnitTitle, id: sm.tomorrowUnitId } : null)) : null,
       todayCompletedCount: todayDone,
-      hasContent: units.length > 0
+      hasContent: hasContent
     };
   }
 
@@ -471,22 +491,27 @@
       });
     }
     var overviews = subjects.map(function (s) { return getSubjectOverview(data, s, nowMs); });
+    overviews.sort(function (a, b) {
+      if (a.hasContent !== b.hasContent) return a.hasContent ? -1 : 1;
+      if (b.pendingWeakCount !== a.pendingWeakCount) return b.pendingWeakCount - a.pendingWeakCount;
+      var dateCmp = String(b.lastStoppedDate || '').localeCompare(String(a.lastStoppedDate || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return (b.totalUnits - a.totalUnits) || (a.completedCount - b.completedCount);
+    });
     var todayLog = getCrossSubjectSummary(data, dk, '');
     var lastSubj = overviews
-      .filter(function (o) { return o.lastStoppedUnitTitle; })
+      .filter(function (o) { return o.hasContent && o.lastStoppedUnitTitle; })
       .sort(function (a, b) { return String(b.lastStoppedDate).localeCompare(String(a.lastStoppedDate)); })[0] || null;
-    var priority = overviews.slice().sort(function (a, b) {
-      return (b.pendingWeakCount - a.pendingWeakCount) || (Number(b.hasContent) - Number(a.hasContent)) || (a.completedCount - b.completedCount);
-    })[0] || null;
+    var priority = overviews.find(function (o) { return o.hasContent; }) || overviews[0] || null;
 
     var parts = [];
     if (lastSubj) parts.push('توقّفت مؤخّراً في ' + lastSubj.subject + ' عند «' + lastSubj.lastStoppedUnitTitle + '».');
     if (todayLog.totalCount > 0) parts.push('أنجزت اليوم ' + todayLog.totalCount + (todayLog.totalCount === 1 ? ' وحدة' : (todayLog.totalCount === 2 ? ' وحدتين' : ' وحدات')) + ' عبر موادك.');
-    else parts.push('لم تُختم أي وحدة اليوم بعد.');
+    else parts.push('جاهز لبدء حصة تدريس حقيقية الآن.');
     if (priority && priority.hasContent) {
       parts.push('أولويتك الآن: ' + priority.subject + (priority.pendingWeakCount > 0 ? (' (' + priority.pendingWeakCount + (priority.pendingWeakCount === 1 ? ' نقطة مراجعة' : ' نقاط مراجعة') + ').') : '.'));
-    } else if (!overviews.length) {
-      parts.push('أضف أول مادة ومحاضرة ليبدأ المعلّم بتجهيز خطتك.');
+    } else {
+      parts.push('أضف أول محاضرة لإحدى موادك ليبدأ المعلّم التدريس الفعلي.');
     }
 
     return {
@@ -556,6 +581,13 @@
   }
 
   /* ---------- 3. محلل JSON الدفاعي + مُجمّع السياق + Gemini Structured Orchestrator ---------- */
+  function _repairJsonText(str) {
+    var s = String(str || '');
+    s = s.replace(/\\(?!["\\/bfnrtu]|u[0-9a-fA-F]{4})/g, '\\\\');
+    s = s.replace(/,\s*([}\]])/g, '$1');
+    return s;
+  }
+
   function safeParseJson(raw) {
     if (raw == null) return null;
     if (typeof raw === 'object') return raw;
@@ -564,21 +596,26 @@
       .replace(/\s*```\s*$/i, '')
       .trim();
     if (!s) return null;
-    try { return JSON.parse(s); } catch (e0) {}
+    var tries = [s, _repairJsonText(s)];
     if (root.MathRender && typeof root.MathRender.sanitizeLatexJsonText === 'function') {
-      try { return JSON.parse(root.MathRender.sanitizeLatexJsonText(s)); } catch (e1) {}
+      try { tries.push(root.MathRender.sanitizeLatexJsonText(s)); } catch (e) {}
+    }
+    for (var t = 0; t < tries.length; t++) {
+      try { return JSON.parse(tries[t]); } catch (e0) {}
     }
     if (typeof extractBalancedJson === 'function') {
       var bj = extractBalancedJson(s);
       if (bj) return bj;
     }
-    var firstBrace = s.search(/[{\[]/);
-    if (firstBrace >= 0) {
-      var open = s[firstBrace];
+    for (var ti = 0; ti < tries.length; ti++) {
+      var src = tries[ti];
+      var firstBrace = src.search(/[{\[]/);
+      if (firstBrace < 0) continue;
+      var open = src[firstBrace];
       var close = open === '{' ? '}' : ']';
       var depth = 0, inStr = false, escCh = false;
-      for (var i = firstBrace; i < s.length; i++) {
-        var c = s[i];
+      for (var i = firstBrace; i < src.length; i++) {
+        var c = src[i];
         if (inStr) {
           if (escCh) escCh = false;
           else if (c === '\\') escCh = true;
@@ -590,7 +627,7 @@
         else if (c === close) {
           depth--;
           if (depth === 0) {
-            var cand = s.slice(firstBrace, i + 1).replace(/,\s*([}\]])/g, '$1');
+            var cand = _repairJsonText(src.slice(firstBrace, i + 1));
             try { return JSON.parse(cand); } catch (e2) { break; }
           }
         }
@@ -625,47 +662,90 @@
 
   async function _callGeminiJson(systemPrompt, userParts, maxTokens) {
     if (!_isOnline()) {
-      return { ok: false, offline: true, reason: 'لا يوجد اتصال بالإنترنت — يعمل المعلّم الآن بالمحتوى المحلي المحفوظ.' };
+      return { ok: false, offline: true, reason: 'لا يوجد اتصال بالإنترنت.' };
     }
     var apiKey = _getGeminiKey();
-    if (!apiKey) {
-      return { ok: false, noKey: true, reason: 'مفتاح Gemini غير مضاف — يمكنك إضافة المفتاح من «حسابي» أو المتابعة بالوضع المحلي.' };
-    }
-    var model = _getGeminiModel();
-    var endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
-    var payload = {
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents: [{ role: 'user', parts: userParts }],
-      generationConfig: {
-        temperature: 0.35,
-        maxOutputTokens: maxTokens || 2048,
-        responseMimeType: 'application/json'
+    var hasAudio = Array.isArray(userParts) && userParts.some(function (p) { return p && p.inlineData; });
+    var lastReason = '';
+
+    if (apiKey) {
+      var models = _getGeminiModels();
+      var outTok = Math.max(Number(maxTokens) || 4096, 4096);
+      for (var mi = 0; mi < models.length; mi++) {
+        var model = models[mi];
+        var endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
+        var payload = {
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: userParts }],
+          generationConfig: {
+            temperature: 0.4,
+            maxOutputTokens: Math.min(outTok, 8192),
+            responseMimeType: 'application/json'
+          }
+        };
+        var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        var timer = ctl ? setTimeout(function () { ctl.abort(); }, 55000) : null;
+        try {
+          var res = await fetch(endpoint, {
+            method: 'POST',
+            signal: ctl ? ctl.signal : undefined,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (timer) clearTimeout(timer);
+          var json = await res.json().catch(function () { return {}; });
+          if (!res.ok) {
+            var msg = (json && json.error && json.error.message) || ('HTTP ' + res.status);
+            lastReason = 'Gemini (' + model + ') HTTP ' + res.status + ': ' + msg;
+            if (res.status === 401 || res.status === 403) {
+              break;
+            }
+            continue;
+          }
+          var cand0 = (json.candidates || [])[0] || {};
+          var parts = (cand0.content || {}).parts;
+          var raw = Array.isArray(parts) ? parts.map(function (p) { return p.text || ''; }).join('\n') : '';
+          var parsed = safeParseJson(raw);
+          if (parsed && typeof parsed === 'object') {
+            return { ok: true, model: model, data: parsed, raw: raw };
+          }
+          lastReason = 'Gemini (' + model + '): ردّ غير مكتمل (' + (cand0.finishReason || 'JSON_PARSE') + ')';
+        } catch (e) {
+          if (timer) clearTimeout(timer);
+          if (!_isOnline()) return { ok: false, offline: true, reason: 'انقطع الاتصال بالإنترنت.' };
+          lastReason = (e && e.name === 'AbortError')
+            ? ('انتهت مهلة الاتصال بـ ' + model + ' (55 ثانية).')
+            : ('فشل الشبكة مع ' + model + ': ' + ((e && e.message) || 'Network error'));
+        }
       }
-    };
-    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 35000) : null;
-    try {
-      var res = await fetch(endpoint, {
-        method: 'POST',
-        signal: ctl ? ctl.signal : undefined,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (timer) clearTimeout(timer);
-      var json = await res.json().catch(function () { return {}; });
-      if (!res.ok) {
-        var msg = (json && json.error && json.error.message) || ('HTTP ' + res.status);
-        return { ok: false, status: res.status, reason: 'تعذّر الاتصال بـ Gemini: ' + msg };
-      }
-      var text = (((json.candidates || [])[0] || {}).content || {}).parts;
-      var raw = Array.isArray(text) ? text.map(function (p) { return p.text || ''; }).join('\n') : '';
-      var parsed = safeParseJson(raw);
-      if (!parsed) return { ok: false, parseError: true, raw: raw, reason: 'تعذّر تحليل استجابة JSON المنظمة.' };
-      return { ok: true, model: model, data: parsed, raw: raw };
-    } catch (e) {
-      if (timer) clearTimeout(timer);
-      return { ok: false, offline: !_isOnline(), reason: (e && e.name === 'AbortError') ? 'انتهت مهلة الاتصال بـ Gemini.' : 'تعذّر الوصول إلى Gemini حالياً — جاري استخدام الوضع المحلي.' };
     }
+
+    if (!hasAudio && _hasFallbackLlm()) {
+      try {
+        var userText = Array.isArray(userParts)
+          ? userParts.map(function (p) { return (p && p.text) || ''; }).join('\n')
+          : String(userParts || '');
+        var llmOut = await callGroqMessages(
+          [{ role: 'system', content: systemPrompt }, { role: 'user', content: userText }],
+          0.35,
+          Math.min(Math.max(Number(maxTokens) || 3000, 2600), 4096),
+          { jsonMode: true, priority: 'user_interactive' }
+        );
+        var llmParsed = safeParseJson(llmOut);
+        if (llmParsed && typeof llmParsed === 'object') {
+          var mUsed = (typeof window !== 'undefined' && window.JMT_LAST && window.JMT_LAST.m) || 'llm-fallback';
+          return { ok: true, model: mUsed, data: llmParsed, raw: llmOut };
+        }
+        lastReason = lastReason || 'تعذّر تحليل JSON من المزوّد الاحتياطي.';
+      } catch (le) {
+        lastReason = lastReason || ((le && le.message) || 'تعذّر الاتصال بمزوّد الذكاء.');
+      }
+    }
+
+    if (!apiKey && !_hasFallbackLlm()) {
+      return { ok: false, noKey: true, reason: 'لا يوجد مفتاح ذكاء اصطناعي محفوظ. أضف مفتاح Gemini في «حسابي».' };
+    }
+    return { ok: false, reason: lastReason || 'تعذّر الاتصال بالمعلّم الذكي حالياً.' };
   }
 
   /* ---------- بدائل محلية ذكية مستخرجة من نفس الوحدة حصراً ---------- */
@@ -844,43 +924,118 @@
     var ctx = assembleContextBundle(data, session.subject, unit, stage);
     var weak = getUnresolvedWeakPoints(data, session.subject);
 
-    var sysPrompt = 'أنت معلّم جامعي أكاديمي صارم ودقيق. أجب بصيغة JSON فقط بدون أي مقدمات أو حوار جانبي أو مخاطبات تمثيلية. حافظ على العزل التام للمادة الحالية (' + ctx.subject + ') ولا تستعن بأي مادة أخرى. حافظ على معادلات LaTeX صحيحة بصيغة KaTeX ($...$ أو $$...$$) بمضاعفة الشرطة المائلة داخل JSON.';
+    var sysPrompt = [
+      'أنت البروفيسور الذكي المستقل في «جامعتي OS»؛ معلّم جامعي حقيقي صارم وعبقري في تبسيط أعقد الأفكار وبناء فهم عميق لا يُنسى.',
+      'المادة الحالية حصراً: «' + ctx.subject + '» — ممنوع منعاً باتاً إقحام أي معلومة أو مصطلح من مادة أخرى.',
+      'قواعد إلزامية لا تقبل التنازل:',
+      '1) ممنوع نسخ فقرات المحاضرة حرفياً كشرح؛ بل اشرح الآلية (لماذا يحدث هذا؟ كيف يعمل؟ ما الشرط الحاكم؟) بلغة عربية علمية رصينة وحيّة.',
+      '2) أنت المتحكم الكامل بطريقة العرض: اختر الكتل التعليمية الأنسب لطبيعة الفكرة (تشريح مفاهيمي، تشبيه واقعي عبقري، جدول مقارنة عند وجود طرفين أو نوعين، خطوات حل، مخطط Mermaid نظيف عند وجود علاقة/تسلسل، ومعادلات KaTeX مضبوطة).',
+      '3) ممنوع الأسئلة التافهة أو الحفظ الأعمى أو الخيارات المضحكة الساذجة (مثل "يعمل عكس القاعدة" أو "لا يرتبط بالموضوع"). يجب أن تكون كل الخيارات الخاطئة أخطاءً علمية واقعية يقع فيها الطلاب فعلاً في الامتحان.',
+      '4) أجب بصيغة JSON صالحة فقط بدون أي نص خارج JSON، وضاعف الشرطة المائلة داخل صيغ LaTeX مثل \\\\frac و \\\\rightarrow.'
+    ].join('\n');
+
     var userPrompt = '';
     var localFn;
 
     if (stage === 'ambush') {
-      userPrompt = 'صغ سؤال كمين واحد حاد لاختبار نقطة الضعف السابقة أو الوحدة الماضية. JSON مطلوب: {"question":"","options":["","",""],"correctIndex":0,"modelAnswer":"","trapNote":"","concept":""}\nالسياق:\n' + JSON.stringify(ctx);
+      userPrompt =
+        'أنت الآن في البوابة 1 (كمين الاسترجاع الصارم).\n' +
+        'صغ سؤال كمين جامعي واحد حاد يختبر فهم الطالب العميق لنقطة الضعف السابقة أو الفكرة الممهّدة قبل فتح درس اليوم (4 خيارات علمية مقنعة ومشتّتات حقيقية).\n' +
+        'أعد JSON بهذا الهيكل حصراً:\n' +
+        '{"question":"...","options":["...","...","...","..."],"correctIndex":0,"modelAnswer":"لماذا هذا هو الجواب الصحيح ولماذا تفشل الخيارات الأخرى","trapNote":"الفخ الذي يقع فيه الطلاب هنا","concept":"اسم المفهوم"}\n' +
+        'سياق المادة والوحدة:\n' + JSON.stringify(ctx);
       localFn = function () { return _buildLocalAmbush(unit, weak); };
     } else if (stage === 'teach') {
-      userPrompt = 'اشرح الوحدة الحالية شرحاً مكثفاً ومنظماً مع معادلات KaTeX ومخطط Mermaid نصي flowchart TD (عندما يضيف قيمة بصرية) وتنبيه فخ امتحاني. JSON مطلوب: {"title":"","summary":"","bullets":[""],"formulas":[""],"mermaid":"","examTrap":""}\nالسياق:\n' + JSON.stringify(ctx);
+      userPrompt =
+        'أنت الآن في البوابة 2 (التشريح الحي — أنت المتحكم بالعرض والشيل والحط).\n' +
+        'حلّل نص الوحدة وأعِد تدريسه كأفضل أستاذ جامعي؛ اختر من 2 إلى 4 كتل ديناميكية في المصفوفة blocks حسب ما يخدم فهم هذه الفقرة بالذات:\n' +
+        '- type: "concept" (تشريح الآلية العلمية بوضوح وعمق)\n' +
+        '- type: "analogy" (تشبيه واقعي حيّ يرسّخ الفكرة فوراً في ذهن الطالب)\n' +
+        '- type: "comparison" (جدول مقارنة عند وجود نوعين/حالتين/طرفين، مع headers و rows)\n' +
+        '- type: "steps" (خطوات ذهنية أو حسابية مرتبة في items)\n' +
+        'وأضف معادلات KaTeX فقط إن وُجدت صيغ/معادلات علمية أو كيميائية، وأضف مخطط Mermaid (flowchart TD بوسوم عربية قصيرة بلا أقواس متداخلة) إذا كان يوضّح العلاقة بصرياً.\n' +
+        'أعد JSON بهذا الهيكل حصراً:\n' +
+        '{"title":"عنوان تدريسي دقيق","hook":"افتتاحية حادة تشرح لماذا هذه الفكرة مهمة وتربطها بما سبق","summary":"جوهر الفكرة في سطرين واضحين","blocks":[{"type":"concept","heading":"...","body":"..."},{"type":"analogy","heading":"...","body":"..."},{"type":"comparison","heading":"...","headers":["المعيار","...","..."],"rows":[["...","...","..."]]}],"bullets":["خلاصة مركّزة 1","خلاصة مركّزة 2","خلاصة مركّزة 3"],"formulas":["$$...$$"],"mermaid":"flowchart TD\\n  A[..] --> B[..]","examTrap":"فخّ الدكتور المتوقع في الامتحان وكيف تنجو منه","checkQuestion":"سؤال تأمّلي سريع يثبّت الفهم قبل التمارين"}\n' +
+        'سياق المادة والوحدة:\n' + JSON.stringify(ctx);
       localFn = function () { return _buildLocalTeach(unit); };
     } else if (stage === 'practice') {
-      userPrompt = 'ولّد 4 تمارين حقيقية متدرجة الصعوبة (سؤال فهم، سؤال فخ، سؤال تطبيق، سؤال تحليل) من نص الوحدة فقط. JSON مطلوب: {"cards":[{"level":"","kind":"mcq","concept":"","question":"","options":["","",""],"correctIndex":0,"explanation":"","hint1":"","step2":["",""]}]}\nالسياق:\n' + JSON.stringify(ctx);
+      userPrompt =
+        'أنت الآن في البوابة 3 (التمارين الجامعية المتدرجة).\n' +
+        'ولّد 4 أسئلة اختيار من متعدد حقيقية وعالية المستوى مبنية حصراً على هذه الوحدة (لكل سؤال 4 خيارات علمية واقعية متقاربة الطول بلا أي خيار ساذج أو واضح الخطأ):\n' +
+        '1) level: "فهم عميق" — يختبر آلية الفكرة لا حفظ كلماتها.\n' +
+        '2) level: "فخّ امتحاني" — يستغل الخلط الشائع بين المفهوم وما يشبهه.\n' +
+        '3) level: "تطبيق حالة" — حالة أو مثال علمي واقعي يطبّق القاعدة.\n' +
+        '4) level: "استنتاج وربط" — ماذا يحدث لو تغيّر شرط أو عنصر أساسي؟\n' +
+        'أعد JSON بهذا الهيكل حصراً:\n' +
+        '{"cards":[{"level":"فهم عميق","kind":"mcq","concept":"...","question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"تفسير علمي دقيق لسبب صحة الإجابة وخطأ المشتّت الأقرب","hint1":"تلميح ذكي وتشبيه بدون كشف الجواب","step2":["خطوة استنتاجية أولى","خطوة استنتاجية ثانية"]}]}\n' +
+        'سياق المادة والوحدة:\n' + JSON.stringify(ctx);
       localFn = function () { return _buildLocalPractice(unit); };
     } else if (stage === 'rescue') {
       var lv = (extra && extra.level) || session.rescueLevel || 1;
-      userPrompt = 'بروتوكول التوضيح البديل — المستوى ' + lv + ' من 3. ' +
-        (lv === 1 ? 'ممنوع تكرار نفس الشرح وممنوع كشف الحل؛ وضّح لماذا الإجابة خاطئة وقدّم تشبيهاً واقعياً.' :
-         lv === 2 ? 'فكّك الفكرة إلى خطوتين صغيرتين متتاليتين يستنتجهما الطالب بنفسه دون كشف الجواب النهائي.' :
-                    'قدّم الحل التشريحي الكامل والمنطقي للخطأ.') +
-        ' JSON مطلوب: {"level":' + lv + ',"title":"","whyWrong":"","analogy":"","steps":["",""],"fullSolution":"","prompt":""}\nالسياق:\n' +
-        JSON.stringify({ unit: ctx.unitTitle, text: ctx.unitText.slice(0, 1200), issue: extra || {} });
+      userPrompt =
+        'أنت الآن في بروتوكول الإنقاذ الصارم — المستوى ' + lv + ' من 3.\n' +
+        (lv === 1
+          ? 'ممنوع تكرار الشرح السابق وممنوع كشف الجواب النهائي؛ شخّص بدقة سبب الخطأ وقدّم تشبيهاً واقعياً عبقرياً يفتح ذهن الطالب للمحاولة الثانية.'
+          : (lv === 2
+              ? 'فكّك الفكرة أو السؤال إلى خطوتين صغيرتين متسلسلتين تقودان الطالب لاستنتاج الجواب بنفسه دون كشفه صراحةً.'
+              : 'قدّم الحل التشريحي الكامل خطوة بخطوة مع رابط ذهني يمنع تكرار هذا الخطأ في الامتحان.')) +
+        '\nأعد JSON بهذا الهيكل حصراً:\n' +
+        '{"level":' + lv + ',"title":"...","whyWrong":"...","analogy":"...","steps":["...","..."],"fullSolution":"...","prompt":"سؤال توجيهي قصير للطالب"}\n' +
+        'السياق:\n' + JSON.stringify({ subject: ctx.subject, unit: ctx.unitTitle, text: ctx.unitText.slice(0, 1800), issue: extra || {} });
       localFn = function () { return _buildLocalRescue(lv, extra || {}); };
     } else {
-      userPrompt = 'صغ سؤال دفاع نشط يطلب من الطالب تلخيص الوحدة أو الدفاع عن حلّه بـ 2–3 جمل. JSON مطلوب: {"prompt":"","rubric":[""]}\nالسياق:\n' + JSON.stringify(ctx);
+      userPrompt =
+        'أنت الآن في البوابة 5 (الدفاع النشط).\n' +
+        'صغ تحدّي دفاع ذكي يطلب من الطالب أن يشرح الفكرة الجوهرية أو يدافع عن تطبيق عملي لها بـ 2 إلى 3 جمل بأسلوبه الخاص (وليس بتسميع نص محفوظ)، مع معايير تقييم دقيقة.\n' +
+        'أعد JSON بهذا الهيكل حصراً:\n' +
+        '{"prompt":"...","rubric":["معيار 1","معيار 2","معيار 3"]}\n' +
+        'سياق المادة والوحدة:\n' + JSON.stringify(ctx);
       localFn = function () { return _buildLocalDefendPrompt(unit); };
     }
 
-    if (!_isOnline() || !_getGeminiKey()) return localFn();
-    var res = await _callGeminiJson(sysPrompt, [{ text: userPrompt }], stage === 'practice' ? 2400 : 1800);
+    if (!_isOnline()) {
+      var ofb = localFn();
+      ofb.source = 'local';
+      ofb.offline = true;
+      ofb.fallbackReason = 'لا يوجد اتصال بالإنترنت — وضع القراءة المحلي.';
+      return ofb;
+    }
+    if (!_getGeminiKey() && !_hasFallbackLlm()) {
+      var kfb = localFn();
+      kfb.source = 'local';
+      kfb.noKey = true;
+      kfb.fallbackReason = 'لم يُعثر على مفتاح Gemini. افتح «حسابي» وأضف المفتاح.';
+      return kfb;
+    }
+
+    var res = await _callGeminiJson(sysPrompt, [{ text: userPrompt }], stage === 'practice' ? 6144 : 4096);
     if (!res.ok || !res.data || typeof res.data !== 'object') {
       var fb = localFn();
-      fb.fallbackReason = res.reason || '';
+      fb.source = 'local';
+      fb.aiError = true;
+      fb.offline = Boolean(res && res.offline);
+      fb.noKey = Boolean(res && res.noKey);
+      fb.fallbackReason = (res && res.reason) || 'تعذّر الحصول على استجابة منظمة من الذكاء الاصطناعي.';
       return fb;
     }
+
     var out = Object.assign({}, res.data, { source: 'gemini', model: res.model });
-    if (stage === 'practice' && (!Array.isArray(out.cards) || out.cards.length < 2)) {
-      return _buildLocalPractice(unit);
+    if (stage === 'practice') {
+      var validCards = Array.isArray(out.cards) ? out.cards.filter(function (c) {
+        return c && c.question && Array.isArray(c.options) && c.options.length >= 2;
+      }) : [];
+      if (validCards.length < 2) {
+        var pfb = localFn();
+        pfb.source = 'local';
+        pfb.aiError = true;
+        pfb.fallbackReason = 'ردّ الذكاء الاصطناعي ببطاقات ناقصة؛ أعد المحاولة.';
+        return pfb;
+      }
+      out.cards = validCards.map(function (c) {
+        var ci = Number(c.correctIndex);
+        if (!isFinite(ci) || ci < 0 || ci >= c.options.length) ci = 0;
+        return Object.assign({}, c, { correctIndex: ci });
+      });
     }
     return out;
   }

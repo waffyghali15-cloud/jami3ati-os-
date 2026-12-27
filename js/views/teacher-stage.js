@@ -276,11 +276,79 @@ function _tsRenderRescuePanel(s) {
   '</aside>';
 }
 
+var _tsStageState = {};
+var _tsLastError = '';
+
+function _tsRenderAiGate(s, stage) {
+  var st = _tsStageState[stage] || '';
+  if (st === 'loading') {
+    return '<section class="ts-stage-card ts-ai-loading" aria-live="polite">' +
+      '<div class="ts-ai-spinner" aria-hidden="true"></div>' +
+      '<h3>المعلّم الذكي يُعدّ الحصة الآن…</h3>' +
+      '<p class="ts-lead">يحلّل «' + _tsEsc((s && s.unit && s.unit.title) || '') + '» ليبني شرحاً تشريحياً وتمارين جامعية مخصّصة لك.</p>' +
+    '</section>';
+  }
+  if (st === 'error') {
+    return '<section class="ts-stage-card ts-ai-error-card" role="alert">' +
+      '<div class="ts-sc-kicker warn">توقّف المعلّم الذكي — لا قوالب وهمية</div>' +
+      '<h3>تعذّر الاتصال بعقل الذكاء الاصطناعي</h3>' +
+      '<p class="ts-err-detail">' + _tsEsc(_tsLastError || 'خطأ غير معروف أثناء الاتصال بـ Gemini.') + '</p>' +
+      '<div class="ts-stage-acts">' +
+        '<button type="button" class="ts-cta-btn" onclick="tsRetryStage()">إعادة المحاولة الآن</button>' +
+        '<button type="button" class="ts-sec-btn" onclick="go(\'set\')">فحص المفتاح في حسابي</button>' +
+      '</div>' +
+    '</section>';
+  }
+  return '';
+}
+
+function _tsRenderAiBadge(payload) {
+  if (payload && payload.source === 'gemini') {
+    return '<span class="ts-ai-live-badge">المعلّم الذكي · ' + _tsEsc(payload.model || 'Gemini') + '</span>';
+  }
+  if (_tsStageState[_tsSession && _tsSession.stage] === 'offline') {
+    return '<span class="ts-ai-live-badge warn">وضع عدم الاتصال (محتوى محلي)</span>';
+  }
+  return '';
+}
+
+function _tsRenderDynamicBlocks(blocks) {
+  if (!Array.isArray(blocks) || !blocks.length) return '';
+  return '<div class="ts-dyn-blocks">' + blocks.map(function (b) {
+    if (!b || typeof b !== 'object') return '';
+    var type = String(b.type || 'concept').toLowerCase();
+    var hd = b.heading ? '<h4>' + _tsEsc(b.heading) + '</h4>' : '';
+    if (type === 'comparison' && Array.isArray(b.rows) && b.rows.length) {
+      var headers = Array.isArray(b.headers) ? b.headers : [];
+      return '<div class="ts-dyn-block is-comparison">' + hd +
+        '<div class="ts-dyn-table-wrap"><table class="ts-dyn-table">' +
+          (headers.length ? '<thead><tr>' + headers.map(function (h) { return '<th>' + _tsFormatRichText(h) + '</th>'; }).join('') + '</tr></thead>' : '') +
+          '<tbody>' + b.rows.map(function (row) {
+            var cells = Array.isArray(row) ? row : [row];
+            return '<tr>' + cells.map(function (c) { return '<td>' + _tsFormatRichText(c) + '</td>'; }).join('') + '</tr>';
+          }).join('') + '</tbody>' +
+        '</table></div></div>';
+    }
+    if (type === 'steps' && Array.isArray(b.items) && b.items.length) {
+      return '<div class="ts-dyn-block is-steps">' + hd +
+        '<ol class="ts-dyn-steps">' + b.items.map(function (it) {
+          return '<li>' + _tsFormatRichText(it) + '</li>';
+        }).join('') + '</ol></div>';
+    }
+    if (type === 'analogy') {
+      return '<div class="ts-dyn-block is-analogy">' + hd + '<p>' + _tsFormatRichText(b.body || '') + '</p></div>';
+    }
+    return '<div class="ts-dyn-block is-concept">' + hd + '<p>' + _tsFormatRichText(b.body || '') + '</p></div>';
+  }).join('') + '</div>';
+}
+
 function _tsRenderAmbush(s) {
+  var gate = _tsRenderAiGate(s, 'ambush');
+  if (gate) return gate;
   var a = s.ambushData || {};
   var opts = Array.isArray(a.options) ? a.options : [];
   return '<section class="ts-stage-card">' +
-    '<div class="ts-sc-kicker warn">البوابة 1 · كمين الاسترجاع</div>' +
+    '<div class="ts-sc-toprow"><span class="ts-sc-kicker warn">البوابة 1 · كمين الاسترجاع</span>' + _tsRenderAiBadge(a) + '</div>' +
     '<h3>' + _tsFormatRichText(a.question || 'استرجع الفكرة السابقة قبل البدء.') + '</h3>' +
     '<p class="ts-sc-note">اجتز هذا الفحص السريع لفتح شرح وحدة اليوم.</p>' +
     '<div class="ts-opts">' +
@@ -296,17 +364,22 @@ function _tsRenderAmbush(s) {
 }
 
 function _tsRenderTeach(s) {
+  var gate = _tsRenderAiGate(s, 'teach');
+  if (gate) return gate;
   var t = s.teachData || {};
   var bullets = Array.isArray(t.bullets) ? t.bullets : [];
   var formulas = Array.isArray(t.formulas) ? t.formulas : [];
   var mermaidCode = String(t.mermaid || '').trim();
+  var dynHtml = _tsRenderDynamicBlocks(t.blocks);
   return '<section class="ts-stage-card ts-teach-card">' +
-    '<div class="ts-sc-kicker">البوابة 2 · التشريح الحي</div>' +
+    '<div class="ts-sc-toprow"><span class="ts-sc-kicker">البوابة 2 · التشريح الحي</span>' + _tsRenderAiBadge(t) + '</div>' +
     '<h3>' + _tsEsc(t.title || s.unit.title) + '</h3>' +
+    (t.hook ? '<div class="ts-hook-box">' + _tsFormatRichText(t.hook) + '</div>' : '') +
     (t.summary ? '<p class="ts-lead">' + _tsFormatRichText(t.summary) + '</p>' : '') +
-    '<ul class="ts-bullets">' +
+    dynHtml +
+    (bullets.length ? '<div class="ts-summary-box"><small>الخلاصة الذهبية</small><ul class="ts-bullets">' +
       bullets.map(function (b) { return '<li>' + _tsFormatRichText(b) + '</li>'; }).join('') +
-    '</ul>' +
+    '</ul></div>' : '') +
     (formulas.length
       ? '<div class="ts-formulas">' + formulas.map(function (f) {
           var wrapped = /\$\$|\$|\\\(|\\\[/.test(f) ? f : ('$$' + f + '$$');
@@ -316,7 +389,8 @@ function _tsRenderTeach(s) {
     (mermaidCode
       ? '<div class="ts-diagram-box"><small>المخطط المفاهيمي</small><div class="jmt-mermaid" dir="ltr">' + _tsEsc(mermaidCode) + '</div></div>'
       : '') +
-    (t.examTrap ? '<div class="ts-trap-box"><b>⚠ تنبيه امتحاني:</b> ' + _tsFormatRichText(t.examTrap) + '</div>' : '') +
+    (t.examTrap ? '<div class="ts-trap-box"><b>⚠ فخّ الامتحان المتوقع:</b> ' + _tsFormatRichText(t.examTrap) + '</div>' : '') +
+    (t.checkQuestion ? '<div class="ts-check-q"><small>سؤال تأمّل سريع قبل التمارين</small><p>' + _tsFormatRichText(t.checkQuestion) + '</p></div>' : '') +
     '<div class="ts-stage-acts">' +
       '<button type="button" class="ts-sec-btn" onclick="tsTriggerDontUnderstand()">لم أفهم — أعد بأسلوب آخر</button>' +
       '<button type="button" class="ts-cta-btn" onclick="tsStartPractice()">ابدأ التمارين الورقية ←</button>' +
@@ -325,6 +399,8 @@ function _tsRenderTeach(s) {
 }
 
 function _tsRenderPracticeDeck(s) {
+  var gate = _tsRenderAiGate(s, 'practice');
+  if (gate) return gate;
   var deck = s.practiceDeck || [];
   var idx = Math.max(0, Math.min(deck.length - 1, Number(s.practiceIndex) || 0));
   s.practiceIndex = idx;
@@ -569,13 +645,9 @@ async function _tsHydrateStageAsync(stage) {
   if (!_tsSession) return;
   var curId = _tsSession.id;
   _tsBusy = true;
-  var bodyEl = document.getElementById('ts-stage-body');
-  if (bodyEl && !bodyEl.querySelector('.ts-loading-pill')) {
-    var pill = document.createElement('div');
-    pill.className = 'ts-loading-pill';
-    pill.textContent = 'جاري تجهيز شرح المعلّم…';
-    bodyEl.insertBefore(pill, bodyEl.firstChild);
-  }
+  _tsLastError = '';
+  _tsStageState[stage] = 'loading';
+  renderTeacherStage();
   try {
     var res = await TeacherBrain.requestStagePayload(getData(), _tsSession, stage);
     if (!_tsSession || _tsSession.id !== curId) return;
@@ -586,13 +658,29 @@ async function _tsHydrateStageAsync(stage) {
         _tsSession.practiceDeck = res.cards.map(function (c) {
           return Object.assign({}, c, { status: 'pending', attempts: 0, chosenIndex: null, resolvedByRescue: false });
         });
+        _tsSession.practiceIndex = 0;
       } else if (stage === 'defend') _tsSession.defendData = res;
-    } else if (res && res.fallbackReason) {
-      _tsNotice = '';
+      _tsStageState[stage] = 'ready';
+      _tsLastError = '';
+      _tsPersist();
+    } else if (res && res.offline) {
+      _tsStageState[stage] = 'offline';
+      _tsLastError = res.fallbackReason || 'لا يوجد اتصال بالإنترنت.';
+    } else {
+      _tsStageState[stage] = 'error';
+      _tsLastError = (res && res.fallbackReason) || 'تعذّر الاتصال بالمعلّم الذكي.';
     }
-  } catch (e) {}
+  } catch (e) {
+    _tsStageState[stage] = 'error';
+    _tsLastError = (e && e.message) || 'خطأ غير متوقع أثناء الاتصال بالذكاء الاصطناعي.';
+  }
   _tsBusy = false;
   if (_tsSession && _tsSession.id === curId) renderTeacherStage();
+}
+
+function tsRetryStage() {
+  if (!_tsSession) return;
+  _tsHydrateStageAsync(_tsSession.stage);
 }
 
 function tsEnterSubject(encSubj) {
@@ -600,6 +688,8 @@ function tsEnterSubject(encSubj) {
   _tsNotice = '';
   _tsQuickReply = '';
   _tsDefenseText = '';
+  _tsStageState = {};
+  _tsLastError = '';
   var res = TeacherBrain.startSession(getData(), subj);
   if (!res.ok) {
     if (typeof toast === 'function') toast(res.reason || 'أضف أول محاضرة لهذه المادة أولاً.');
