@@ -200,10 +200,10 @@
     try {
       if (typeof localStorage !== 'undefined') {
         var u = String(localStorage.getItem('JMT_M_gemini') || '').trim();
-        if (u && /^gemini-/i.test(u) && !/gemini-2\.0-|gemini-3\.5-flash-lite|gemini-1\.5-/i.test(u)) list.push(u);
+        if (u && /^gemini-/i.test(u) && !/gemini-2\.|gemini-1\.5-|gemini-3\.8-flash-lite/i.test(u)) list.push(u);
       }
     } catch (e) {}
-    ['gemini-3.8-flash', 'gemini-3.8-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'].forEach(function (m) {
+    ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'].forEach(function (m) {
       if (list.indexOf(m) === -1) list.push(m);
     });
     return list;

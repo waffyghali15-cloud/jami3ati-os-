@@ -325,7 +325,7 @@ var LLM_PROVIDERS = {
   gemini: {
     url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
     key: function () { return _safeLsRaw('JMT_K_gemini').trim(); },
-    models: function () { var u = _safeLsRaw('JMT_M_gemini'); if (/gemini-2\.0-|gemini-3\.5-flash-lite|gemini-1\.5-/i.test(u)) u = ''; return [u, 'gemini-3.8-flash', 'gemini-3.8-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'].filter(function (m, i, a) { return m && a.indexOf(m) === i; }); }
+    models: function () { var u = _safeLsRaw('JMT_M_gemini'); if (/gemini-2\.|gemini-1\.5-|gemini-3\.8-flash-lite/i.test(u)) u = ''; return [u, 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'].filter(function (m, i, a) { return m && a.indexOf(m) === i; }); }
   },
   openrouter: {
     url: 'https://openrouter.ai/api/v1/chat/completions',
