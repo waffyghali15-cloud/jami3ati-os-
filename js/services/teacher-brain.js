@@ -827,6 +827,137 @@
     return out;
   }
 
+
+  /* ---------- 3c. ملف أسلوب تعلّم الطالب + منحنى النسيان + رادار الإتقان (TeacherBrain v2 Phase 3) ---------- */
+  function _ensureSubjectProfile(sm) {
+    if (!sm.profile || typeof sm.profile !== 'object') {
+      sm.profile = {
+        totalAttempts: 0,
+        wrongAttempts: 0,
+        rescueCount: 0,
+        rescueLevelSum: 0,
+        struggleByLevel: {},
+        defenseScores: []
+      };
+    }
+    if (!sm.profile.struggleByLevel || typeof sm.profile.struggleByLevel !== 'object') {
+      sm.profile.struggleByLevel = {};
+    }
+    if (!Array.isArray(sm.profile.defenseScores)) {
+      sm.profile.defenseScores = [];
+    }
+    return sm.profile;
+  }
+
+  function _recordProfileEvent(data, subject, kind, detail) {
+    try {
+      var sm = getSubjectMemory(data, subject);
+      var p = _ensureSubjectProfile(sm);
+      if (kind === 'attempt') {
+        p.totalAttempts = (Number(p.totalAttempts) || 0) + 1;
+        if (detail && detail.wrong) {
+          p.wrongAttempts = (Number(p.wrongAttempts) || 0) + 1;
+          var lv = String(detail.level || 'عام').trim().slice(0, 32) || 'عام';
+          p.struggleByLevel[lv] = (Number(p.struggleByLevel[lv]) || 0) + 1;
+        }
+      } else if (kind === 'rescue') {
+        p.rescueCount = (Number(p.rescueCount) || 0) + 1;
+        p.rescueLevelSum = (Number(p.rescueLevelSum) || 0) + (Number(detail && detail.level) || 1);
+      } else if (kind === 'defense') {
+        var sc = Math.max(0, Math.min(100, Math.round(Number(detail && detail.score) || 0)));
+        p.defenseScores.push(sc);
+        if (p.defenseScores.length > 10) p.defenseScores.shift();
+      }
+    } catch (e) {}
+  }
+
+  function buildStudentProfile(data, subject) {
+    var sm = getSubjectMemory(data, subject);
+    var p = _ensureSubjectProfile(sm);
+    var total = Number(p.totalAttempts) || 0;
+    var wrong = Number(p.wrongAttempts) || 0;
+    var accuracy = total > 0 ? Math.round(((total - wrong) / total) * 100) : null;
+    var avgRescue = p.rescueCount > 0 ? Math.round((p.rescueLevelSum / p.rescueCount) * 10) / 10 : 0;
+    var avgDefense = p.defenseScores.length
+      ? Math.round(p.defenseScores.reduce(function (a, b) { return a + b; }, 0) / p.defenseScores.length)
+      : null;
+
+    var topStruggle = '';
+    var topCount = 0;
+    Object.keys(p.struggleByLevel || {}).forEach(function (k) {
+      var c = Number(p.struggleByLevel[k]) || 0;
+      if (c > topCount) { topCount = c; topStruggle = k; }
+    });
+
+    var notes = [];
+    if (topStruggle && topCount >= 2) {
+      notes.push('يتعثّر الطالب غالباً في أسئلة «' + topStruggle + '» (' + topCount + ' مرات) — ركّز على تدريبه عليها.');
+    }
+    if (avgRescue >= 2.1 && p.rescueCount >= 2) {
+      notes.push('يحتاج تفكيكاً تدريجياً وتشبيهات ملموسة خطوة بخطوة قبل التعميم النظري.');
+    } else if (accuracy !== null && accuracy >= 82 && total >= 6) {
+      notes.push('مستوى الاستيعاب مرتفع (' + accuracy + '%) — ارفع عمق الأسئلة والاستنتاج وتجنّب التبسيط المخلّ.');
+    }
+    if (avgDefense !== null && avgDefense < 65 && p.defenseScores.length >= 2) {
+      notes.push('يواجه صعوبة في صياغة الدفاع العلمي بدقة — شدّد على الربط السببي والشرط الحاكم.');
+    }
+    return {
+      totalAttempts: total,
+      accuracyPct: accuracy,
+      avgRescueDepth: avgRescue,
+      avgDefenseScore: avgDefense,
+      topStruggleType: topStruggle,
+      directive: notes.join(' ') || 'طالب جديد في هذه المادة — وازِن بين الوضوح التأسيسي والتطبيق الجامعي.'
+    };
+  }
+
+  function getDecayingUnit(data, subject, nowMs) {
+    try {
+      var sm = getSubjectMemory(data, subject);
+      var completed = sm.completedUnits || {};
+      var ids = Object.keys(completed);
+      if (!ids.length) return null;
+      var now = Number(nowMs) || Date.now();
+      var worst = null;
+      var worstDays = 0;
+      ids.forEach(function (uid) {
+        var rec = completed[uid];
+        if (!rec) return;
+        var ts = Number(rec.completedAt) || 0;
+        if (!ts) return;
+        var days = Math.floor((now - ts) / 86400000);
+        var sc = Number(rec.score) || 80;
+        var threshold = sc < 72 ? 3 : 7;
+        if (days >= threshold && days > worstDays) {
+          worstDays = days;
+          worst = { unitId: uid, daysAgo: days, lastScore: sc };
+        }
+      });
+      if (!worst) return null;
+      var units = sliceSubjectCurriculum(data, subject);
+      var found = units.find(function (u) { return u && u.id === worst.unitId; });
+      if (found) worst.title = found.title;
+      return worst;
+    } catch (e) { return null; }
+  }
+
+  function _getExternalMasteryRadar(subject) {
+    try {
+      if (root.MasteryEngine && typeof root.MasteryEngine.subjectRadar === 'function') {
+        var r = root.MasteryEngine.subjectRadar(subject);
+        if (r && typeof r === 'object') {
+          return {
+            readiness: Number(r.readiness) || 0,
+            risk: Number(r.risk) || 0,
+            status: String(r.status || ''),
+            topWeakConcepts: Array.isArray(r.topWeak) ? r.topWeak.slice(0, 3).map(function (c) { return String((c && (c.name || c.title)) || ''); }).filter(Boolean) : []
+          };
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+
   function assembleContextBundle(data, subject, unit, stage, nowMs, session) {
     var key = _normalizeSubject(subject);
     var weak = getUnresolvedWeakPoints(data, subject).slice(0, 4);
@@ -860,6 +991,9 @@
     var priorLecRef = _getSameSubjectPriorSnippet(data, subject, unit);
     var pastExamHint = _getPastExamHint(data, subject);
     var liveMem = buildSessionMemorySummary(session);
+    var studentProf = buildStudentProfile(data, subject);
+    var decayingUnit = getDecayingUnit(data, subject, nowMs);
+    var masteryRadar = _getExternalMasteryRadar(subject);
     return {
       subject: String(subject || '').trim(),
       subjectKey: key,
@@ -882,7 +1016,10 @@
       recentWeakPoints: weak.map(function (w) { return { concept: w.concept, reason: w.reason, question: w.question }; }),
       recentErrors: legacyErrors.map(function (e) { return { q: String(e.q || e.question || '').slice(0, 120), note: String(e.note || e.correct || '').slice(0, 120) }; }),
       crossSubjectToday: cross.text,
-      sessionMemory: liveMem
+      sessionMemory: liveMem,
+      studentProfile: studentProf,
+      decayingUnit: decayingUnit,
+      masteryRadar: masteryRadar
     };
   }
 
@@ -1174,6 +1311,7 @@
       'التزام صارم بحدود المادة: ممنوع إقحام أي معلومة من مادة أخرى. كل حقيقة أو معادلة يجب أن تكون متّسقة مع نص الوحدة المرفق.',
       pedagogyDirective,
       'حالة الامتحان: ' + ctx.examMode + '.',
+      'بصمة تعلّم الطالب: ' + ((ctx.studentProfile && ctx.studentProfile.directive) || 'متوازن') + '.',
       'قواعد إلزامية:',
       '1) ممنوع إعادة صياغة فقرات المحاضرة كسرد جامد؛ اشرح العلة والآلية والشرط الحاكم بعربية علمية واضحة ومباشرة بلا حشو إنشائي.',
       '2) في الأسئلة: كل خيار خاطئ يجب أن يمثّل خطأً مفاهيمياً أو حسابياً واقعياً يقع فيه الطلاب، متقارب الطول مع الصحيح، مع تفسير محدد لكل خيار في optionReasons.',
@@ -1461,7 +1599,8 @@
     var ptrs = _resolveUnitPointers(units, sm);
     var unit = opts.unitId ? (units.find(function (u) { return u.id === opts.unitId; }) || ptrs.todayUnit) : ptrs.todayUnit;
     var weak = getUnresolvedWeakPoints(data, subject);
-    var needsAmbush = Boolean(weak.length > 0 || (sm.lastStoppedUnitId && sm.lastStoppedUnitId !== unit.id) || (sm.lastStoppedDate && sm.lastStoppedDate !== dk));
+    var decaying = getDecayingUnit(data, subject, nowMs);
+    var needsAmbush = Boolean(weak.length > 0 || decaying || (sm.lastStoppedUnitId && sm.lastStoppedUnitId !== unit.id) || (sm.lastStoppedDate && sm.lastStoppedDate !== dk));
     var initialStage = needsAmbush ? 'ambush' : 'teach';
 
     var session = {
@@ -1518,6 +1657,7 @@
     if (!session || session.stage === 'mastered') return { ok: false };
     var nextLv = Math.min(3, (Number(session.rescueLevel) || 0) + 1);
     session.rescueLevel = nextLv;
+    _recordProfileEvent(data, session.subject, 'rescue', { level: nextLv });
     session.rescueActive = true;
     session.rescueTarget = opts.target || session.stage;
     var context = {
@@ -1617,6 +1757,7 @@
       : (Number(answerOrBool) === Number(card.correctIndex || 0));
     if (typeof answerOrBool === 'number') card.chosenIndex = answerOrBool;
 
+    _recordProfileEvent(data, session.subject, 'attempt', { wrong: !isCorrect, level: card.level || '' });
     if (isCorrect) {
       card.status = 'correct';
       session.rescueActive = false;
@@ -1660,6 +1801,7 @@
     if (!session || session.stage !== 'defend') return { ok: false, stage: session && session.stage };
     var dk = _dateKey(nowMs);
     session.defenseResult = evalResult;
+    if (evalResult && evalResult.score != null) _recordProfileEvent(data, session.subject, 'defense', { score: evalResult.score });
     if (!evalResult || !evalResult.passed) {
       return { ok: true, passed: false, stage: 'defend', result: evalResult };
     }
@@ -1818,6 +1960,8 @@
     assembleContextBundle: assembleContextBundle,
     detectUnitPedagogy: detectUnitPedagogy,
     buildSessionMemorySummary: buildSessionMemorySummary,
+    buildStudentProfile: buildStudentProfile,
+    getDecayingUnit: getDecayingUnit,
     _shuffleQuestionOptions: _shuffleQuestionOptions,
     safeParseJson: safeParseJson,
     requestStagePayload: requestStagePayload,
