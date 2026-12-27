@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jami3ati-v91';
+const CACHE_NAME = 'jami3ati-v92';
 const RUNTIME_CACHE = 'jami3ati-runtime-v1';
 const RUNTIME_HOSTS = new Set([
   'fonts.googleapis.com',
@@ -6,6 +6,10 @@ const RUNTIME_HOSTS = new Set([
   'cdn.jsdelivr.net',
   'cdnjs.cloudflare.com'
 ]);
+/* أصول محلية ثقيلة تُخزَّن وقت التشغيل فقط (Runtime Cache-First) ولا تُحمَّل في Precache الأولي */
+const RUNTIME_LOCAL_PATHS = [
+  '/assets/vendor/mermaid.min.js'
+];
 const ASSETS = [
   './',
   './index.html',
@@ -69,6 +73,29 @@ const ASSETS = [
   './assets/icons/3d/tool-pomodoro.webp',
   './assets/icons/3d/tool-quiz.webp',
   './assets/icons/3d/tool-schedule.webp',
+  './assets/vendor/katex/katex.min.css',
+  './assets/vendor/katex/katex.min.js',
+  './assets/vendor/katex/auto-render.min.js',
+  './assets/vendor/katex/fonts/KaTeX_AMS-Regular.woff2',
+  './assets/vendor/katex/fonts/KaTeX_Caligraphic-Bold.woff2',
+  './assets/vendor/katex/fonts/KaTeX_Caligraphic-Regular.woff2',
+  './assets/vendor/katex/fonts/KaTeX_Fraktur-Bold.woff2',
+  './assets/vendor/katex/fonts/KaTeX_Fraktur-Regular.woff2',
+  './assets/vendor/katex/fonts/KaTeX_Main-Bold.woff2',
+  './assets/vendor/katex/fonts/KaTeX_Main-BoldItalic.woff2',
+  './assets/vendor/katex/fonts/KaTeX_Main-Italic.woff2',
+  './assets/vendor/katex/fonts/KaTeX_Main-Regular.woff2',
+  './assets/vendor/katex/fonts/KaTeX_Math-BoldItalic.woff2',
+  './assets/vendor/katex/fonts/KaTeX_Math-Italic.woff2',
+  './assets/vendor/katex/fonts/KaTeX_SansSerif-Bold.woff2',
+  './assets/vendor/katex/fonts/KaTeX_SansSerif-Italic.woff2',
+  './assets/vendor/katex/fonts/KaTeX_SansSerif-Regular.woff2',
+  './assets/vendor/katex/fonts/KaTeX_Script-Regular.woff2',
+  './assets/vendor/katex/fonts/KaTeX_Size1-Regular.woff2',
+  './assets/vendor/katex/fonts/KaTeX_Size2-Regular.woff2',
+  './assets/vendor/katex/fonts/KaTeX_Size3-Regular.woff2',
+  './assets/vendor/katex/fonts/KaTeX_Size4-Regular.woff2',
+  './assets/vendor/katex/fonts/KaTeX_Typewriter-Regular.woff2',
   './css/tokens.css',
   './css/layout.css',
   './css/components.css',
@@ -99,9 +126,11 @@ const ASSETS = [
   './js/views/mastery-map.js',
   './js/services/study-pipeline.js',
   './js/services/katex-engine.js',
+  './js/services/teacher-brain.js',
   './js/services/book-ai.js',
   './js/services/book-store.js',
   './js/tools/study-runner.js',
+  './js/views/teacher-stage.js',
   './js/views/home.js',
   './js/views/subjects.js',
   './js/views/lectures.js',
@@ -160,7 +189,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  /* كاش وقت التشغيل للخطوط وKaTeX وPDF.js وSupabase JS دون تعليق الإقلاع أوفلاين */
+  /* كاش وقت التشغيل للخطوط وSupabase JS دون تعليق الإقلاع أوفلاين */
   if (url.origin !== self.location.origin) {
     if (!RUNTIME_HOSTS.has(url.hostname)) return;
     event.respondWith(
@@ -171,6 +200,24 @@ self.addEventListener('fetch', (event) => {
             if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
             return res;
           }).catch(() => new Response('', { status: 504, statusText: 'Offline' }));
+        })
+      )
+    );
+    return;
+  }
+
+  /* Mermaid.js (3.2MB): Runtime Cache-First فقط حتى لا يُثقل Precache الأولي */
+  if (RUNTIME_LOCAL_PATHS.some((suffix) => url.pathname.endsWith(suffix))) {
+    event.respondWith(
+      caches.open(RUNTIME_CACHE).then((cache) =>
+        cache.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(new Request(req.url, { method: 'GET', cache: 'no-cache', credentials: 'same-origin' }))
+            .then((res) => {
+              if (res && res.ok) cache.put(req, res.clone());
+              return res;
+            })
+            .catch(() => new Response('', { status: 504, statusText: 'Offline' }));
         })
       )
     );

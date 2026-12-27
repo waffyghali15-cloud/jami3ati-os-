@@ -294,6 +294,11 @@ function mergeBackupData(current, incoming, mode) {
     curAtt[subj] = Object.assign({}, curAtt[subj], { records: cRecs });
   });
   out.attendance = curAtt;
+  if (typeof TeacherBrain !== 'undefined' && TeacherBrain.mergeMemory) {
+    out.teacherMemory = TeacherBrain.mergeMemory(out.teacherMemory, incoming && incoming.teacherMemory);
+  } else if (incoming && incoming.teacherMemory && !out.teacherMemory) {
+    out.teacherMemory = incoming.teacherMemory;
+  }
   out.updatedAt = Date.now();
   return out;
 }

@@ -336,7 +336,7 @@ const viewsCss = fs.readFileSync(path.join(root, 'css/views.css'), 'utf8');
 const campusSrc = fs.readFileSync(path.join(root, 'js/tools/campus-share.js'), 'utf8');
 assert(toolsSrc.includes('TOOLS_GROUPS') && toolsSrc.includes('TOOL_SVGS') && toolsSrc.includes('renderToolsList'), 'Categorized Tools Hub missing');
 assert(setSrc.includes('JMT_SET_TAB') && setSrc.includes('عام والحساب') && setSrc.includes('الذكاء والصوت'), 'Tabbed Settings missing');
-assert(homeSrc.includes('hud-portals') && homeSrc.includes('hud-subj-bar') && !homeSrc.includes('هدف اليوم · المستوى'), 'Refined v88 Home hierarchy missing or duplicate legacy card present');
+assert(homeSrc.includes('renderTeacherStage') && !homeSrc.includes('hud-portals') && !homeSrc.includes('هدف اليوم · المستوى'), 'v92 Home must delegate to renderTeacherStage without scattered portals');
 assert(!viewsCss.includes('#4c1d95') && !campusSrc.includes('#7c3aed'), 'Legacy purple-on-dark gradient should be replaced with warm obsidian-terracotta palette');
 
 // 4n. v62 Modern Alarm Engine & native SW notifications
@@ -464,7 +464,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v91'") && sw.includes('./css/fx.css') && sw.includes('./css/theme-royal.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js') && sw.includes('./js/services/cognitive-engine.js') && sw.includes('./js/services/autopilot-os.js') && sw.includes('./js/services/mentor-ai.js') && sw.includes('./js/tools/stress-arena.js') && sw.includes('./js/tools/study-runner.js'), 'SW v91 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v92'") && sw.includes('./css/fx.css') && sw.includes('./css/theme-royal.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js') && sw.includes('./js/services/cognitive-engine.js') && sw.includes('./js/services/autopilot-os.js') && sw.includes('./js/services/mentor-ai.js') && sw.includes('./js/tools/stress-arena.js') && sw.includes('./js/tools/study-runner.js'), 'SW v92 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -926,7 +926,7 @@ assert(bm.length === 1 && bm[0].page === 1, 'BookStore.searchBM25 failed');
 const acHtml = BR.formatAcademicHtml('تفاعل مهم [ص 12]\n```mermaid\ngraph TD; A-->B;\n```');
 assert(acHtml.includes('BstJumpPage(12)') && acHtml.includes('jmt-mermaid'), 'BookReaderV71 formatAcademicHtml failed');
 const kxSrc = fs.readFileSync(path.join(root, 'js/services/katex-engine.js'), 'utf8');
-assert(kxSrc.includes('mhchem.min.js') && kxSrc.includes('mermaid'), 'katex-engine.js missing mhchem or mermaid');
+assert(kxSrc.includes('./assets/vendor/katex/katex.min.js') && kxSrc.includes('./assets/vendor/mermaid.min.js') && !kxSrc.includes('cdn.jsdelivr.net'), 'katex-engine.js must use local vendor KaTeX/Mermaid with zero CDN links');
 assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/book-store.js') && sw.includes('./js/tools/book-reader.js'), 'sw.js missing v72 precache entries');
 
 // 4x. v78 Luxury 3D UI, FX, Desktop 6-Tab RTL Sidebar, Splash & Unified Loader
@@ -941,18 +941,18 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   const fxPreV87 = fxCss.split('/* --- 13. v87 Tactile Royal HUD')[0];
   assert(!fxPreV87.includes('#4c1d95') && !fxPreV87.includes('#7c3aed'), 'Legacy purple token detected in pre-v87 fx.css');
   assert(tokensCss.includes('--shadow-3d') && tokensCss.includes('--fx-glow-a') && tokensCss.includes('--rim-top'), 'tokens.css missing v78 3D/glow/rim tokens');
-  assert(layoutCssV78.includes('grid-template-columns: 256px') && layoutCssV78.includes('.app-shell:has(.view.auth-mode)') && layoutCssV78.includes('repeat(6, minmax(0, 1fr))'), 'layout.css missing RTL desktop sidebar, auth-mode collapse, or 6-tab mobile dock');
+  assert(layoutCssV78.includes('grid-template-columns: 256px') && layoutCssV78.includes('.app-shell:has(.view.auth-mode)') && layoutCssV78.includes('repeat(4, minmax(0, 1fr))'), 'layout.css missing RTL desktop sidebar, auth-mode collapse, or 4-tab mobile dock');
   assert(html.includes('./css/fx.css') && html.includes('id="jmt-splash"') && html.includes('./js/tools/book-reader.js'), 'index.html missing fx.css, splash, or v77 book-reader script');
   assert(appJsV78.includes('hideSplashScreen') && appJsV78.includes('controllerchange') && appJsV78.includes("updateViaCache: 'none'"), 'app.js missing splash lifecycle or v74 SW auto-reload');
   assert(sw.includes("cache: 'reload'") && sw.includes('./css/fx.css'), 'sw.js missing v74 cache reload or fx.css precache');
-  assert(routerJsV78.includes('nav-brand') && routerJsV78.includes("['lib', 'المكتبة']"), 'router.js missing desktop nav-brand or 6th Library tab');
+  assert(routerJsV78.includes('nav-brand') && routerJsV78.includes("['lib', 'المكتبة']"), 'router.js missing desktop nav-brand or Library tab');
   assert(manifestJson.orientation === 'any', 'manifest.json orientation must be any');
   assert(fs.readFileSync(path.join(root, 'js/core/utils.js'), 'utf8').includes('id="jmt-live-loader"'), 'utils.js missing unified live loader');
-  assert(fs.readFileSync(path.join(root, 'js/views/home.js'), 'utf8').includes('hud-shell'), 'home.js missing v88 hud-shell');
+  assert(fs.readFileSync(path.join(root, 'js/views/home.js'), 'utf8').includes('renderTeacherStage'), 'home.js missing v92 renderTeacherStage delegation');
   assert(fs.readFileSync(path.join(root, 'js/views/chats.js'), 'utf8').includes('fxSpin'), 'chats.js missing circular AI indicator');
   const setSrcV78 = fs.readFileSync(path.join(root, 'js/views/settings.js'), 'utf8');
   assert(setSrcV78.includes("ldShow('توليد عيّنة الصوت'") && setSrcV78.includes("ldShow('المزامنة السحابية'"), 'settings.js missing live loader wraps');
-  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v91'"), 'config.js APP_VERSION must be v90');
+  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v92'"), 'config.js APP_VERSION must be v92');
 }
 
 // 4y. v79 Book Reader Deep Overhaul unit checks
@@ -1518,7 +1518,7 @@ await (async () => {
   }
   chkB3(JSON.stringify(capMission.stages.map((s) => s.title)) === JSON.stringify(['1. مراجعة سابقة', '2. دراسة جديدة', '3. تثبيت واختبار']), `Normal stage titles mismatch: ${JSON.stringify(capMission.stages.map((s) => s.title))}`);
   chkB3(AP.evaluateRetrievalGate(OSKernel.migrateDataSchema({}), { conceptId: 'bk2:l1', isOnline: true }).skipLabel === 'أول مرة أقرأ هذا الدرس — ابدأ الشرح', 'Retrieval gate skipLabel mismatch');
-  chkB3(homeSrc.includes('hud-portals') && homeSrc.includes('ملخّص ليلة الامتحان') && homeSrc.includes('ابدأ جلسة اليوم الآن') && homeSrc.includes('apCopyCheatSheet'), 'home.js missing required v87 HUD labels or copy button');
+  chkB3(homeSrc.includes('renderTeacherStage') && homeSrc.includes('ملخّص ليلة الامتحان') && homeSrc.includes('apCopyCheatSheet'), 'home.js missing TeacherStage delegation or cheat-sheet helper');
 
   console.log(`PASS 5e: V10 Batch-3 Autopilot Chaos & Fuzz Suite (${passedB3}/${passedB3} assertions passed, 0 failed)`);
 }
@@ -1668,7 +1668,7 @@ await (async () => {
   const missingPrecache = localScripts.concat(['./js/workers/os-worker.js']).filter((s) => !sw.includes(`'${s}'`) && !sw.includes(`"${s}"`));
   chkB4(missingPrecache.length === 0, `SW missing precached scripts: ${missingPrecache.join(', ')}`);
   chkB4(OSKernel.APP_PROTOCOL_VERSION === OSWorker.APP_PROTOCOL_VERSION && OSKernel.APP_PROTOCOL_VERSION === 1, 'Protocol version mismatch between kernel & worker');
-  chkB4(sw.includes("CACHE_NAME = 'jami3ati-v91'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v91'"), 'v91 / jami3ati-v91 version mismatch');
+  chkB4(sw.includes("CACHE_NAME = 'jami3ati-v92'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v92'"), 'v92 / jami3ati-v92 version mismatch');
   chkB4(html.indexOf('./js/services/autopilot-os.js') < html.indexOf('./js/services/mentor-ai.js') && html.indexOf('./js/services/llm.js') < html.indexOf('./js/services/mentor-ai.js'), 'mentor-ai.js load order invalid');
 
   console.log(`PASS 5f: V10 Batch-4 Mentor AI, Timed Exam & Final Parity Suite (${passedB4}/${passedB4} assertions passed, 0 failed)`);
@@ -1753,11 +1753,11 @@ await (async () => {
     for (const w of bannedB5) chkB5(!clean.includes(w), `Banned/jargon phrase "${w}" found in ${fn}`);
   }
 
-  // (4) v91 / jami3ati-v91 parity + study-runner.js load order + SW update banner in app.js
+  // (4) v92 / jami3ati-v92 parity + study-runner.js load order + SW update banner in app.js
   chkB5(html.includes('./js/tools/study-runner.js') && sw.includes('./js/tools/study-runner.js'), 'study-runner.js missing from index.html or sw.js');
   chkB5(html.indexOf('./js/tools/study-runner.js') < html.indexOf('./js/views/home.js'), 'study-runner.js must load before home.js');
   chkB5(fs.readFileSync(path.join(root, 'js/app.js'), 'utf8').includes('jmt-sw-banner') && fs.readFileSync(path.join(root, 'js/app.js'), 'utf8').includes('تحديث متاح الآن'), 'app.js missing visible SW update banner');
-  chkB5(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v91'") && sw.includes("CACHE_NAME = 'jami3ati-v91'"), 'v91 / jami3ati-v91 parity mismatch');
+  chkB5(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v92'") && sw.includes("CACHE_NAME = 'jami3ati-v92'"), 'v92 / jami3ati-v92 parity mismatch');
 
   console.log(`PASS 5g: V10 Batch-5 Tactile HUD & StudyRunner Suite (${passedB5}/${passedB5} assertions passed, 0 failed)`);
 }
@@ -1823,16 +1823,16 @@ await (async () => {
   const tbNamed = Mentor.buildTeachBackChecklist('ينخفض ضغط المائع المثالي كلما زادت سرعته الأفقية وفق معادلة برنولي.', { subject: 'الفيزياء', conceptTitle: 'معادلة برنولي للسوائل المثالية', requireExplicit: true });
   chkB6(!tbNamed.requiresConcept && tbNamed.subject === 'الفيزياء' && tbNamed.conceptTitle === 'معادلة برنولي للسوائل المثالية' && tbNamed.prompt.includes('معادلة برنولي للسوائل المثالية'), 'Named Teach-Back must include subject & conceptTitle in prompt');
 
-  // (6) Academic Paper Sheet & v90/jami3ati-v91 parity + no legacy duplicate card in home.js
+  // (6) Academic Paper Sheet & v90/jami3ati-v92 parity + no legacy duplicate card in home.js
   const fxAll = fs.readFileSync(path.join(root, 'css/fx.css'), 'utf8');
   const homeAll = fs.readFileSync(path.join(root, 'js/views/home.js'), 'utf8');
   const mentorAll = fs.readFileSync(path.join(root, 'js/services/mentor-ai.js'), 'utf8');
   const arenaAll = fs.readFileSync(path.join(root, 'js/tools/stress-arena.js'), 'utf8');
   const srAll = fs.readFileSync(path.join(root, 'js/tools/study-runner.js'), 'utf8');
   chkB6(fxAll.includes('.jmt-paper-sheet') && fxAll.includes('#FAF8F3') && fxAll.includes('.jmt-paper-night') && fxAll.includes('.jmt-cs-scroll'), 'Missing Academic Paper Sheet CSS tokens');
-  chkB6(!homeAll.includes('home-col-side') && !homeAll.includes('هدف اليوم · المستوى') && homeAll.includes('hud-subj-bar'), 'home.js must drop duplicate legacy side card & include subject selector');
+  chkB6(!homeAll.includes('home-col-side') && !homeAll.includes('هدف اليوم · المستوى') && homeAll.includes('renderTeacherStage'), 'home.js must drop legacy cards & delegate to renderTeacherStage');
   chkB6(mentorAll.includes('jmt-paper-opt') && arenaAll.includes('jmt-paper-opt') && srAll.includes('jmt-paper-opt'), 'Paper MCQ UI missing from mentor/arena/study-runner');
-  chkB6(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v91'") && sw.includes("CACHE_NAME = 'jami3ati-v91'"), 'v91 / jami3ati-v91 parity mismatch');
+  chkB6(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v92'") && sw.includes("CACHE_NAME = 'jami3ati-v92'"), 'v92 / jami3ati-v92 parity mismatch');
 
   // Banned UI word guard
   const bannedB6 = ['غرفة حرب', 'إنقاذ', 'طوارئ', 'كاسر تسويف', 'توأم معرفي', 'باريتو', 'قيادة ذاتية', 'أستاذك', 'استنساخ عقل', 'بصمة الدكتور', 'مبارزة'];
@@ -1896,9 +1896,9 @@ await (async () => {
 
   // router.js uses 3D nav icons and brand-logo
   const rtrSrc = fs.readFileSync(path.join(root, 'js/core/router.js'), 'utf8');
-  chk89(rtrSrc.includes('NAV_OS_ICONS') && rtrSrc.includes('brand-logo') && rtrSrc.includes('nav-today') && rtrSrc.includes('nav-profile'), 'router.js missing 3D nav icons');
+  chk89(rtrSrc.includes('NAV_OS_ICONS') && rtrSrc.includes('brand-logo') && rtrSrc.includes('nav-subjects') && rtrSrc.includes('nav-library') && rtrSrc.includes('nav-profile'), 'router.js missing 3D nav icons');
 
-  chk89(sw.includes("CACHE_NAME = 'jami3ati-v91'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v91'"), 'v91 parity mismatch');
+  chk89(sw.includes("CACHE_NAME = 'jami3ati-v92'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v92'"), 'v92 parity mismatch');
 
   console.log(`PASS 5i: V89 Royal Emerald & Gold Theme + 44 3D Icons Parity Suite (${passedV89}/${passedV89} assertions passed, 0 failed)`);
 }
@@ -1918,7 +1918,7 @@ await (async () => {
   chk90(layoutV90.includes('128px') && royalV90.includes('132px'), 'Bottom scroll padding must cover dock height');
 
   // (2) Duplicate subject chip removed from Home hero top row
-  chk90(!homeV90.includes('hud-subj-chip') && homeV90.includes('hud-hero-top-clean') && homeV90.includes('مدة الجلسة'), 'Duplicate subject badge must be removed from Home hero card');
+  chk90(!homeV90.includes('hud-subj-chip') && !homeV90.includes('مدة الجلسة') && homeV90.includes('renderTeacherStage'), 'v92 Home must demolish duplicate badge & duration switcher and delegate to TeacherStage');
 
   // (3) Update banner mounted below topbar, never fixed on top of logo/search
   chk90(appV90.includes("insertAdjacentElement('afterend', bar)") && appV90.includes('jmt-sw-close'), 'Update banner must mount after #topbar with dismiss button');
@@ -1927,7 +1927,7 @@ await (async () => {
   // (4) SW Split-Brain Cache eliminated (atomic CACHE_NAME-scoped lookups only, zero global caches.match)
   chk90(!/\bcaches\.match\s*\(/.test(sw), 'sw.js must not use unscoped global caches.match()');
   chk90(sw.includes('ASSET_PATH_SET') && sw.includes('caches.open(CACHE_NAME)') && sw.includes('!isPrecached'), 'sw.js must enforce atomic CACHE_NAME-scoped reads without mixing versions');
-  chk90(sw.includes("CACHE_NAME = 'jami3ati-v91'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v91'"), 'v91 / jami3ati-v91 version parity mismatch');
+  chk90(sw.includes("CACHE_NAME = 'jami3ati-v92'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v92'"), 'v92 / jami3ati-v92 version parity mismatch');
 
   console.log(`PASS 5j: V90 Bottom Floor Shield, Clean Hero, Update Banner & Atomic SW Suite (${passedV90}/${passedV90} assertions passed, 0 failed)`);
 }
@@ -1940,8 +1940,109 @@ await (async () => {
   chk91(royalV91.includes('object-fit: contain !important'), 'Missing object-fit: contain !important on .os-ico');
   chk91(royalV91.includes('drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55))'), 'Missing luxury 3D drop-shadow on .os-ico');
   chk91(royalV91.includes('width: 30px !important;') && royalV91.includes('width: 44px !important;') && royalV91.includes('width: 54px !important;'), 'Missing balanced v91 3D icon sizing for nav/portals/hero');
-  chk91(sw.includes("CACHE_NAME = 'jami3ati-v91'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v91'"), 'v91 / jami3ati-v91 version parity mismatch');
+  chk91(sw.includes("CACHE_NAME = 'jami3ati-v92'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v92'"), 'v92 / jami3ati-v92 version parity mismatch');
   console.log(`PASS 5k: V91 Luxury 3D Icons Tuning & Cache Refresh Suite (${passedV91}/${passedV91} assertions passed, 0 failed)`);
 }
 
-console.log('PASS 4: All runtime regression, v57–v91, V10 Batch-1..6 + V89/V90/V91 Royal Theme Chaos/Fuzz tests OK!');
+// 5l. V92 TeacherBrain, Offline KaTeX/Mermaid, 4-Tab Nav & TeacherStage Suite
+{
+  let passedV92 = 0;
+  const chk92 = (cond, msg) => { assert(cond, msg); passedV92++; };
+  const req92 = createRequire(import.meta.url);
+  const TB = req92(path.join(root, 'js/services/teacher-brain.js'));
+
+  // (1) Concept slicing + 100% strict isolation between subjects
+  const longPara = (word, n) => Array.from({ length: n }, (_, i) => `${word}${i}`).join(' ');
+  const mockData = {
+    lectures: [
+      { id: 'ph1', subject: 'فيزياء', title: 'قوانين نيوتن', order: 1, text: `المقدمة الفيزيائية\n\n${longPara('نيوتن_تسارع', 420)}.\n\n${longPara('قوة_كتلة', 440)}.\n\n$$F = ma$$` },
+      { id: 'ph2', subject: 'فيزياء', title: 'الطاقة والشغل', order: 2, text: `الطاقة الحركية\n\n${longPara('شغل_طاقة', 380)}.\n\n$K = \\frac{1}{2}mv^2$` },
+      { id: 'ch1', subject: 'كيمياء', title: 'الاتزان الكيميائي', order: 1, text: `ثابت الاتزان\n\n${longPara('اتزان_كيمياء', 400)}.\n\n$K_c = \\frac{[C]}{[A]}$` }
+    ],
+    errorLog: []
+  };
+  const phUnits = TB.sliceSubjectCurriculum(mockData, 'فيزياء');
+  const chUnits = TB.sliceSubjectCurriculum(mockData, 'كيمياء');
+  chk92(phUnits.length >= 3, `Expected >=3 Physics units, got ${phUnits.length}`);
+  chk92(chUnits.length === 1, `Expected 1 Chemistry unit, got ${chUnits.length}`);
+  chk92(phUnits.every((u) => u.subjectKey === TB.normalizeSubject('فيزياء') && !u.text.includes('اتزان_كيمياء')), 'Cross-subject leak into Physics units');
+  chk92(chUnits.every((u) => !u.text.includes('نيوتن_تسارع') && !u.text.includes('شغل_طاقة')), 'Cross-subject leak into Chemistry units');
+  chk92(phUnits[0].wordCount >= 300 && phUnits[0].wordCount <= 550, `Unexpected first unit word count: ${phUnits[0].wordCount}`);
+
+  // (2) First session skips ambush straight to teach; strict practice gating blocks advance
+  const t0 = Date.UTC(2026, 11, 26, 9, 0, 0);
+  const s1 = TB.startSession(mockData, 'فيزياء', { nowMs: t0 });
+  chk92(s1.ok && s1.session.stage === 'teach', 'First session with no weak points must start at teach');
+  chk92(TB.canAdvanceToNextUnit(s1.session) === false, 'Cannot advance before mastered');
+  const toPrac = TB.advanceFromTeach(mockData, s1.session);
+  chk92(toPrac.ok && s1.session.stage === 'practice', 'teach must advance to practice');
+  chk92(s1.session.practiceDeck.length >= 3 && s1.session.practiceDeck.length <= 5, 'practice deck must have 3-5 cards');
+  const blocked = TB.advanceFromPractice(mockData, s1.session);
+  chk92(blocked.ok === false && blocked.blocked === true, 'Must block advancing from practice while cards remain');
+
+  // (3) Strict 3-level rescue escalation + auto-record weakPoints for tomorrow's ambush
+  const r1 = TB.answerPracticeCard(mockData, s1.session, 0, false, t0 + 1000);
+  chk92(r1.rescue.level === 1 && r1.rescue.payload.analogy && r1.rescue.payload.whyWrong && !r1.rescue.payload.fullSolution, 'Level 1 rescue must give analogy & whyWrong without revealing solution');
+  const r2 = TB.triggerDontUnderstand(mockData, s1.session, '', t0 + 2000);
+  chk92(r2.level === 2 && Array.isArray(r2.payload.steps) && r2.payload.steps.length === 2, 'Level 2 rescue must decompose into 2 steps');
+  const r3 = TB.triggerDontUnderstand(mockData, s1.session, '', t0 + 3000);
+  chk92(r3.level === 3 && Boolean(r3.payload.fullSolution) && Boolean(r3.weakPoint), 'Level 3 rescue must reveal full solution and record weakPoint');
+  chk92(TB.getUnresolvedWeakPoints(mockData, 'فيزياء').length === 1, 'weakPoint must be persisted in TeacherMemory');
+  chk92(s1.session.practiceDeck[0].resolvedByRescue === true, 'Card 0 must be marked rescue_resolved after level 3');
+
+  // Clear remaining cards -> defend -> mastered -> tomorrow's plan & cross-subject log
+  for (let i = 1; i < s1.session.practiceDeck.length; i++) {
+    TB.answerPracticeCard(mockData, s1.session, i, true, t0 + 4000 + i);
+  }
+  const toDef = TB.advanceFromPractice(mockData, s1.session);
+  chk92(toDef.ok && s1.session.stage === 'defend', 'All cleared cards must unlock defend gate');
+  const failDef = TB.submitDefense(mockData, s1.session, TB.evaluateTextDefenseLocal('قصير', s1.session.unit), t0 + 5000);
+  chk92(failDef.passed === false && s1.session.stage === 'defend', 'Short weak defense must stay on defend gate');
+  const passEval = { ok: true, source: 'local', passed: true, score: 88, verdict: 'ممتاز', feedback: 'فهم متماسك' };
+  const passDef = TB.submitDefense(mockData, s1.session, passEval, t0 + 6000);
+  chk92(passDef.passed === true && s1.session.stage === 'mastered' && TB.canAdvanceToNextUnit(s1.session) === true, 'Passing defense must seal mastered state');
+  const phMem = TB.getSubjectMemory(mockData, 'فيزياء');
+  chk92(Boolean(phMem.completedUnits[s1.session.unit.id]) && phMem.lastStoppedUnitId === phUnits[1].id, 'lastStoppedUnitId must advance to unit 2 after mastering unit 1');
+
+  // (4) Cross-subject daily awareness + mandatory ambush next session
+  const chStart = TB.startSession(mockData, 'كيمياء', { nowMs: t0 + 7000 });
+  chk92(chStart.ok && chStart.session.crossSubjectToday.includes('فيزياء'), 'Chemistry session must know Physics unit completed today');
+  const phNext = TB.startSession(mockData, 'فيزياء', { nowMs: t0 + 86400000 });
+  chk92(phNext.ok && phNext.session.stage === 'ambush' && phNext.session.ambushRequired === true, 'Next Physics session with unresolved weakPoint must start at ambush');
+
+  // (5) Defensive safeParseJson
+  chk92(TB.safeParseJson('<think>x</think>```json\n{"ok":true,"eq":"\\\\frac{1}{2}"}\n```').ok === true, 'safeParseJson must strip think/code fences');
+  chk92(TB.safeParseJson('not json at all ###') === null, 'safeParseJson must return null safely on garbage');
+
+  // (6) Backup memory merge
+  const mergedMem = TB.mergeMemory(mockData.teacherMemory, { subjects: { رياضيات: { subject: 'رياضيات', completedUnits: { u1: { score: 90 } }, weakPoints: [] } }, dailyCrossSubjectLog: {} });
+  chk92(Boolean(mergedMem.subjects[TB.normalizeSubject('فيزياء')]) && Boolean(mergedMem.subjects['رياضيات']), 'mergeMemory must preserve both subjects');
+
+  // (7) Local KaTeX 20 fonts + SW precache + Mermaid Runtime Cache-First ONLY + zero CDN in katex-engine.js
+  const kxFontsDir = path.join(root, 'assets/vendor/katex/fonts');
+  const woff2Files = fs.readdirSync(kxFontsDir).filter((f) => f.endsWith('.woff2'));
+  chk92(woff2Files.length === 20, `Expected 20 KaTeX woff2 font files, found ${woff2Files.length}`);
+  const swAssetsBlock = sw.slice(sw.indexOf('const ASSETS = ['), sw.indexOf('];', sw.indexOf('const ASSETS = [')));
+  chk92(swAssetsBlock.includes('./assets/vendor/katex/katex.min.css') && swAssetsBlock.includes('./assets/vendor/katex/katex.min.js') && swAssetsBlock.includes('./assets/vendor/katex/auto-render.min.js'), 'SW precache missing local KaTeX core assets');
+  for (const f of woff2Files) chk92(swAssetsBlock.includes(`./assets/vendor/katex/fonts/${f}`), `SW precache missing KaTeX font: ${f}`);
+  chk92(!swAssetsBlock.includes('mermaid.min.js') && sw.includes('/assets/vendor/mermaid.min.js') && sw.includes('RUNTIME_CACHE'), 'mermaid.min.js must use Runtime Cache-First only (NOT precache)');
+  const kxFile = fs.readFileSync(path.join(root, 'js/services/katex-engine.js'), 'utf8');
+  chk92(!/https?:\/\//i.test(kxFile) && kxFile.includes('window.RichRender = RichRender'), 'katex-engine.js must have zero external URLs and export window.RichRender');
+
+  // (8) Zero speechSynthesis in teacher-brain.js / teacher-stage.js + 4-tab nav only
+  const tbRaw = fs.readFileSync(path.join(root, 'js/services/teacher-brain.js'), 'utf8');
+  const tsRaw = fs.readFileSync(path.join(root, 'js/views/teacher-stage.js'), 'utf8');
+  const rtrV92 = fs.readFileSync(path.join(root, 'js/core/router.js'), 'utf8');
+  const layV92 = fs.readFileSync(path.join(root, 'css/layout.css'), 'utf8');
+  const stripC92 = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  chk92(!stripC92(tbRaw).includes('speechSynthesis') && !stripC92(tsRaw).includes('speechSynthesis'), 'TeacherBrain/TeacherStage must NEVER invoke automatic speechSynthesis');
+  const tabsBlock = rtrV92.slice(rtrV92.indexOf('var TABS = ['), rtrV92.indexOf('];', rtrV92.indexOf('var TABS = [')));
+  chk92(tabsBlock.includes('المعلّم') && tabsBlock.includes('موادي') && tabsBlock.includes('المكتبة') && tabsBlock.includes('حسابي') && !tabsBlock.includes('الأدوات') && !tabsBlock.includes('المساعد'), 'Bottom nav TABS must contain ONLY 4 spaces');
+  chk92(layV92.includes('repeat(4, minmax(0, 1fr))'), 'Bottom nav CSS grid must be 4 equal columns');
+  chk92(sw.includes('./js/services/teacher-brain.js') && sw.includes('./js/views/teacher-stage.js') && html.includes('./js/services/teacher-brain.js') && html.includes('./js/views/teacher-stage.js'), 'teacher-brain.js & teacher-stage.js missing from index.html or sw.js');
+  chk92(sw.includes("CACHE_NAME = 'jami3ati-v92'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v92'"), 'v92 / jami3ati-v92 version parity mismatch');
+
+  console.log(`PASS 5l: V92 TeacherBrain, Offline KaTeX/Mermaid, 4-Tab Nav & TeacherStage Suite (${passedV92}/${passedV92} assertions passed, 0 failed)`);
+}
+
+console.log('PASS 4: All runtime regression, v57–v92, V10 Batch-1..6 + V89/V90/V91/V92 Chaos/Fuzz tests OK!');

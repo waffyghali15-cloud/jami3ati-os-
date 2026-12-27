@@ -15,7 +15,7 @@ var IC = {
 };
 
 var NAV_OS_ICONS = {
-  home: 'nav-today',
+  home: 'brand-logo',
   lec: 'nav-subjects',
   lib: 'nav-library',
   ai: 'nav-assistant',
@@ -25,7 +25,7 @@ var NAV_OS_ICONS = {
 
 function navSvg(k, active) {
   if (typeof renderOsIcon === 'function') {
-    return renderOsIcon(NAV_OS_ICONS[k] || 'nav-today', { size: 28, eager: true, cls: active ? 'is-on' : '' });
+    return renderOsIcon(NAV_OS_ICONS[k] || 'brand-logo', { size: 30, eager: true, cls: active ? 'is-on' : '' });
   }
   var map = {
     home: active ? 'homeActive' : 'home',
@@ -40,11 +40,9 @@ function navSvg(k, active) {
 }
 
 var TABS = [
-  ['home', 'اليوم'],
+  ['home', 'المعلّم'],
   ['lec', 'موادي'],
   ['lib', 'المكتبة'],
-  ['ai', 'المساعد'],
-  ['tools', 'الأدوات'],
   ['set', 'حسابي']
 ];
 
@@ -216,7 +214,7 @@ function render() {
   var routes = {
     home: vHome,
     lec: vLectures,
-    lib: function () { setTopbar('المكتبة الأكاديمية', (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml("go('home')", 'اليوم') : '')); if (typeof cRefs === 'function') cRefs(); },
+    lib: function () { setTopbar('المكتبة الأكاديمية', (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml("go('home')", 'المعلّم') : '')); if (typeof cRefs === 'function') cRefs(); },
     ai: vChats,
     tools: vToolsHub,
     set: vSettings
