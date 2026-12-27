@@ -349,13 +349,13 @@ function _tsRenderAmbush(s) {
   var opts = Array.isArray(a.options) ? a.options : [];
   return '<section class="ts-stage-card">' +
     '<div class="ts-sc-toprow"><span class="ts-sc-kicker warn">البوابة 1 · كمين الاسترجاع</span>' + _tsRenderAiBadge(a) + '</div>' +
-    '<h3>' + _tsFormatRichText(a.question || 'استرجع الفكرة السابقة قبل البدء.', { inlineOnly: true }) + '</h3>' +
+    '<h3>' + _tsFormatRichText(a.question || 'استرجع الفكرة السابقة قبل البدء.', { inlineOnly: true }, { inlineOnly: true }) + '</h3>' +
     '<p class="ts-sc-note">اجتز هذا الفحص السريع لفتح شرح وحدة اليوم.</p>' +
     '<div class="ts-opts">' +
       opts.map(function (op, i) {
         return '<button type="button" class="ts-opt-btn" onclick="tsSubmitAmbush(' + i + ')">' +
           '<span class="ts-opt-k">' + String.fromCharCode(65 + i) + '</span>' +
-          '<span>' + _tsFormatRichText(op, { inlineOnly: true }) + '</span>' +
+          '<span>' + _tsFormatRichText(op, { inlineOnly: true }, { inlineOnly: true }) + '</span>' +
         '</button>';
       }).join('') +
     '</div>' +
@@ -469,7 +469,7 @@ function _tsRenderDefend(s) {
   var res = s.defenseResult;
   return '<section class="ts-stage-card">' +
     '<div class="ts-sc-kicker">البوابة 5 · الدفاع النشط</div>' +
-    '<h3>' + _tsFormatRichText(d.prompt || 'اشرح الفكرة الرئيسية في 2–3 جمل.', { inlineOnly: true }) + '</h3>' +
+    '<h3>' + _tsFormatRichText(d.prompt || 'اشرح الفكرة الرئيسية في 2–3 جمل.', { inlineOnly: true }, { inlineOnly: true }) + '</h3>' +
     '<textarea id="ts-defend-in" class="ts-defend-ta" rows="4" placeholder="اكتب دفاعك المختصر هنا أو استخدم زر الميكروفون في الشريط السفلي لتسجيل صوتك مباشرةً…" oninput="_tsDefenseText=this.value">' + _tsEsc(_tsDefenseText) + '</textarea>' +
     (res && res.feedback
       ? '<div class="ts-def-fb ' + (res.passed ? 'ok' : 'warn') + '"><b>' + _tsEsc(res.verdict || '') + ' (' + (res.score || 0) + '%)</b><p>' + _tsEsc(res.feedback) + '</p>' +
