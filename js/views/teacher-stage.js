@@ -233,14 +233,14 @@ function _tsStageRail(curStage) {
   '</div>';
 }
 
-function _tsFormatRichText(raw) {
-  var s = String(raw == null ? '' : raw);
-  if (typeof MathRender !== 'undefined' && MathRender.wrapMathHtml) {
-    return MathRender.wrapMathHtml(s, _tsEsc, {
-      formatText: function (t) { return t.replace(/\n/g, '<br>'); }
-    });
+function _tsFormatRichText(txt, opts) {
+  opts = opts || {};
+  var s = String(txt || '');
+  if (!s) return '';
+  if (opts.inlineOnly) {
+    s = s.replace(/\$\$([\s\S]*?)\$\$/g, function (_, m) { return '$' + m.trim() + '$'; });
   }
-  return _tsEsc(s).replace(/\n/g, '<br>');
+  return _tsEsc(s);
 }
 
 function _tsRenderRescuePanel(s) {
@@ -349,13 +349,13 @@ function _tsRenderAmbush(s) {
   var opts = Array.isArray(a.options) ? a.options : [];
   return '<section class="ts-stage-card">' +
     '<div class="ts-sc-toprow"><span class="ts-sc-kicker warn">البوابة 1 · كمين الاسترجاع</span>' + _tsRenderAiBadge(a) + '</div>' +
-    '<h3>' + _tsFormatRichText(a.question || 'استرجع الفكرة السابقة قبل البدء.') + '</h3>' +
+    '<h3>' + _tsFormatRichText(a.question || 'استرجع الفكرة السابقة قبل البدء.', { inlineOnly: true }) + '</h3>' +
     '<p class="ts-sc-note">اجتز هذا الفحص السريع لفتح شرح وحدة اليوم.</p>' +
     '<div class="ts-opts">' +
       opts.map(function (op, i) {
         return '<button type="button" class="ts-opt-btn" onclick="tsSubmitAmbush(' + i + ')">' +
           '<span class="ts-opt-k">' + String.fromCharCode(65 + i) + '</span>' +
-          '<span>' + _tsFormatRichText(op) + '</span>' +
+          '<span>' + _tsFormatRichText(op, { inlineOnly: true }) + '</span>' +
         '</button>';
       }).join('') +
     '</div>' +
@@ -469,7 +469,7 @@ function _tsRenderDefend(s) {
   var res = s.defenseResult;
   return '<section class="ts-stage-card">' +
     '<div class="ts-sc-kicker">البوابة 5 · الدفاع النشط</div>' +
-    '<h3>' + _tsFormatRichText(d.prompt || 'اشرح الفكرة الرئيسية في 2–3 جمل.') + '</h3>' +
+    '<h3>' + _tsFormatRichText(d.prompt || 'اشرح الفكرة الرئيسية في 2–3 جمل.', { inlineOnly: true }) + '</h3>' +
     '<textarea id="ts-defend-in" class="ts-defend-ta" rows="4" placeholder="اكتب دفاعك المختصر هنا أو استخدم زر الميكروفون في الشريط السفلي لتسجيل صوتك مباشرةً…" oninput="_tsDefenseText=this.value">' + _tsEsc(_tsDefenseText) + '</textarea>' +
     (res && res.feedback
       ? '<div class="ts-def-fb ' + (res.passed ? 'ok' : 'warn') + '"><b>' + _tsEsc(res.verdict || '') + ' (' + (res.score || 0) + '%)</b><p>' + _tsEsc(res.feedback) + '</p>' +
@@ -513,16 +513,22 @@ function _tsRenderSensoryBar() {
   var replyHtml = _tsQuickReply
     ? '<div class="ts-quick-reply"><b>رد المعلّم:</b> ' + _tsFormatRichText(_tsQuickReply) + '<button type="button" aria-label="إغلاق الرد" onclick="_tsQuickReply=\'\';renderTeacherStage()">×</button></div>'
     : '';
-
-  return '<div class="ts-sensory-dock" id="ts-sensory-dock">' +
+  var isRec = Boolean(_tsRec && _tsRec.active);
+  var waveHtml = isRec
+    ? '<div class="ts-wave-bar is-live" role="status" aria-live="polite">' +
+        '<span class="ts-rec-dot" aria-hidden="true"></span>' +
+        '<canvas id="ts-wave-canvas" width="280" height="44" aria-label="موجة صوتية حية"></canvas>' +
+        '<span id="ts-rec-timer" dir="ltr">00:00</span>' +
+        '<button type="button" class="ts-rec-send-pill" onclick="tsToggleMic()">إرسال</button>' +
+      '</div>'
+    : '';
+  return '<div class="ts-sensory-dock' + (isRec ? ' is-recording' : '') + '" id="ts-sensory-dock">' +
     replyHtml +
     statusHtml +
-    (_tsRec.active
-      ? '<div class="ts-wave-bar"><canvas id="ts-wave-canvas" width="220" height="32" aria-label="موجة صوتية حية"></canvas><span id="ts-rec-timer" dir="ltr">00:00</span></div>'
-      : '') +
+    waveHtml +
     '<div class="ts-sense-row">' +
-      '<button type="button" id="ts-mic-btn" class="ts-mic-btn' + (_tsRec.active ? ' rec' : '') + '" onclick="tsToggleMic()" aria-label="' + (_tsRec.active ? 'إيقاف التسجيل وإرسال الصوت' : 'بدء تسجيل صوتي للمعلّم') + '">' +
-        _tsMicSvg(_tsRec.active) +
+      '<button type="button" id="ts-mic-btn" class="ts-mic-btn' + (isRec ? ' rec' : '') + '" onclick="tsToggleMic()" aria-label="' + (isRec ? 'إيقاف التسجيل وإرسال الصوت' : 'بدء تسجيل صوتي للمعلّم') + '">' +
+        _tsMicSvg(isRec) +
       '</button>' +
       '<input type="text" id="ts-quick-in" class="ts-sense-in" placeholder="' + (_tsSession && _tsSession.stage === 'defend' ? 'اكتب دفاعك المختصر…' : 'سؤال سريع للمعلّم…') + '" onkeydown="if(event.key===\'Enter\')tsSendQuick()">' +
       '<button type="button" class="ts-send-btn" onclick="tsSendQuick()" aria-label="إرسال">' + _tsSendSvg() + '</button>' +
@@ -757,9 +763,36 @@ function tsAnswerPractice(cardIdx, optIdx) {
   }
 }
 
-function tsTriggerDontUnderstand() {
-  if (!_tsSession) return;
+async function tsTriggerDontUnderstand() {
+  if (!_tsSession || _tsBusy) return;
   TeacherBrain.triggerDontUnderstand(getData(), _tsSession, 'طلب الطالب أسلوباً بديلاً');
+  var lv = Math.max(1, Number(_tsSession.rescueLevel) || 1);
+  _tsStageState['rescue'] = 'loading';
+  _tsLastError = '';
+  _tsBusy = true;
+  _tsPersist();
+  renderTeacherStage();
+  try {
+    var extra = {
+      level: lv,
+      stage: _tsSession.stage,
+      card: (_tsSession.stage === 'practice' && Array.isArray(_tsSession.practiceDeck))
+        ? _tsSession.practiceDeck[_tsSession.practiceIndex || 0]
+        : null
+    };
+    var res = await TeacherBrain.requestStagePayload(getData(), _tsSession, 'rescue', extra);
+    if (res && (res.source === 'gemini' || res.title || res.analogy || res.fullSolution)) {
+      _tsSession.rescueData = Object.assign({}, _tsSession.rescueData || {}, res, { level: lv });
+      _tsStageState['rescue'] = 'ready';
+    } else {
+      _tsStageState['rescue'] = 'error';
+      _tsLastError = (res && res.fallbackReason) || 'تعذّر توليد إعادة الشرح من الذكاء الاصطناعي.';
+    }
+  } catch (e) {
+    _tsStageState['rescue'] = 'error';
+    _tsLastError = (e && e.message) || 'خطأ أثناء طلب إعادة الشرح.';
+  }
+  _tsBusy = false;
   _tsPersist();
   renderTeacherStage();
 }
