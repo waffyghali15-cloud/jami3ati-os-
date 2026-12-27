@@ -999,13 +999,22 @@ async function tsAskRescue(key, isRetry, chosenOpt) {
   var prev = _tsFlow.rescues[key];
   if (prev && prev.loading) return;
   var nextLv = isRetry && prev ? (prev.level || 1) : Math.min(3, ((prev && prev.level) || 0) + 1);
-  _tsFlow.rescues[key] = { loading: true, error: '', level: nextLv, data: prev && prev.data };
+  var prevHist = (prev && Array.isArray(prev.history)) ? prev.history.slice(-3) : [];
+  if (!isRetry && prev && prev.data) {
+    var digest = [prev.data.whyWrong, prev.data.analogy, prev.data.fullSolution].filter(Boolean).join(' | ').slice(0, 320);
+    if (digest) prevHist.push({ level: prev.level || 1, summary: digest });
+  }
+  _tsFlow.rescues[key] = { loading: true, error: '', level: nextLv, data: prev && prev.data, history: prevHist };
 
-  var issue = { level: nextLv, chosenOption: chosenOpt || '' };
+  var issue = { level: nextLv, chosenOption: chosenOpt || '', previousRescues: prevHist };
   if (key === 'ambush' && _tsSession.ambushData) {
-    issue.concept = _tsSession.ambushData.concept || _tsSession.unit.title;
-    issue.question = _tsSession.ambushData.question || '';
-    issue.correctOption = (_tsSession.ambushData.options || [])[_tsSession.ambushData.correctIndex] || '';
+    var ad = _tsSession.ambushData;
+    issue.concept = ad.concept || _tsSession.unit.title;
+    issue.question = ad.question || '';
+    issue.correctOption = (ad.options || [])[ad.correctIndex] || '';
+    if (Array.isArray(ad.optionReasons) && _tsFlow.ambushChosen != null) {
+      issue.chosenOptionWhy = String(ad.optionReasons[_tsFlow.ambushChosen] || '');
+    }
   } else if (key.indexOf('card_') === 0) {
     var ci = Number(key.slice(5)) || 0;
     var c = (_tsSession.practiceDeck || [])[ci];
@@ -1013,6 +1022,9 @@ async function tsAskRescue(key, isRetry, chosenOpt) {
       issue.concept = c.concept || _tsSession.unit.title;
       issue.question = c.question || '';
       issue.correctOption = (c.options || [])[c.correctIndex] || c.explanation || '';
+      if (Array.isArray(c.optionReasons) && c.chosenIndex != null) {
+        issue.chosenOptionWhy = String(c.optionReasons[c.chosenIndex] || '');
+      }
       if (nextLv >= 3) {
         c.status = 'rescue_resolved';
         c.resolvedByRescue = true;
@@ -1037,14 +1049,14 @@ async function tsAskRescue(key, isRetry, chosenOpt) {
     var res = await TeacherBrain.requestStagePayload(getData(), _tsSession, 'rescue', issue);
     if (!_tsSession || _tsSession.id !== curId || !_tsFlow) return;
     if (res && (res.source === 'gemini' || res.offline)) {
-      _tsFlow.rescues[key] = { loading: false, error: '', level: nextLv, data: res };
+      _tsFlow.rescues[key] = { loading: false, error: '', level: nextLv, data: res, history: prevHist };
       _tsSaveLessonNow();
     } else {
-      _tsFlow.rescues[key] = { loading: false, error: (res && res.fallbackReason) || 'تعذّر جلب الشرح البديل.', level: nextLv, data: null };
+      _tsFlow.rescues[key] = { loading: false, error: (res && res.fallbackReason) || 'تعذّر جلب الشرح البديل.', level: nextLv, data: null, history: prevHist };
     }
   } catch (e) {
     if (_tsFlow) {
-      _tsFlow.rescues[key] = { loading: false, error: (e && e.message) || 'خطأ غير متوقع.', level: nextLv, data: null };
+      _tsFlow.rescues[key] = { loading: false, error: (e && e.message) || 'خطأ غير متوقع.', level: nextLv, data: null, history: prevHist };
     }
   }
   if (_tsSession && _tsSession.id === curId) renderTeacherStage();
@@ -1076,8 +1088,15 @@ async function tsSendQuick() {
   renderTeacherStage('ts-qa-' + idx);
 
   var curId = _tsSession.id;
+  var qaHist = _tsFlow.qaThread.slice(0, idx).filter(function (x) { return x && x.reply && x.reply.directAnswer; }).slice(-6).map(function (x) {
+    return { student: x.q || '', teacher: (x.reply.directAnswer || '') + (x.reply.analogy ? (' — ' + x.reply.analogy) : '') };
+  });
+  var activeRescues = Object.keys(_tsFlow.rescues || {}).map(function (k) {
+    var rv = _tsFlow.rescues[k];
+    return (rv && rv.data) ? { key: k, level: rv.level, whyWrong: rv.data.whyWrong || '', analogy: rv.data.analogy || '' } : null;
+  }).filter(Boolean).slice(-3);
   var res = (typeof TeacherBrain.askTeacherLive === 'function')
-    ? await TeacherBrain.askTeacherLive(getData(), _tsSession, { text: txt })
+    ? await TeacherBrain.askTeacherLive(getData(), _tsSession, { text: txt, history: qaHist, rescues: activeRescues })
     : { ok: false, reason: 'دالة الحوار غير متوفرة.' };
 
   if (!_tsSession || _tsSession.id !== curId || !_tsFlow) return;

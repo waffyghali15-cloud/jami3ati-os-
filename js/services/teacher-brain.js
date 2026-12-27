@@ -644,27 +644,217 @@
     return null;
   }
 
-  function assembleContextBundle(data, subject, unit, stage, nowMs) {
+
+  /* ---------- 3b. ذكاء السياق الحواري، تصنيف الوحدة، وخلط الخيارات (TeacherBrain v2) ---------- */
+  function detectUnitPedagogy(unit) {
+    var txt = String((unit && unit.text) || '');
+    var formulas = (unit && Array.isArray(unit.formulas)) ? unit.formulas : [];
+    var hasQuant = formulas.length >= 1 ||
+      /[=≈≠≤≥∑∫√±×÷]|\\frac|\\sqrt|(?:^|[^\u0600-\u06FFA-Za-z0-9_])(?:و|ف|ب|ك|ل)?(?:احسب|أوجد|برهن|أثبت|اشتق|معادلة|معادلات|قانون|قوانين|مسألة|مسائل|مثال\s*\d|حساب|قيمة|وحدة قياس|وحدات القياس)(?=$|[^\u0600-\u06FFA-Za-z0-9_])/i.test(txt);
+    var hasCompare = /(?:^|[^\u0600-\u06FFA-Za-z0-9_])(?:و|ف|ب|ك|ل)?(?:الفرق بين|مقارنة|بالمقارنة|يمتاز|بينما|في حين|على عكس|أنواع|تصنيف|أقسام|قارن)(?=$|[^\u0600-\u06FFA-Za-z0-9_])/i.test(txt);
+    var hasProc = /(?:^|[^\u0600-\u06FFA-Za-z0-9_])(?:و|ف|ب|ك|ل)?(?:خطوات|مراحل|آلية|تسلسل|أولاً|ثانياً|ثالثاً|خوارزمية|دورة|تفاعل متسلسل|يؤدي إلى)(?=$|[^\u0600-\u06FFA-Za-z0-9_])/i.test(txt);
+    if (hasQuant) return 'quantitative';
+    if (hasCompare) return 'comparative';
+    if (hasProc) return 'procedural';
+    return 'conceptual';
+  }
+
+  function _getDaysToSubjectExam(data, subject, nowMs) {
+    try {
+      var key = _normalizeSubject(subject);
+      if (!key || !data || !Array.isArray(data.exams)) return null;
+      var now = Number(nowMs) || Date.now();
+      var best = null;
+      data.exams.forEach(function (ex) {
+        if (!ex || ex.done) return;
+        if (_normalizeSubject(ex.subject || ex.title) !== key) return;
+        var ts = Date.parse(String(ex.date || ''));
+        if (isNaN(ts)) return;
+        var days = Math.ceil((ts - now) / 86400000);
+        if (days >= 0 && (best === null || days < best)) best = days;
+      });
+      return best;
+    } catch (e) { return null; }
+  }
+
+  function _getSameSubjectPriorSnippet(data, subject, unit) {
+    try {
+      if (!data || !Array.isArray(data.lectures) || !unit) return '';
+      var key = _normalizeSubject(subject);
+      var terms = Array.isArray(unit.keyTerms) ? unit.keyTerms.slice(0, 5).map(_normalizeSubject).filter(Boolean) : [];
+      if (!terms.length) return '';
+      var bestText = '', bestScore = 0, bestTitle = '';
+      data.lectures.forEach(function (lec) {
+        if (!lec || _normalizeSubject(lec.subject) !== key) return;
+        if (String(lec.id || '') === String(unit.lectureId || '')) return;
+        var raw = _extractLectureRawText(lec);
+        if (!raw) return;
+        var paras = raw.split(/\n{2,}/);
+        for (var i = 0; i < paras.length; i++) {
+          var p = paras[i].trim();
+          if (p.length < 40) continue;
+          var np = _normalizeSubject(p);
+          var sc = 0;
+          for (var t = 0; t < terms.length; t++) {
+            if (np.indexOf(terms[t]) >= 0) sc++;
+          }
+          if (sc > bestScore) {
+            bestScore = sc;
+            bestText = p.slice(0, 360);
+            bestTitle = String(lec.title || '');
+          }
+        }
+      });
+      return bestScore > 0 ? ('من محاضرة سابقة في نفس المادة (' + bestTitle + '): ' + bestText) : '';
+    } catch (e) { return ''; }
+  }
+
+  function _getPastExamHint(data, subject) {
+    try {
+      if (root.MentorAI && typeof root.MentorAI.getPastExamsContext === 'function') {
+        var pe = root.MentorAI.getPastExamsContext(data, subject);
+        if (pe && typeof pe === 'string') return pe.slice(0, 480);
+        if (pe && pe.summary) return String(pe.summary).slice(0, 480);
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function _shuffleQuestionOptions(item) {
+    if (!item || !Array.isArray(item.options) || item.options.length < 2) return item;
+    var n = item.options.length;
+    var ci = Number(item.correctIndex);
+    if (!isFinite(ci) || ci < 0 || ci >= n) ci = 0;
+    var reasons = Array.isArray(item.optionReasons) && item.optionReasons.length === n ? item.optionReasons : null;
+    var idx = [];
+    for (var i = 0; i < n; i++) idx.push(i);
+    for (var j = n - 1; j > 0; j--) {
+      var k = Math.floor(Math.random() * (j + 1));
+      var tmp = idx[j]; idx[j] = idx[k]; idx[k] = tmp;
+    }
+    var newOpts = idx.map(function (oldI) { return item.options[oldI]; });
+    var newCi = idx.indexOf(ci);
+    var out = Object.assign({}, item, {
+      options: newOpts,
+      correctIndex: newCi >= 0 ? newCi : 0
+    });
+    if (reasons) {
+      out.optionReasons = idx.map(function (oldI) { return String(reasons[oldI] || ''); });
+    }
+    return out;
+  }
+
+  function buildSessionMemorySummary(session) {
+    if (!session || typeof session !== 'object') return {};
+    var out = {};
+    if (session.ambushData && session.ambushData.question) {
+      out.ambush = {
+        concept: String(session.ambushData.concept || '').slice(0, 120),
+        question: String(session.ambushData.question || '').slice(0, 240),
+        passed: Boolean(session.ambushPassed)
+      };
+    }
+    if (session.teachData && typeof session.teachData === 'object') {
+      var td = session.teachData;
+      var blockHeads = Array.isArray(td.blocks)
+        ? td.blocks.slice(0, 5).map(function (b) {
+            return (b.type || '') + ': ' + String(b.heading || '').slice(0, 80) + ' — ' + String(b.body || '').slice(0, 160);
+          })
+        : [];
+      out.taughtSoFar = {
+        title: String(td.title || '').slice(0, 120),
+        summary: String(td.summary || '').slice(0, 380),
+        examTrap: String(td.examTrap || '').slice(0, 260),
+        bullets: Array.isArray(td.bullets) ? td.bullets.slice(0, 4).map(function (x) { return String(x || '').slice(0, 140); }) : [],
+        blocksDigest: blockHeads
+      };
+    }
+    if (Array.isArray(session.practiceDeck) && session.practiceDeck.length) {
+      var wrong = [];
+      var rightCount = 0;
+      session.practiceDeck.forEach(function (c) {
+        if (!c) return;
+        if (c.status === 'correct') rightCount++;
+        if (c.status === 'wrong' || c.status === 'rescue_resolved' || (Number(c.attempts) || 0) > 1) {
+          wrong.push({
+            concept: String(c.concept || '').slice(0, 90),
+            question: String(c.question || '').slice(0, 160),
+            chosenOption: (c.chosenIndex != null && Array.isArray(c.options)) ? String(c.options[c.chosenIndex] || '').slice(0, 120) : '',
+            status: String(c.status || '')
+          });
+        }
+      });
+      out.practiceProgress = {
+        total: session.practiceDeck.length,
+        correctFirstOrLater: rightCount,
+        struggledItems: wrong.slice(0, 4)
+      };
+    }
+    if (session.defendData && session.defendData.prompt) {
+      out.defendChallenge = {
+        prompt: String(session.defendData.prompt || '').slice(0, 320),
+        rubric: Array.isArray(session.defendData.rubric) ? session.defendData.rubric.slice(0, 4) : []
+      };
+    }
+    return out;
+  }
+
+  function assembleContextBundle(data, subject, unit, stage, nowMs, session) {
     var key = _normalizeSubject(subject);
-    var weak = getUnresolvedWeakPoints(data, subject).slice(0, 3);
+    var weak = getUnresolvedWeakPoints(data, subject).slice(0, 4);
     var legacyErrors = (Array.isArray(data && data.errorLog) ? data.errorLog : [])
       .filter(function (e) { return e && _normalizeSubject(e.subject) === key; })
-      .slice(-3);
+      .slice(-4);
     var cross = getCrossSubjectSummary(data, _dateKey(nowMs), subject);
+    var prevUnitTitle = '', prevUnitTerms = [], nextUnitTitle = '';
+    try {
+      var allU = (session && Array.isArray(session.units) && session.units.length)
+        ? session.units
+        : sliceSubjectCurriculum(data, subject);
+      if (unit && allU.length) {
+        var pos = allU.findIndex(function (u) { return u && u.id === unit.id; });
+        if (pos > 0) {
+          prevUnitTitle = String(allU[pos - 1].title || '').slice(0, 120);
+          prevUnitTerms = (allU[pos - 1].keyTerms || []).slice(0, 4);
+        }
+        if (pos >= 0 && pos < allU.length - 1) {
+          nextUnitTitle = String(allU[pos + 1].title || '').slice(0, 120);
+        }
+      }
+    } catch (e) {}
+    var unitType = detectUnitPedagogy(unit);
+    var daysToExam = _getDaysToSubjectExam(data, subject, nowMs);
+    var examMode = (daysToExam !== null && daysToExam <= 5)
+      ? ('امتحان قريب جداً خلال ' + daysToExam + ' أيام — ركّز على الزبدة وفخاخ الامتحان والتمييز السريع')
+      : (daysToExam !== null && daysToExam <= 14
+        ? ('الامتحان خلال ' + daysToExam + ' يوماً — وازِن بين الفهم العميق والتطبيق الامتحاني')
+        : 'وضع البناء التأسيسي العميق');
+    var priorLecRef = _getSameSubjectPriorSnippet(data, subject, unit);
+    var pastExamHint = _getPastExamHint(data, subject);
+    var liveMem = buildSessionMemorySummary(session);
     return {
       subject: String(subject || '').trim(),
       subjectKey: key,
       stage: stage || 'teach',
       unitId: unit ? unit.id : '',
       unitTitle: unit ? unit.title : '',
+      unitType: unitType,
+      examMode: examMode,
+      daysToExam: daysToExam,
+      prevUnitTitle: prevUnitTitle,
+      prevUnitTerms: prevUnitTerms,
+      nextUnitTitle: nextUnitTitle,
       lectureTitle: unit ? unit.lectureTitle : '',
       lectureNumber: unit ? unit.lectureNumber : 0,
-      unitText: unit ? String(unit.text || '').slice(0, 3200) : '',
+      unitText: unit ? String(unit.text || '').slice(0, 3800) : '',
       keyTerms: unit ? (unit.keyTerms || []) : [],
       formulas: unit ? (unit.formulas || []) : [],
+      priorSameSubjectRef: priorLecRef,
+      pastExamsPattern: pastExamHint,
       recentWeakPoints: weak.map(function (w) { return { concept: w.concept, reason: w.reason, question: w.question }; }),
       recentErrors: legacyErrors.map(function (e) { return { q: String(e.q || e.question || '').slice(0, 120), note: String(e.note || e.correct || '').slice(0, 120) }; }),
-      crossSubjectToday: cross.text
+      crossSubjectToday: cross.text,
+      sessionMemory: liveMem
     };
   }
 
@@ -931,17 +1121,28 @@
   async function requestStagePayload(data, session, stage, extra) {
     var unit = session && session.unit;
     if (!unit) return { source: 'local', empty: true };
-    var ctx = assembleContextBundle(data, session.subject, unit, stage);
+    var ctx = assembleContextBundle(data, session.subject, unit, stage, Date.now(), session);
     var weak = getUnresolvedWeakPoints(data, session.subject);
 
+    var pedagogyDirective =
+      ctx.unitType === 'quantitative'
+        ? 'طبيعة الوحدة: حسابية/اشتقاقية — يجب تضمين مثال محلول بالأرقام أو الرموز خطوة بخطوة مع التحقق من الوحدات/الشروط.'
+        : ctx.unitType === 'comparative'
+          ? 'طبيعة الوحدة: مقارنة/تصنيف — يجب إبراز الفروق الجوهرية في جدول مقارنة دقيق وتنبيه الطالب لمواضع الخلط.'
+          : ctx.unitType === 'procedural'
+            ? 'طبيعة الوحدة: آلية/مراحل متسلسلة — يجب ترتيب الخطوات السببية بوضوح (لماذا تسبق هذه تلك؟) وإضافة مخطط Mermaid نظيف إن فاد.'
+            : 'طبيعة الوحدة: مفاهيمية/تأسيسية — اشرح الآلية (لماذا يحدث هذا؟ ما الشرط الحاكم؟ ومتى يفشل؟) مع مثال مضاد يثبّت الحدود.';
+
     var sysPrompt = [
-      'أنت البروفيسور الذكي المستقل في «جامعتي OS»؛ معلّم جامعي حقيقي صارم وعبقري في تبسيط أعقد الأفكار وبناء فهم عميق لا يُنسى.',
-      'المادة الحالية حصراً: «' + ctx.subject + '» — ممنوع منعاً باتاً إقحام أي معلومة أو مصطلح من مادة أخرى.',
-      'قواعد إلزامية لا تقبل التنازل:',
-      '1) ممنوع نسخ فقرات المحاضرة حرفياً كشرح؛ بل اشرح الآلية (لماذا يحدث هذا؟ كيف يعمل؟ ما الشرط الحاكم؟) بلغة عربية علمية رصينة وحيّة.',
-      '2) أنت المتحكم الكامل بطريقة العرض: اختر الكتل التعليمية الأنسب لطبيعة الفكرة (تشريح مفاهيمي، تشبيه واقعي عبقري، جدول مقارنة عند وجود طرفين أو نوعين، خطوات حل، مخطط Mermaid نظيف عند وجود علاقة/تسلسل، ومعادلات KaTeX مضبوطة).',
-      '3) ممنوع الأسئلة التافهة أو الحفظ الأعمى أو الخيارات المضحكة الساذجة (مثل "يعمل عكس القاعدة" أو "لا يرتبط بالموضوع"). يجب أن تكون كل الخيارات الخاطئة أخطاءً علمية واقعية يقع فيها الطلاب فعلاً في الامتحان.',
-      '4) أجب بصيغة JSON صالحة فقط بدون أي نص خارج JSON، وضاعف الشرطة المائلة داخل صيغ LaTeX مثل \\\\frac و \\\\rightarrow.'
+      'أنت أستاذ جامعي متخصّص في «' + ctx.subject + '» داخل تطبيق «جامعتي OS».',
+      'التزام صارم بحدود المادة: ممنوع إقحام أي معلومة من مادة أخرى. كل حقيقة أو معادلة يجب أن تكون متّسقة مع نص الوحدة المرفق.',
+      pedagogyDirective,
+      'حالة الامتحان: ' + ctx.examMode + '.',
+      'قواعد إلزامية:',
+      '1) ممنوع إعادة صياغة فقرات المحاضرة كسرد جامد؛ اشرح العلة والآلية والشرط الحاكم بعربية علمية واضحة ومباشرة بلا حشو إنشائي.',
+      '2) في الأسئلة: كل خيار خاطئ يجب أن يمثّل خطأً مفاهيمياً أو حسابياً واقعياً يقع فيه الطلاب، متقارب الطول مع الصحيح، مع تفسير محدد لكل خيار في optionReasons.',
+      '3) لا تكرّر أي شرح أو تشبيه مذكور في sessionMemory أو previousRescues — ابنِ فوقه أو غيّر زاوية الشرح كلياً.',
+      '4) أجب بصيغة JSON صالحة فقط بدون أي نص خارج JSON، وضاعف الشرطة المائلة داخل LaTeX مثل \\\\frac و \\\\rightarrow.'
     ].join('\n');
 
     var userPrompt = '';
@@ -949,54 +1150,76 @@
 
     if (stage === 'ambush') {
       userPrompt =
-        'أنت الآن في البوابة 1 (كمين الاسترجاع الصارم).\n' +
-        'صغ سؤال كمين جامعي واحد حاد يختبر فهم الطالب العميق لنقطة الضعف السابقة أو الفكرة الممهّدة قبل فتح درس اليوم (4 خيارات علمية مقنعة ومشتّتات حقيقية).\n' +
+        'البوابة 1 (كمين الاسترجاع قبل فتح الدرس).\n' +
+        'صغ سؤالاً جامعياً واحداً حاداً يختبر نقطة الضعف غير المحلولة (إن وُجدت في recentWeakPoints) أو يربط الوحدة السابقة (' + (ctx.prevUnitTitle || 'الأساس') + ') بدرس اليوم.\n' +
+        'وزّع الخيارات بذكاء، وضع 4 خيارات علمية متقاربة الطول ومشتّتات حقيقية.\n' +
         'أعد JSON بهذا الهيكل حصراً:\n' +
-        '{"question":"...","options":["...","...","...","..."],"correctIndex":0,"modelAnswer":"لماذا هذا هو الجواب الصحيح ولماذا تفشل الخيارات الأخرى","trapNote":"الفخ الذي يقع فيه الطلاب هنا","concept":"اسم المفهوم"}\n' +
+        '{"question":"...","options":["...","...","...","..."],"correctIndex":0,"optionReasons":["سبب صحة/خطأ الخيار 1","سبب 2","سبب 3","سبب 4"],"modelAnswer":"تفسير دقيق للآلية الصحيحة ولماذا سقطت الخيارات الأخرى","trapNote":"الفخ الامتحاني الدقيق هنا","concept":"اسم المفهوم"}\n' +
         'سياق المادة والوحدة:\n' + JSON.stringify(ctx);
       localFn = function () { return _buildLocalAmbush(unit, weak); };
     } else if (stage === 'teach') {
       userPrompt =
-        'أنت الآن في البوابة 2 (التشريح الحي — أنت المتحكم بالعرض والشيل والحط).\n' +
-        'حلّل نص الوحدة وأعِد تدريسه كأفضل أستاذ جامعي؛ اختر من 2 إلى 4 كتل ديناميكية في المصفوفة blocks حسب ما يخدم فهم هذه الفقرة بالذات:\n' +
-        '- type: "concept" (تشريح الآلية العلمية بوضوح وعمق)\n' +
-        '- type: "analogy" (تشبيه واقعي حيّ يرسّخ الفكرة فوراً في ذهن الطالب)\n' +
-        '- type: "comparison" (جدول مقارنة عند وجود نوعين/حالتين/طرفين، مع headers و rows)\n' +
-        '- type: "steps" (خطوات ذهنية أو حسابية مرتبة في items)\n' +
-        'وأضف معادلات KaTeX فقط إن وُجدت صيغ/معادلات علمية أو كيميائية، وأضف مخطط Mermaid (flowchart TD بوسوم عربية قصيرة بلا أقواس متداخلة) إذا كان يوضّح العلاقة بصرياً.\n' +
+        'البوابة 2 (التشريح التدريسي للوحدة).\n' +
+        'إذا كان في sessionMemory.ambush خطأ ارتكبه الطالب للتو فابدأ بربط الافتتاحية (hook) به. اربط الدرس بالوحدة السابقة (' + (ctx.prevUnitTitle || 'بداية المحاضرة') + ') ومهّد للتالية (' + (ctx.nextUnitTitle || 'نهاية المحاضرة') + ').\n' +
+        'اختر من 2 إلى 4 كتل ديناميكية في blocks تلائم طبيعة الوحدة (' + ctx.unitType + '):\n' +
+        '- type: "concept" (تشريح الآلية والشرط الحاكم)\n' +
+        '- type: "analogy" (تشبيه واقعي دقيق يطابق الآلية العلمية لا يتعارض معها)\n' +
+        '- type: "comparison" (جدول مقارنة مع headers و rows عند وجود طرفين/نوعين)\n' +
+        '- type: "steps" (خطوات حل أو مثال محلول خطوة بخطوة في items)\n' +
+        'أضف معادلات KaTeX فقط إن وُجدت صيغ فعلية، ومخطط Mermaid (flowchart TD بوسوم عربية قصيرة بلا أقواس متداخلة) فقط إذا كان يوضح تسلسلاً أو علاقة.\n' +
         'أعد JSON بهذا الهيكل حصراً:\n' +
-        '{"title":"عنوان تدريسي دقيق","hook":"افتتاحية حادة تشرح لماذا هذه الفكرة مهمة وتربطها بما سبق","summary":"جوهر الفكرة في سطرين واضحين","blocks":[{"type":"concept","heading":"...","body":"..."},{"type":"analogy","heading":"...","body":"..."},{"type":"comparison","heading":"...","headers":["المعيار","...","..."],"rows":[["...","...","..."]]}],"bullets":["خلاصة مركّزة 1","خلاصة مركّزة 2","خلاصة مركّزة 3"],"formulas":["$$...$$"],"mermaid":"flowchart TD\\n  A[..] --> B[..]","examTrap":"فخّ الدكتور المتوقع في الامتحان وكيف تنجو منه","checkQuestion":"سؤال تأمّلي سريع يثبّت الفهم قبل التمارين"}\n' +
+        '{"title":"عنوان تدريسي دقيق","hook":"افتتاحية مركّزة تربط بما سبق وتبرز أهمية الفكرة","summary":"جوهر الفكرة في سطرين واضحين","blocks":[{"type":"concept","heading":"...","body":"..."},{"type":"steps","heading":"...","items":["...","..."]},{"type":"comparison","heading":"...","headers":["المعيار","...","..."],"rows":[["...","...","..."]]}],"bullets":["خلاصة مركّزة 1","خلاصة 2","خلاصة 3"],"formulas":["$$...$$"],"mermaid":"flowchart TD\\n  A[..] --> B[..]","examTrap":"فخّ الامتحان الأكثر شيوعاً وكيف تتجنبه","checkQuestion":"سؤال تأمّلي سريع يثبّت الفهم قبل التمارين"}\n' +
         'سياق المادة والوحدة:\n' + JSON.stringify(ctx);
       localFn = function () { return _buildLocalTeach(unit); };
     } else if (stage === 'practice') {
       userPrompt =
-        'أنت الآن في البوابة 3 (التمارين الجامعية المتدرجة).\n' +
-        'ولّد 4 أسئلة اختيار من متعدد حقيقية وعالية المستوى مبنية حصراً على هذه الوحدة (لكل سؤال 4 خيارات علمية واقعية متقاربة الطول بلا أي خيار ساذج أو واضح الخطأ):\n' +
-        '1) level: "فهم عميق" — يختبر آلية الفكرة لا حفظ كلماتها.\n' +
-        '2) level: "فخّ امتحاني" — يستغل الخلط الشائع بين المفهوم وما يشبهه.\n' +
-        '3) level: "تطبيق حالة" — حالة أو مثال علمي واقعي يطبّق القاعدة.\n' +
-        '4) level: "استنتاج وربط" — ماذا يحدث لو تغيّر شرط أو عنصر أساسي؟\n' +
+        'البوابة 3 (التمارين الجامعية المتدرجة المرتبطة بما شُرح للتو).\n' +
+        'اطّلع على sessionMemory.taughtSoFar وابنِ 4 أسئلة عالية المستوى تختبر فعلياً ما تم شرحه وفخّ الامتحان (examTrap) دون تكرار حرفي لنص الشرح:\n' +
+        '1) level: "فهم عميق" — يختبر العلة والآلية لا حفظ الكلمات.\n' +
+        '2) level: "فخّ امتحاني" — يصطاد الخلط الشائع أو الخطأ المحذّر منه في examTrap.\n' +
+        '3) level: "تطبيق حالة" — حالة واقعية أو تطبيق عددي/عملي مباشر على القاعدة.\n' +
+        '4) level: "استنتاج وربط" — ماذا يحدث لو تغيّر شرط أساسي أو عُكس عامل؟\n' +
+        'لكل سؤال 4 خيارات متقاربة الطول ومقنعة، مع مصفوفة optionReasons من 4 عناصر تشرح باختصار لماذا كل خيار صحيح أو أين يكمن خطؤه.\n' +
         'أعد JSON بهذا الهيكل حصراً:\n' +
-        '{"cards":[{"level":"فهم عميق","kind":"mcq","concept":"...","question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"تفسير علمي دقيق لسبب صحة الإجابة وخطأ المشتّت الأقرب","hint1":"تلميح ذكي وتشبيه بدون كشف الجواب","step2":["خطوة استنتاجية أولى","خطوة استنتاجية ثانية"]}]}\n' +
+        '{"cards":[{"level":"فهم عميق","kind":"mcq","concept":"...","question":"...","options":["...","...","...","..."],"correctIndex":0,"optionReasons":["...","...","...","..."],"explanation":"تفسير علمي دقيق لسبب صحة الإجابة وخطأ المشتّت الأقرب","hint1":"تلميح موجّه بدون كشف الجواب","step2":["خطوة استنتاجية أولى","خطوة استنتاجية ثانية"]}]}\n' +
         'سياق المادة والوحدة:\n' + JSON.stringify(ctx);
       localFn = function () { return _buildLocalPractice(unit); };
     } else if (stage === 'rescue') {
       var lv = (extra && extra.level) || session.rescueLevel || 1;
+      var prevRescues = (extra && Array.isArray(extra.previousRescues)) ? extra.previousRescues.slice(-3) : [];
+      var rescueCtx = {
+        subject: ctx.subject,
+        unitTitle: ctx.unitTitle,
+        unitType: ctx.unitType,
+        unitText: ctx.unitText.slice(0, 2600),
+        taughtSoFar: ctx.sessionMemory && ctx.sessionMemory.taughtSoFar ? ctx.sessionMemory.taughtSoFar : null,
+        issue: {
+          level: lv,
+          concept: (extra && extra.concept) || ctx.unitTitle,
+          question: (extra && extra.question) || '',
+          chosenOption: (extra && extra.chosenOption) || '',
+          chosenOptionWhy: (extra && extra.chosenOptionWhy) || '',
+          correctOption: (extra && extra.correctOption) || ''
+        },
+        previousRescuesAlreadyShown: prevRescues
+      };
       userPrompt =
-        'أنت الآن في بروتوكول الإنقاذ الصارم — المستوى ' + lv + ' من 3.\n' +
+        'بروتوكول الإنقاذ الذكي — المستوى ' + lv + ' من 3.\n' +
+        'الطالب اختار: «' + (rescueCtx.issue.chosenOption || 'طلب تبسيط الشرح') + '».' +
+        (prevRescues.length ? '\nتحذير صارم: الشروحات المذكورة في previousRescuesAlreadyShown عُرضت على الطالب ولم تكفه — ممنوع تكرار نفس التشبيه أو نفس الصياغة، قدّم زاوية مختلفة تماماً.' : '') + '\n' +
         (lv === 1
-          ? 'ممنوع تكرار الشرح السابق وممنوع كشف الجواب النهائي؛ شخّص بدقة سبب الخطأ وقدّم تشبيهاً واقعياً عبقرياً يفتح ذهن الطالب للمحاولة الثانية.'
+          ? 'المستوى 1: شخّص بدقة لماذا الخيار الذي اختاره الطالب مغري لكنه خاطئ (أو أين مكمن الالتباس)، وقدّم زاوية شرح وتشبيهاً جديداً مختلفاً عن taughtSoFar بدون كشف الجواب النهائي.'
           : (lv === 2
-              ? 'فكّك الفكرة أو السؤال إلى خطوتين صغيرتين متسلسلتين تقودان الطالب لاستنتاج الجواب بنفسه دون كشفه صراحةً.'
-              : 'قدّم الحل التشريحي الكامل خطوة بخطوة مع رابط ذهني يمنع تكرار هذا الخطأ في الامتحان.')) +
+              ? 'المستوى 2: فكّك السؤال إلى خطوتين استنتاجيتين واضحتين بالترتيب تقودان الطالب لاستنتاج الجواب بنفسه دون ذكر الحرف الصحيح صراحةً.'
+              : 'المستوى 3: قدّم الحل التشريحي الكامل خطوة بخطوة مع تفنيد الخيار الذي أخطأ فيه الطالب + قاعدة ذهنية سريعة تمنع تكرار الخطأ في الامتحان.')) +
         '\nأعد JSON بهذا الهيكل حصراً:\n' +
-        '{"level":' + lv + ',"title":"...","whyWrong":"...","analogy":"...","steps":["...","..."],"fullSolution":"...","prompt":"سؤال توجيهي قصير للطالب"}\n' +
-        'السياق:\n' + JSON.stringify({ subject: ctx.subject, unit: ctx.unitTitle, text: ctx.unitText.slice(0, 1800), issue: extra || {} });
+        '{"level":' + lv + ',"title":"...","whyWrong":"تشخيص دقيق لسبب خطأ اختيار الطالب تحديداً","analogy":"زاوية/تشبيه جديد غير مكرر","steps":["...","..."],"fullSolution":"...","prompt":"سؤال توجيهي قصير يعيد الطالب للمحاولة"}\n' +
+        'السياق الكامل:\n' + JSON.stringify(rescueCtx);
       localFn = function () { return _buildLocalRescue(lv, extra || {}); };
     } else {
       userPrompt =
-        'أنت الآن في البوابة 5 (الدفاع النشط).\n' +
-        'صغ تحدّي دفاع ذكي يطلب من الطالب أن يشرح الفكرة الجوهرية أو يدافع عن تطبيق عملي لها بـ 2 إلى 3 جمل بأسلوبه الخاص (وليس بتسميع نص محفوظ)، مع معايير تقييم دقيقة.\n' +
+        'البوابة 5 (الدفاع النشط — اختبار الفهم الحقيقي).\n' +
+        'انظر إلى sessionMemory.practiceProgress.struggledItems و sessionMemory.taughtSoFar.examTrap؛ صغ تحدّي دفاع ذكي يستهدف الفكرة الجوهرية أو النقطة التي تعثر فيها الطالب في هذه الحصة بالذات، ويطلب منه شرح الآلية أو الدفاع عن حالة تطبيقية بـ 2 إلى 3 جمل بأسلوبه الخاص (وليس تسميع تعريف)، مع 3 معايير تقييم (rubric) قابلة للتحقق.\n' +
         'أعد JSON بهذا الهيكل حصراً:\n' +
         '{"prompt":"...","rubric":["معيار 1","معيار 2","معيار 3"]}\n' +
         'سياق المادة والوحدة:\n' + JSON.stringify(ctx);
@@ -1043,6 +1266,7 @@
       if (!isFinite(aci) || aci < 0 || aci >= aOpts.length) aci = 0;
       out.options = aOpts;
       out.correctIndex = aci;
+      out = _shuffleQuestionOptions(out);
     } else if (stage === 'teach') {
       var hasTeachBody = Boolean(
         String(out.summary || '').trim() ||
@@ -1070,7 +1294,7 @@
       out.cards = validCards.map(function (c) {
         var ci = Number(c.correctIndex);
         if (!isFinite(ci) || ci < 0 || ci >= c.options.length) ci = 0;
-        return Object.assign({}, c, { correctIndex: ci });
+        return _shuffleQuestionOptions(Object.assign({}, c, { correctIndex: ci }));
       });
     } else if (stage === 'rescue') {
       var hasRescueBody = Boolean(
@@ -1135,26 +1359,51 @@
 
   async function evaluateTextDefense(data, session, text) {
     var unit = session && session.unit;
-    if (!_isOnline() || !_getGeminiKey()) return evaluateTextDefenseLocal(text, unit);
-    var sysPrompt = 'أنت معلّم جامعي صارم تقيّم دفاع الطالب النصي عن فهمه للوحدة في 2–3 جمل. أعد JSON فقط: {"passed":true,"score":80,"verdict":"","feedback":"","missingPoints":[""]}';
-    var res = await _callGeminiJson(sysPrompt, [{
-      text: JSON.stringify({
-        subject: session.subject,
-        unitTitle: unit ? unit.title : '',
-        unitExcerpt: unit ? String(unit.text || '').slice(0, 1400) : '',
-        studentDefense: String(text || '').slice(0, 1500)
-      })
-    }], 768);
+    if (!_isOnline() || (!_getGeminiKey() && !_hasFallbackLlm())) {
+      return evaluateTextDefenseLocal(text, unit);
+    }
+    var defendPrompt = (session && session.defendData && session.defendData.prompt) ? String(session.defendData.prompt) : '';
+    var defendRubric = (session && session.defendData && Array.isArray(session.defendData.rubric)) ? session.defendData.rubric : [];
+    var taughtSum = (session && session.teachData && session.teachData.summary) ? String(session.teachData.summary) : '';
+    var sysPrompt = [
+      'أنت أستاذ جامعي عادل وصارم تقيّم دفاع الطالب النصي عن فهمه لوحدة في مادة «' + ((session && session.subject) || '') + '».',
+      'قيّم المعنى العلمي الحقيقي مقارنةً بسؤال الدفاع (defenseQuestion) ومعايير التقييم (rubric) ونص الوحدة — لا ترفض الإجابة لمجرد اختلاف صياغة الكلمات إذا كان المعنى العلمي سليماً، ولا تنجّح إجابة عامة أو مغلوطة علمياً حتى لو احتوت كلمات مفتاحية.',
+      'إذا كانت الإجابة ناقصة أو خاطئة جزئياً، صغ في followUpQuestion سؤالاً سقراطياً قصيراً يوجّه الطالب لإصلاح الثغرة بنفسه في محاولته التالية.',
+      'أعد JSON صالحاً فقط بهذا الهيكل:',
+      '{"passed":true,"score":82,"verdict":"حكم مختصر","feedback":"تقييم علمي محدد يشير لما أصابه الطالب بدقة وما ينقصه","missingPoints":["نقطة ناقصة إن وجدت"],"followUpQuestion":"سؤال سقراطي موجّه عند عدم الاجتياز أو سلسلة فارغة عند الاجتياز"}'
+    ].join('\n');
+    var payload = {
+      subject: (session && session.subject) || '',
+      unitTitle: unit ? unit.title : '',
+      defenseQuestion: defendPrompt,
+      rubric: defendRubric,
+      taughtSummary: taughtSum,
+      unitExcerpt: unit ? String(unit.text || '').slice(0, 2800) : '',
+      studentDefense: String(text || '').slice(0, 1800)
+    };
+    var res = await _callGeminiJson(sysPrompt, [{ text: JSON.stringify(payload) }], 2048);
     if (!res.ok || !res.data) return evaluateTextDefenseLocal(text, unit);
     var d = res.data;
+    var score = Math.max(0, Math.min(100, Math.round(Number(d.score) || 0)));
+    var passed = (typeof d.passed === 'boolean') ? (d.passed && score >= 55) : (score >= 60);
+    var fb = String(d.feedback || '').trim();
+    var missing = Array.isArray(d.missingPoints) ? d.missingPoints.filter(Boolean) : [];
+    var followUp = String(d.followUpQuestion || '').trim();
+    if (!passed && missing.length && fb.indexOf(missing[0]) < 0) {
+      fb += (fb ? '\n' : '') + 'النقاط الناقصة: ' + missing.join(' • ');
+    }
+    if (!passed && followUp && fb.indexOf(followUp) < 0) {
+      fb += (fb ? '\n' : '') + 'فكّر في هذا لتعديل إجابتك: ' + followUp;
+    }
     return {
       ok: true,
       source: 'gemini',
-      passed: Boolean(d.passed || Number(d.score) >= 60),
-      score: Math.max(0, Math.min(100, Math.round(Number(d.score) || 0))),
-      verdict: String(d.verdict || ''),
-      feedback: String(d.feedback || ''),
-      missingPoints: Array.isArray(d.missingPoints) ? d.missingPoints : []
+      passed: passed,
+      score: score,
+      verdict: String(d.verdict || (passed ? 'فهم متماسك — تم اجتياز البوابة' : 'يحتاج تثبيتاً أدق')),
+      feedback: fb,
+      missingPoints: missing,
+      followUpQuestion: followUp
     };
   }
 
@@ -1449,28 +1698,45 @@
     var unit = session && session.unit;
     var subject = (session && session.subject) || '';
     var currentQuestion = '';
+    var currentOptions = [];
     if (session && session.stage === 'ambush' && session.ambushData) {
       currentQuestion = session.ambushData.question || '';
+      currentOptions = Array.isArray(session.ambushData.options) ? session.ambushData.options : [];
     } else if (session && session.stage === 'practice' && Array.isArray(session.practiceDeck)) {
       var pc = session.practiceDeck[session.practiceIndex || 0];
-      if (pc) currentQuestion = pc.question || '';
+      if (pc) {
+        currentQuestion = pc.question || '';
+        currentOptions = Array.isArray(pc.options) ? pc.options : [];
+      }
     }
+    var hist = Array.isArray(opts.history) ? opts.history.slice(-6).map(function (h) {
+      return {
+        student: String((h && h.student) || '').slice(0, 260),
+        teacher: String((h && h.teacher) || '').slice(0, 420)
+      };
+    }) : [];
+    var liveMem = buildSessionMemorySummary(session);
     var sysPrompt = [
-      'أنت البروفيسور الذكي في «جامعتي OS». الطالب يوجّه لك سؤالاً نصياً حياً أثناء الحصة.',
-      'المادة حصراً: «' + subject + '». ممنوع الخروج عن المادة أو الرد بقوالب عامة.',
-      'افهم بدقة ما أربك الطالب، وأجب بوضوح عميق ومباشر، مع تشبيه واقعي أو صيغة KaTeX ($...$ داخل الجملة، أو $$...$$ في حقل formula فقط).',
+      'أنت أستاذ جامعي في مادة «' + subject + '» تحاور الطالب مباشرةً أثناء الحصة.',
+      'ممنوع الخروج عن المادة أو الرد بقوالب عامة. اطّلع على sessionMemory (الشرح المعروض وأخطاء الطالب) و conversationHistory (ما دار بينكما للتو) لتجيب باستمرارية حقيقية كأستاذ يجلس أمام الطالب.',
+      'إذا أشار الطالب إلى «الخطوة الثانية» أو «التشبيه السابق» أو «هذا السؤال»، فاستند مباشرةً إلى sessionMemory و conversationHistory.',
+      'أجب بوضوح عميق ومباشر، وأضف تشبيهاً جديداً أو صيغة KaTeX ($...$ داخل الجملة، أو $$...$$ في حقل formula فقط) عند الحاجة، واختم بـ nextTip عملي أو سؤال تحقق قصير.',
       'أعد JSON صالحاً فقط بهذا الهيكل:',
-      '{"directAnswer":"إجابة علمية مباشرة وعميقة","analogy":"تشبيه واقعي سريع أو سلسلة فارغة","formula":"صيغة KaTeX اختيارية أو فارغة","nextTip":"خطوة عملية قصيرة"}'
+      '{"directAnswer":"إجابة علمية مباشرة وعميقة متصلة بالحوار","analogy":"تشبيه واقعي جديد أو سلسلة فارغة","formula":"صيغة KaTeX اختيارية أو فارغة","nextTip":"خطوة عملية أو سؤال تحقق سريع"}'
     ].join('\n');
     var ctxObj = {
       subject: subject,
       stage: (session && session.stage) || 'teach',
       unitTitle: (unit && unit.title) || '',
       currentQuestion: currentQuestion,
-      unitExcerpt: unit ? String(unit.text || '').slice(0, 1800) : '',
+      currentOptions: currentOptions,
+      unitExcerpt: unit ? String(unit.text || '').slice(0, 3200) : '',
+      sessionMemory: liveMem,
+      recentRescues: Array.isArray(opts.rescues) ? opts.rescues.slice(-3) : [],
+      conversationHistory: hist,
       studentQuestion: qText
     };
-    var res = await _callGeminiJson(sysPrompt, [{ text: 'أجب عن سؤال الطالب التالي بعمق ووضوح بناءً على سياق الحصة:\n' + JSON.stringify(ctxObj) }], 4096);
+    var res = await _callGeminiJson(sysPrompt, [{ text: 'أجب عن سؤال الطالب الحالي بعمق واستمرارية بناءً على سياق الحصة والحوار السابق:\n' + JSON.stringify(ctxObj) }], 4096);
     if (!res.ok || !res.data || typeof res.data !== 'object') {
       return { ok: false, offline: Boolean(res && res.offline), reason: (res && res.reason) || 'تعذّر الحصول على ردّ من المعلّم الذكي.' };
     }
@@ -1507,6 +1773,9 @@
     getBriefing: getBriefing,
     mergeMemory: mergeMemory,
     assembleContextBundle: assembleContextBundle,
+    detectUnitPedagogy: detectUnitPedagogy,
+    buildSessionMemorySummary: buildSessionMemorySummary,
+    _shuffleQuestionOptions: _shuffleQuestionOptions,
     safeParseJson: safeParseJson,
     requestStagePayload: requestStagePayload,
     askTeacherLive: askTeacherLive,
