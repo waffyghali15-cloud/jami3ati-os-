@@ -892,12 +892,15 @@
     }
     var apiKey = _getGeminiKey();
     var lastReason = '';
+    var _tAll = Date.now();
+    var _trace = [];
 
     if (apiKey) {
       var models = _getGeminiModels();
       var outTok = Math.max(Number(maxTokens) || 4096, 4096);
       for (var mi = 0; mi < models.length; mi++) {
         var model = models[mi];
+        var _tOne = Date.now();
         var endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
         var payload = {
           systemInstruction: { parts: [{ text: systemPrompt }] },
@@ -921,6 +924,7 @@
           var json = await res.json().catch(function () { return {}; });
           if (!res.ok) {
             var msg = (json && json.error && json.error.message) || ('HTTP ' + res.status);
+            _trace.push(model + ':HTTP' + res.status + ':' + Math.round((Date.now() - _tOne) / 1000) + 's');
             lastReason = 'Gemini (' + model + ') HTTP ' + res.status + ': ' + msg;
             if (res.status === 401 || res.status === 403) {
               break;
@@ -935,12 +939,15 @@
           var raw = Array.isArray(parts) ? parts.map(function (p) { return p.text || ''; }).join('\n') : '';
           var parsed = safeParseJson(raw);
           if (parsed && typeof parsed === 'object') {
-            return { ok: true, model: model, data: parsed, raw: raw };
+            _trace.push(model + ':OK:' + Math.round((Date.now() - _tOne) / 1000) + 's');
+            return { ok: true, model: model, data: parsed, raw: raw, latencyMs: Date.now() - _tAll, trace: _trace.join(' → ') };
           }
+          _trace.push(model + ':BAD_JSON:' + Math.round((Date.now() - _tOne) / 1000) + 's');
           lastReason = 'Gemini (' + model + '): ردّ غير مكتمل (' + (cand0.finishReason || 'JSON_PARSE') + ')';
         } catch (e) {
           if (timer) clearTimeout(timer);
           if (!_isOnline()) return { ok: false, offline: true, reason: 'انقطع الاتصال بالإنترنت.' };
+          _trace.push(model + ':' + ((e && e.name === 'AbortError') ? 'TIMEOUT' : 'NET_ERR') + ':' + Math.round((Date.now() - _tOne) / 1000) + 's');
           lastReason = (e && e.name === 'AbortError')
             ? ('انتهت مهلة الاتصال بـ ' + model + ' (55 ثانية).')
             : ('فشل الشبكة مع ' + model + ': ' + ((e && e.message) || 'Network error'));
@@ -962,7 +969,8 @@
         var llmParsed = safeParseJson(llmOut);
         if (llmParsed && typeof llmParsed === 'object') {
           var mUsed = (typeof window !== 'undefined' && window.JMT_LAST && window.JMT_LAST.m) || 'llm-fallback';
-          return { ok: true, model: mUsed, data: llmParsed, raw: llmOut };
+          _trace.push(mUsed + ':OK:' + Math.round((Date.now() - _tAll) / 1000) + 's');
+          return { ok: true, model: mUsed, data: llmParsed, raw: llmOut, latencyMs: Date.now() - _tAll, trace: _trace.join(' → ') };
         }
         lastReason = lastReason || 'تعذّر تحليل JSON من المزوّد الاحتياطي.';
       } catch (le) {
@@ -1782,6 +1790,8 @@
       ok: true,
       source: 'gemini',
       model: res.model || '',
+      latencyMs: Number(res.latencyMs) || 0,
+      trace: String(res.trace || ''),
       directAnswer: ans,
       analogy: String(d.analogy || ''),
       formula: String(d.formula || ''),

@@ -734,7 +734,15 @@ function _tsRenderQaThread() {
         ansHtml = '<div class="ts-err-inline"><b>تعذّر الرد</b><p>' + _tsEsc(item.error) + '</p></div>';
       } else if (item.reply) {
         var r = item.reply;
+        var diagSec = r.latencyMs ? (Math.round(r.latencyMs / 100) / 10) + 'ث' : '';
+        var diagPill = (r.model || diagSec)
+          ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">' +
+              '<span class="ts-model-pill" dir="ltr">' + _tsEsc([r.model, diagSec].filter(Boolean).join(' · ')) + '</span>' +
+              (r.trace && r.trace.indexOf('→') >= 0 ? '<span class="ts-model-pill" dir="ltr" style="opacity:.75">' + _tsEsc(r.trace) + '</span>' : '') +
+            '</div>'
+          : '';
         ansHtml =
+          diagPill +
           '<div class="ts-qa-a">' + _tsFormatRichText(r.directAnswer || '') + '</div>' +
           (r.analogy ? '<div class="ts-callout analogy"><small>تشبيه سريع</small><p>' + _tsFormatRichText(r.analogy) + '</p></div>' : '') +
           (r.formula ? '<div class="ts-formula-strip" dir="ltr">' + _tsFormatRichText(/\$\$|\$|\\\(|\\\[/.test(r.formula) ? r.formula : ('$$' + r.formula + '$$')) + '</div>' : '') +
