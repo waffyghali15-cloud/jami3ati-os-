@@ -165,7 +165,7 @@ function _initSplashCanvas() {
       }
       var alpha = Math.max(0, Math.min(1, p.a * (0.7 + 0.3 * Math.sin(p.tw))));
       ctx.beginPath();
-      ctx.fillStyle = p.gold ? ('rgba(231,190,107,' + alpha.toFixed(3) + ')') : ('rgba(138,192,248,' + alpha.toFixed(3) + ')');
+      ctx.fillStyle = p.gold ? ('rgba(231,190,107,' + alpha.toFixed(3) + ')') : ('rgba(212,155,84,' + alpha.toFixed(3) + ')');
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
     }

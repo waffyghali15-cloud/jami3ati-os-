@@ -26,10 +26,10 @@
   --line-strong: rgba(15, 29, 51, 0.145);
 
   /* الهوية اللونية الملكية (Aegean Sapphire + Champagne Brass) */
-  --a: #245c91;
-  --b: #163f6b;
-  --a-soft: rgba(22, 63, 107, 0.095);
-  --brand-glow: rgba(22, 63, 107, 0.24);
+  --a: #B8803B;
+  --b: #2A241C;
+  --a-soft: rgba(38, 34, 28, 0.095);
+  --brand-glow: rgba(38, 34, 28, 0.24);
   --gold: #bd8c38;
   --gold-soft: rgba(189, 140, 56, 0.14);
 
@@ -59,7 +59,7 @@
 
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.18, 0.89, 0.32, 1.15);
-  --fx-glow-a: rgba(36, 92, 145, 0.16);
+  --fx-glow-a: rgba(212, 155, 84, 0.16);
   --fx-glow-gold: rgba(189, 140, 56, 0.15);
   --rim-top: rgba(255, 255, 255, 0.78);
   --shadow-3d: 0 22px 44px -12px rgba(15, 29, 51, 0.2), 0 4px 12px rgba(15, 29, 51, 0.06);
@@ -74,18 +74,18 @@
 }
 
 [data-theme="dark"] {
-  --bg: #070e1b;
+  --bg: #121212;
   --obsidian-base: #0b111b;
-  --bg-elev: #0d1a30;
-  --bar-bg: rgba(7, 14, 27, 0.82);
-  --bar-solid: #070e1b;
+  --bg-elev: #1A1A1A;
+  --bar-bg: rgba(18, 18, 18, 0.82);
+  --bar-solid: #121212;
   --bar-ink: #f3f6fb;
-  --dock-bg: rgba(13, 24, 42, 0.82);
+  --dock-bg: rgba(24, 24, 24, 0.82);
   --dock-border: rgba(212, 175, 55, 0.22);
   --dock-shadow: 0 20px 48px rgba(0, 0, 0, 0.68), 0 2px 12px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 244, 214, 0.12);
-  --card: #122038;
-  --c2: #182a46;
-  --c3: #223859;
+  --card: #1A1A1A;
+  --c2: #222222;
+  --c3: #2A2A2A;
 
   --ink: #f2f5fa;
   --ink-2: #c9d5e6;
@@ -93,11 +93,11 @@
   --line: rgba(212, 175, 55, 0.12);
   --line-strong: rgba(212, 175, 55, 0.22);
 
-  --a: #6da8e4;
-  --b: #4b87c4;
-  --btn-a: #3470ad;
-  --btn-b: #1e4f82;
-  --a-soft: rgba(109, 168, 228, 0.16);
+  --a: #D49B54;
+  --b: #B8803B;
+  --btn-a: #D49B54;
+  --btn-b: #2E271E;
+  --a-soft: rgba(212, 155, 84, 0.16);
   --brand-glow: rgba(52, 112, 173, 0.38);
   --gold: #e7be6b;
   --gold-soft: rgba(231, 190, 107, 0.18);
@@ -116,12 +116,12 @@
   --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.54);
   --shadow-lg: 0 24px 54px rgba(0, 0, 0, 0.68);
   --shadow: var(--shadow-md);
-  --fx-glow-a: rgba(36, 92, 145, 0.26);
+  --fx-glow-a: rgba(212, 155, 84, 0.26);
   --fx-glow-gold: rgba(212, 175, 55, 0.18);
   --rim-top: rgba(255, 245, 220, 0.14);
   --shadow-3d: 0 26px 52px -12px rgba(0, 0, 0, 0.76), 0 4px 16px rgba(0, 0, 0, 0.46);
   /* v81 Exact Hyper-frosted Architectural Glassmorphism (Dark Spatial Obsidian) */
-  --glass-bg: linear-gradient(135deg, rgba(21, 34, 56, 0.72), rgba(11, 20, 36, 0.88));
+  --glass-bg: linear-gradient(135deg, rgba(28, 28, 28, 0.72), rgba(22, 22, 22, 0.88));
   --glass-border: rgba(212, 175, 55, 0.18);
   --glass-border-strong: rgba(212, 175, 55, 0.42);
   --glass-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.12), 0 12px 34px rgba(7, 13, 24, 0.6);
@@ -134,7 +134,7 @@
 body[data-bg="aurora"] { --bar-bg: rgba(231, 241, 252, 0.84); --bar-solid: #e7f1fc; --dock-bg: rgba(242, 248, 255, 0.84); }
 [data-theme="dark"] body[data-bg="aurora"] { --bar-bg: rgba(12, 22, 36, 0.84); --bar-solid: #0c1624; --dock-bg: rgba(17, 30, 48, 0.84); }
 body[data-bg="aurora"] .app-shell {
-  background-image: radial-gradient(circle at 12% 0%, rgba(36, 92, 145, 0.14), transparent 56%),
+  background-image: radial-gradient(circle at 12% 0%, rgba(212, 155, 84, 0.14), transparent 56%),
                     radial-gradient(circle at 92% 100%, rgba(27, 138, 128, 0.12), transparent 52%);
 }
 

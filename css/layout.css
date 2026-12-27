@@ -162,9 +162,9 @@ img, svg, canvas, video { max-width: 100%; }
     border-radius: 14px;
     display: grid;
     place-items: center;
-    background: linear-gradient(145deg, #070e1b, #245c91);
+    background: linear-gradient(145deg, #121212, #B8803B);
     border: 1px solid rgba(231, 190, 107, 0.52);
-    box-shadow: 0 10px 24px rgba(7, 14, 27, 0.42), 0 0 18px rgba(231, 190, 107, 0.18), inset 0 1px 1px rgba(255, 245, 214, 0.34);
+    box-shadow: 0 10px 24px rgba(18, 18, 18, 0.42), 0 0 18px rgba(231, 190, 107, 0.18), inset 0 1px 1px rgba(255, 245, 214, 0.34);
     color: #e7be6b;
     flex: none;
   }
