@@ -145,6 +145,25 @@
     return out;
   }
 
+
+  function _isHeadingParagraph(p) {
+    var s = String(p || '').trim();
+    if (!s || s.indexOf('\n') >= 0) return false;
+    var wc = _countWords(s);
+    if (s.length > 78 || wc > 13) return false;
+    if (/[.!؟؛]$/.test(s)) return false;
+    if (/^(?:#{1,4}\s+|(?:\d+|[أابجدهـ])[.\-)]\s+|(?:الباب|الفصل|المبحث|المحور|القسم|الوحدة|الدرس|أولاً|ثانياً|ثالثاً|رابعاً|خامساً|تعريف|نظرية|قانون|مبدأ|قاعدة|مثال|مسألة|تطبيق|مقارنة|أنواع|خصائص)\b)/i.test(s)) {
+      return true;
+    }
+    return wc <= 7 && s.length >= 4 && s.length <= 54 && !/[=<>]/.test(s);
+  }
+
+  function _isSolutionContinuation(p) {
+    var s = String(p || '').trim();
+    if (!s) return false;
+    return /^(?:\$\$|\\\[|(?:الحل|البرهان|الإثبات|التعويض|بالتعويض|ومنه|إذن|وبالتالي|النتيجة|الخطوة|حيث أن|نستنتج)\s*[:\-–]?)/i.test(s);
+  }
+
   function _pickUnitTitle(text, lecTitle, unitIdx, totalUnits) {
     var lines = String(text || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
     if (lines.length && lines[0].length >= 4 && lines[0].length <= 64 && !/[.!؟]$/.test(lines[0])) {
@@ -247,7 +266,16 @@
 
       pieces.forEach(function (p) {
         var pw = _countWords(p);
-        if (cur.length && (curWords + pw > TARGET_MAX_WORDS || (curWords >= TARGET_MIN_WORDS && pw >= 80))) {
+        var isHead = _isHeadingParagraph(p);
+        var isCont = _isSolutionContinuation(p);
+        if (cur.length && isHead && curWords >= 140) {
+          chunks.push(cur.join('\n\n'));
+          cur = [p];
+          curWords = pw;
+        } else if (cur.length && isCont && (curWords + pw <= TARGET_MAX_WORDS + 140)) {
+          cur.push(p);
+          curWords += pw;
+        } else if (cur.length && (curWords + pw > TARGET_MAX_WORDS || (curWords >= TARGET_MIN_WORDS && pw >= 80))) {
           chunks.push(cur.join('\n\n'));
           cur = [p];
           curWords = pw;
@@ -1213,7 +1241,9 @@
               ? 'المستوى 2: فكّك السؤال إلى خطوتين استنتاجيتين واضحتين بالترتيب تقودان الطالب لاستنتاج الجواب بنفسه دون ذكر الحرف الصحيح صراحةً.'
               : 'المستوى 3: قدّم الحل التشريحي الكامل خطوة بخطوة مع تفنيد الخيار الذي أخطأ فيه الطالب + قاعدة ذهنية سريعة تمنع تكرار الخطأ في الامتحان.')) +
         '\nأعد JSON بهذا الهيكل حصراً:\n' +
-        '{"level":' + lv + ',"title":"...","whyWrong":"تشخيص دقيق لسبب خطأ اختيار الطالب تحديداً","analogy":"زاوية/تشبيه جديد غير مكرر","steps":["...","..."],"fullSolution":"...","prompt":"سؤال توجيهي قصير يعيد الطالب للمحاولة"}\n' +
+        (lv >= 3
+          ? '{"level":3,"title":"...","whyWrong":"تشخيص دقيق لسبب خطأ اختيار الطالب تحديداً","analogy":"رابط ذهني سريع يمنع تكرار الخطأ","steps":["...","..."],"fullSolution":"الحل التشريحي الكامل خطوة بخطوة","prompt":"...","verifyCheck":{"question":"سؤال تحقق بديل مشابه بأرقام أو حالة مختلفة للتأكد من الفهم الحقيقي","options":["خيار 1","خيار 2","خيار 3"],"correctIndex":0,"explanation":"تفسير مختصر لسبب صحة الإجابة"}}\n'
+          : '{"level":' + lv + ',"title":"...","whyWrong":"تشخيص دقيق لسبب خطأ اختيار الطالب تحديداً","analogy":"زاوية/تشبيه جديد غير مكرر","steps":["...","..."],"fullSolution":"...","prompt":"سؤال توجيهي قصير يعيد الطالب للمحاولة"}\n') +
         'السياق الكامل:\n' + JSON.stringify(rescueCtx);
       localFn = function () { return _buildLocalRescue(lv, extra || {}); };
     } else {
@@ -1309,6 +1339,9 @@
         rfb.aiError = true;
         rfb.fallbackReason = 'ردّ الذكاء الاصطناعي بتوضيح بديل فارغ؛ أعد المحاولة.';
         return rfb;
+      }
+      if (out.verifyCheck && typeof out.verifyCheck === 'object' && Array.isArray(out.verifyCheck.options) && out.verifyCheck.options.length >= 2) {
+        out.verifyCheck = _shuffleQuestionOptions(out.verifyCheck);
       }
     } else if (stage === 'defend') {
       if (!String(out.prompt || '').trim()) {

@@ -472,9 +472,36 @@ function _tsRenderInlineRescue(key) {
       (steps.length ? '<ol class="ts-list">' + steps.map(function (x) { return '<li>' + _tsFormatRichText(x) + '</li>'; }).join('') + '</ol>' : '') +
       (r.prompt ? '<p class="ts-sub">' + _tsFormatRichText(r.prompt) + '</p>' : '');
   } else {
+    var vcHtml = '';
+    var vc = r.verifyCheck;
+    if (vc && vc.question && Array.isArray(vc.options) && vc.options.length >= 2) {
+      var vcLetters = ['أ', 'ب', 'ج', 'د'];
+      var vcChosen = st.verifyChosen;
+      var vcDone = vcChosen != null;
+      vcHtml =
+        '<div class="ts-ri-sec" style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08)">' +
+          '<small>تحقّق سريع من فهمك (سؤال بديل)</small>' +
+          '<p style="margin:4px 0 8px"><b>' + _tsFormatRichText(vc.question) + '</b></p>' +
+          '<div class="ts-opts">' +
+            vc.options.map(function (op, oi) {
+              var oc = '';
+              if (vcChosen === oi) oc = (oi === vc.correctIndex) ? ' ok' : ' bad';
+              else if (vcDone && oi === vc.correctIndex) oc = ' ok';
+              return '<button type="button" class="ts-opt' + oc + '" onclick="tsPickRescueCheck(\'' + _tsEsc(key) + '\',' + oi + ')"' + (vcDone ? ' disabled' : '') + '>' +
+                '<span class="ts-opt-k">' + (vcLetters[oi] || String.fromCharCode(65 + oi)) + '</span>' +
+                '<span class="ts-opt-text">' + _tsFormatRichText(op) + '</span>' +
+              '</button>';
+            }).join('') +
+          '</div>' +
+          (vcDone
+            ? '<div class="ts-fb-box ' + (vcChosen === vc.correctIndex ? '' : 'warn') + '" style="margin-top:8px"><b>' + (vcChosen === vc.correctIndex ? 'ممتاز — الفهم تثبّت فعلاً ✓' : 'تثبيت سريع') + '</b><p>' + _tsFormatRichText(vc.explanation || 'راجع الفكرة أعلاه قبل المتابعة.') + '</p></div>'
+            : '') +
+        '</div>';
+    }
     body =
       '<div class="ts-ri-sec"><small>الحل التشريحي الكامل</small><p>' + _tsFormatRichText(r.fullSolution || r.analogy || '') + '</p></div>' +
       (r.analogy && r.fullSolution ? '<div class="ts-ri-sec"><small>رابط ذهني للامتحان</small><p>' + _tsFormatRichText(r.analogy) + '</p></div>' : '') +
+      vcHtml +
       '<p class="ts-sub">سُجّلت هذه النقطة تلقائياً في مراجعة الغد.</p>';
   }
   return '<div class="ts-rescue-inline">' +
@@ -534,6 +561,9 @@ function _tsRenderAmbushSection(s) {
         '</button>';
       }).join('') +
     '</div>' +
+    (!passed && chosen != null && Array.isArray(a.optionReasons) && a.optionReasons[chosen]
+      ? '<div class="ts-fb-box warn"><b>لماذا هذا الخيار خاطئ؟</b><p>' + _tsFormatRichText(a.optionReasons[chosen]) + '</p></div>'
+      : '') +
     (passed
       ? '<div class="ts-fb-box"><b>إجابة صحيحة ✓</b><p>' + _tsFormatRichText(a.modelAnswer || 'ممتاز، الفكرة ثابتة في ذهنك.') + '</p></div>'
       : '<div class="ts-help-row"><button type="button" class="ts-link-muted" onclick="tsAskRescue(\'ambush\')">لم أفهم السؤال — اشرحه بأسلوب آخر</button></div>') +
@@ -621,6 +651,9 @@ function _tsRenderPracticeSection(s) {
           '</button>';
         }).join('') +
       '</div>' +
+      (!solved && card.chosenIndex != null && card.chosenIndex !== card.correctIndex && Array.isArray(card.optionReasons) && card.optionReasons[card.chosenIndex]
+        ? '<div class="ts-fb-box warn"><b>لماذا هذا الخيار خاطئ؟</b><p>' + _tsFormatRichText(card.optionReasons[card.chosenIndex]) + '</p></div>'
+        : '') +
       (card.status === 'correct'
         ? '<div class="ts-fb-box"><b>تفسير الإجابة</b><p>' + _tsFormatRichText(card.explanation || 'إجابة دقيقة.') + '</p></div>'
         : (!solved ? '<div class="ts-help-row"><button type="button" class="ts-link-muted" onclick="tsAskRescue(\'' + rKey + '\')">لم أفهم هذا السؤال — ساعدني</button></div>' : '')) +
@@ -659,7 +692,11 @@ function _tsRenderDefendSection(s) {
     '<h2 class="ts-h2">' + _tsFormatRichText(d.prompt || 'اشرح الفكرة المحورية للوحدة بـ 2 إلى 3 جمل بكلماتك الخاصة.') + '</h2>' +
     '<textarea id="ts-defend-in" class="ts-textarea" rows="4" placeholder="اكتب شرحك المختصر هنا بكلماتك الخاصة…" oninput="_tsFlow.defenseText=this.value;_tsSaveLessonNow()">' + _tsEsc(_tsFlow.defenseText || '') + '</textarea>' +
     (res && res.feedback
-      ? '<div class="ts-fb-box ' + (res.passed ? '' : 'warn') + '"><b>' + _tsEsc(res.verdict || '') + ' · ' + (res.score || 0) + '%</b><p>' + _tsFormatRichText(res.feedback) + '</p></div>'
+      ? '<div class="ts-fb-box ' + (res.passed ? '' : 'warn') + '"><b>' + _tsEsc(res.verdict || '') + ' · ' + (res.score || 0) + '%</b><p>' + _tsFormatRichText(res.feedback) + '</p>' +
+        (!res.passed && Array.isArray(res.missingPoints) && res.missingPoints.length
+          ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' + res.missingPoints.map(function (mp) { return '<span class="ts-model-pill">' + _tsEsc(mp) + '</span>'; }).join('') + '</div>'
+          : '') +
+        '</div>'
       : '') +
     (!_tsFlow.showMastered
       ? '<button type="button" class="ts-btn-primary accent" onclick="tsSubmitTextDefense()"' + (_tsFlow.evalBusy ? ' disabled' : '') + '>' + (_tsFlow.evalBusy ? 'المعلّم يقيّم إجابتك…' : 'تقييم فهمي وختم الوحدة') + '</button>'
@@ -1109,6 +1146,15 @@ async function tsSendQuick() {
   renderTeacherStage('ts-qa-' + idx);
 }
 
+
+function tsPickRescueCheck(key, optIdx) {
+  if (!_tsSession || !_tsFlow || !_tsFlow.rescues || !_tsFlow.rescues[key]) return;
+  if (_tsFlow.rescues[key].verifyChosen != null) return;
+  _tsFlow.rescues[key].verifyChosen = optIdx;
+  _tsSaveLessonNow();
+  renderTeacherStage();
+}
+
 if (typeof window !== 'undefined') {
   window.renderTeacherStage = renderTeacherStage;
   window.tsEnterSubject = tsEnterSubject;
@@ -1126,6 +1172,7 @@ if (typeof window !== 'undefined') {
   window.tsShowNextExercise = tsShowNextExercise;
   window.tsOpenDefend = tsOpenDefend;
   window.tsAskRescue = tsAskRescue;
+  window.tsPickRescueCheck = tsPickRescueCheck;
   window.tsSubmitTextDefense = tsSubmitTextDefense;
   window.tsSendQuick = tsSendQuick;
   window.jmtReadTeacherVault = _tsReadVault;
