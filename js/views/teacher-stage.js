@@ -290,11 +290,30 @@ function _tsRenderBriefing(d) {
   var activeList = br.overviews.filter(function (o) { return o.hasContent; });
   var emptyList = br.overviews.filter(function (o) { return !o.hasContent; });
 
+  var dp = (typeof TeacherClinic !== 'undefined' && TeacherClinic.buildDailyPlan && activeList.length)
+    ? TeacherClinic.buildDailyPlan(d, activeList.map(function (o) { return o.subject; }), 25)
+    : null;
+  var dpHtml = (dp && dp.items && dp.items.length)
+    ? '<div class="ts-fb-box" style="margin-top:10px;text-align:right">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">' +
+          '<b>خطة اليوم الذكية (' + dp.estimatedMinutes + ' د)</b>' +
+          '<button type="button" class="ts-btn-subtle sm" onclick="tsOpenWeeklyReport()">التقرير الأسبوعي</button>' +
+        '</div>' +
+        dp.items.slice(0, 2).map(function (it) {
+          var sEnc = (typeof ea === 'function') ? ea(it.subject) : encodeURIComponent(it.subject);
+          return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0">' +
+            '<span style="font-size:13px"><b>' + _tsEsc(it.subject) + ':</b> ' + _tsEsc(it.title) + ' <small style="opacity:.75">(' + _tsEsc(it.reason) + ')</small></span>' +
+            '<button type="button" class="ts-btn-primary sm accent" onclick="tsEnterSubject(\'' + sEnc + '\')">ابدأ</button>' +
+          '</div>';
+        }).join('') +
+      '</div>'
+    : '';
   var headHtml =
     '<section class="ts-home-head">' +
       '<span class="ts-home-kicker"><i></i>المعلّم الذكي المستقل</span>' +
       '<h2>مرحباً، ' + _tsEsc(firstName) + '</h2>' +
       '<p>' + _tsEsc(br.summary) + '</p>' +
+      dpHtml +
     '</section>';
 
   var bodyHtml = '';
@@ -1330,6 +1349,45 @@ function _tsRenderSolverModal() {
   ov.style.display = 'flex';
 }
 
+
+function tsOpenWeeklyReport() {
+  if (typeof TeacherClinic === 'undefined' || !TeacherClinic.buildWeeklyReport) return;
+  var d = getData();
+  var subjs = _tsAllSubjects();
+  var wr = TeacherClinic.buildWeeklyReport(d, subjs);
+  var rowsHtml = wr.subjects.length
+    ? wr.subjects.map(function (s) {
+        return '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06)"><span>' + _tsEsc(s.subject) + '</span><span>جاهزية ' + s.readiness + '% · ثغرات: ' + s.openWeak + '</span></div>';
+      }).join('')
+    : '<p style="opacity:.75">لا توجد بيانات كافية بعد خلال آخر 7 أيام.</p>';
+
+  var ov = document.getElementById('ts-weekly-modal');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'ts-weekly-modal';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.78);display:flex;align-items:center;justify-content:center;padding:14px';
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML =
+    '<div style="background:var(--bg2,#16161a);border:1px solid rgba(255,255,255,0.12);border-radius:16px;max-width:500px;width:100%;max-height:85vh;overflow-y:auto;padding:18px;color:var(--tx,#f3f4f6)">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
+        '<b>التقرير الأسبوعي (آخر 7 أيام)</b>' +
+        '<button type="button" class="ts-btn-subtle sm" onclick="tsCloseWeeklyReport()">إغلاق</button>' +
+      '</div>' +
+      '<div class="ts-fb-box" style="margin-bottom:10px">' +
+        '<b>وحدات مختومة: ' + wr.unitsMastered + ' · ثغرات أُغلقت: ' + wr.weakPointsClosed + '</b>' +
+        (wr.avgDefenseScore != null ? '<p>متوسط درجات الدفاع: ' + wr.avgDefenseScore + '%</p>' : '') +
+      '</div>' +
+      rowsHtml +
+    '</div>';
+  ov.style.display = 'flex';
+}
+
+function tsCloseWeeklyReport() {
+  var ov = document.getElementById('ts-weekly-modal');
+  if (ov) ov.style.display = 'none';
+}
+
 if (typeof window !== 'undefined') {
   window.renderTeacherStage = renderTeacherStage;
   window.tsEnterSubject = tsEnterSubject;
@@ -1339,6 +1397,8 @@ if (typeof window !== 'undefined') {
   window.tsCloseClinic = tsCloseClinic;
   window.tsOpenSolver = tsOpenSolver;
   window.tsCloseSolver = tsCloseSolver;
+  window.tsOpenWeeklyReport = tsOpenWeeklyReport;
+  window.tsCloseWeeklyReport = tsCloseWeeklyReport;
   window.tsSolverSubmit = tsSolverSubmit;
   window.tsSolverNextTwin = tsSolverNextTwin;
   window.tsIsInStage = function () { return Boolean(_tsSession && _tsFlow); };

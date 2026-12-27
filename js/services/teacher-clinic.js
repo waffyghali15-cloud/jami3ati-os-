@@ -583,6 +583,128 @@
     };
   }
 
+
+  /* ==========================================================================
+   * 6. رادار الدورات وبصمة الدكتور (ExamDNA — استدلال إحصائي + توثيق حرفي)
+   * ========================================================================== */
+  var EXAM_VERBS = ['عرّف', 'عرف', 'علّل', 'علل', 'قارن', 'احسب', 'اشرح', 'اذكر', 'بيّن', 'بين', 'برهن', 'استنتج', 'فسّر', 'فسر', 'ما الفرق'];
+
+  function _normArText(s) {
+    return String(s || '')
+      .replace(/[\u064B-\u065F\u0670]/g, '')
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/[^\u0600-\u06FFa-zA-Z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  }
+
+  function verifyGroundedQuote(quote, sourceText) {
+    var qNorm = _normArText(quote);
+    var sNorm = _normArText(sourceText);
+    if (!qNorm || !sNorm) return { ok: false, reason: 'EMPTY_TEXT' };
+    var words = qNorm.split(' ').filter(Boolean);
+    if (words.length < 5) return { ok: false, reason: 'QUOTE_TOO_SHORT', wordCount: words.length };
+    var idx = sNorm.indexOf(qNorm);
+    if (idx >= 0) return { ok: true, exact: true, offset: idx, wordCount: words.length };
+    // Check contiguous 5-word window match
+    for (var i = 0; i <= words.length - 5; i++) {
+      var win = words.slice(i, i + 5).join(' ');
+      var pos = sNorm.indexOf(win);
+      if (pos >= 0) return { ok: true, exact: false, offset: pos, matchedWindow: win };
+    }
+    return { ok: false, reason: 'QUOTE_NOT_FOUND_IN_SOURCE' };
+  }
+
+  function _collectPastExamItems(data, subject) {
+    var skey = _normSubj(subject);
+    var items = [];
+    if (!data || !skey) return items;
+    var pools = [];
+    if (Array.isArray(data.pastExams)) pools.push(data.pastExams);
+    if (Array.isArray(data.pastQuestions)) pools.push(data.pastQuestions);
+    if (Array.isArray(data.exams)) {
+      pools.push(data.exams.filter(function (e) { return e && (e.text || e.questions || e.notes); }));
+    }
+    pools.forEach(function (arr) {
+      arr.forEach(function (entry) {
+        if (!entry) return;
+        if (_normSubj(entry.subject || entry.course || entry.title) !== skey) return;
+        if (Array.isArray(entry.questions)) {
+          entry.questions.forEach(function (q) {
+            items.push({
+              paperId: String(entry.id || entry.year || 'p'),
+              text: String((q && (q.text || q.question || q.q)) || q || '')
+            });
+          });
+        } else if (entry.text || entry.notes) {
+          items.push({
+            paperId: String(entry.id || entry.year || 'p'),
+            text: String(entry.text || entry.notes || '')
+          });
+        }
+      });
+    });
+    return items.filter(function (it) { return it.text.trim().length >= 8; });
+  }
+
+  function buildExamDNA(data, subject) {
+    var TB = root.TeacherBrain;
+    var skey = _normSubj(subject);
+    var units = (TB && typeof TB.sliceSubjectCurriculum === 'function') ? TB.sliceSubjectCurriculum(data, subject) : [];
+    var pastItems = _collectPastExamItems(data, subject);
+    var paperSet = Object.create(null);
+    pastItems.forEach(function (it) { paperSet[it.paperId] = true; });
+    var nPapers = Object.keys(paperSet).length;
+
+    var verbs = {};
+    pastItems.forEach(function (it) {
+      var nt = _normArText(it.text);
+      EXAM_VERBS.forEach(function (v) {
+        var nv = _normArText(v);
+        if ((' ' + nt + ' ').indexOf(' ' + nv + ' ') >= 0) verbs[v] = (verbs[v] || 0) + 1;
+      });
+    });
+
+    var topicProbs = {};
+    var alpha = 0.5;
+    units.forEach(function (u) {
+      if (!u || !u.id) return;
+      var terms = (Array.isArray(u.keyTerms) && u.keyTerms.length ? u.keyTerms : [u.title]).slice(0, 6).map(_normArText).filter(function (t) { return t.length >= 3; });
+      if (nPapers === 0) {
+        topicProbs[u.id] = { unitId: u.id, title: u.title, k: 0, p: 0.5 };
+        return;
+      }
+      var hitPapers = Object.create(null);
+      pastItems.forEach(function (it) {
+        var nt = _normArText(it.text);
+        for (var i = 0; i < terms.length; i++) {
+          if (nt.indexOf(terms[i]) >= 0) { hitPapers[it.paperId] = true; break; }
+        }
+      });
+      var k = Object.keys(hitPapers).length;
+      var p = (k + alpha) / (nPapers + 2 * alpha);
+      topicProbs[u.id] = { unitId: u.id, title: u.title, k: k, p: Math.round(p * 1000) / 1000 };
+    });
+
+    var topTopics = Object.keys(topicProbs).map(function (id) { return topicProbs[id]; })
+      .sort(function (a, b) { return b.p - a.p; })
+      .slice(0, 4);
+
+    return {
+      subject: String(subject || '').trim(),
+      subjectKey: skey,
+      nPapers: nPapers,
+      confidence: nPapers >= 3 ? 'high' : (nPapers >= 1 ? 'mid' : 'low'),
+      confidenceNote: nPapers >= 3 ? 'تقدير إحصائي من ' + nPapers + ' دورات' : (nPapers >= 1 ? 'عيّنة صغيرة (' + nPapers + ' دورة) — تقدير أولي' : 'لا توجد دورات مرفوعة بعد — توزيع متساوٍ'),
+      topicProbs: topicProbs,
+      topTopics: topTopics,
+      verbs: verbs
+    };
+  }
+
   var api = {
     SafeMath: { eval: safeMathEval },
     syncOutcomeToEngines: syncOutcomeToEngines,
@@ -591,7 +713,9 @@
     resolveWeakPoint: resolveWeakPoint,
     reopenWeakPoint: reopenWeakPoint,
     buildDailyPlan: buildDailyPlan,
-    buildWeeklyReport: buildWeeklyReport
+    buildWeeklyReport: buildWeeklyReport,
+    buildExamDNA: buildExamDNA,
+    verifyGroundedQuote: verifyGroundedQuote
   };
 
   root.TeacherClinic = api;
