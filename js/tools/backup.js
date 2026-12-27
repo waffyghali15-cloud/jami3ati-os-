@@ -174,7 +174,8 @@ function buildBackupObject(pdfManifest) {
     localState: {
       alarms: (typeof userLsGet === 'function') ? (userLsGet('JMT_AL', []) || []) : [],
       refs: (typeof userLsGet === 'function') ? (userLsGet('JMT_RF', []) || []) : [],
-      timer: (typeof userLsGet === 'function') ? userLsGet('JMT_TM', null) : null
+      timer: (typeof userLsGet === 'function') ? userLsGet('JMT_TM', null) : null,
+      teacherLessons: (typeof window !== 'undefined' && typeof window.jmtReadTeacherVault === 'function') ? window.jmtReadTeacherVault() : {}
     },
     pdfs: Array.isArray(pdfManifest) ? pdfManifest : []
   };
@@ -385,6 +386,7 @@ async function applyPendingBackup(mode) {
         }
       }
       if (ls.timer && (mode === 'replace' || !userLsGet('JMT_TM', null))) userLsSet('JMT_TM', ls.timer);
+      if (ls.teacherLessons && typeof ls.teacherLessons === 'object' && typeof window !== 'undefined' && typeof window.jmtMergeTeacherVault === 'function') window.jmtMergeTeacherVault(ls.teacherLessons, mode);
     }
     var bMap = p.meta.bookData || {};
     var bKeys = Object.keys(bMap);

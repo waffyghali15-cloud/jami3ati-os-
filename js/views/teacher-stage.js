@@ -45,6 +45,7 @@ function _tsAllSubjects() {
 
 function _tsPersistAppData() {
   try {
+    if (typeof persistData === 'function') { persistData(); return; }
     if (typeof saveData === 'function') { saveData(getData()); return; }
     if (typeof save === 'function') { save(); return; }
     if (typeof saveState === 'function') { saveState(); return; }
@@ -57,11 +58,29 @@ function _tsLessonKey(subjectKey, unitId) {
   return String(subjectKey || '').trim() + '::' + String(unitId || '').trim();
 }
 
+function _tsScopedVaultKey() {
+  var uid = (typeof currentUserKey === 'function') ? currentUserKey() : 'guest';
+  return _TS_VAULT_KEY + '_' + uid;
+}
+
 function _tsReadVault() {
   try {
     if (typeof localStorage === 'undefined') return {};
-    var raw = localStorage.getItem(_TS_VAULT_KEY);
-    var parsed = raw ? JSON.parse(raw) : {};
+    var scopedKey = _tsScopedVaultKey();
+    var raw = localStorage.getItem(scopedKey);
+    var parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === 'object' && Object.keys(parsed).length) {
+      return parsed;
+    }
+    var legacyRaw = localStorage.getItem(_TS_VAULT_KEY);
+    var legacy = legacyRaw ? JSON.parse(legacyRaw) : null;
+    if (legacy && typeof legacy === 'object' && Object.keys(legacy).length) {
+      try {
+        localStorage.setItem(scopedKey, legacyRaw);
+        localStorage.removeItem(_TS_VAULT_KEY);
+      } catch (mErr) {}
+      return legacy;
+    }
     return (parsed && typeof parsed === 'object') ? parsed : {};
   } catch (e) {
     return {};
@@ -71,24 +90,43 @@ function _tsReadVault() {
 function _tsWriteVault(vault) {
   try {
     if (typeof localStorage === 'undefined') return;
+    var scopedKey = _tsScopedVaultKey();
     var keys = Object.keys(vault || {});
     if (keys.length > 60) {
       keys.sort(function (a, b) { return ((vault[a] && vault[a].updatedAt) || 0) - ((vault[b] && vault[b].updatedAt) || 0); });
       while (keys.length > 60) { delete vault[keys.shift()]; }
     }
-    localStorage.setItem(_TS_VAULT_KEY, JSON.stringify(vault));
+    localStorage.setItem(scopedKey, JSON.stringify(vault));
   } catch (e) {
     try {
+      var scopedKey2 = _tsScopedVaultKey();
       var ks = Object.keys(vault || {}).sort(function (a, b) {
         return ((vault[a] && vault[a].updatedAt) || 0) - ((vault[b] && vault[b].updatedAt) || 0);
       });
       if (ks.length > 2) {
         delete vault[ks[0]];
         delete vault[ks[1]];
-        localStorage.setItem(_TS_VAULT_KEY, JSON.stringify(vault));
+        localStorage.setItem(scopedKey2, JSON.stringify(vault));
       }
     } catch (e2) {}
   }
+}
+
+function _tsMergeVault(incoming, mode) {
+  if (!incoming || typeof incoming !== 'object') return 0;
+  var cur = (mode === 'replace') ? {} : _tsReadVault();
+  var count = 0;
+  Object.keys(incoming).forEach(function (k) {
+    var rec = incoming[k];
+    if (!rec || typeof rec !== 'object' || !rec.unitId) return;
+    var prev = cur[k];
+    if (!prev || (Number(rec.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) {
+      cur[k] = rec;
+      count++;
+    }
+  });
+  _tsWriteVault(cur);
+  return count;
 }
 
 function _tsCleanFlowForSave(flow) {
@@ -1067,4 +1105,7 @@ if (typeof window !== 'undefined') {
   window.tsAskRescue = tsAskRescue;
   window.tsSubmitTextDefense = tsSubmitTextDefense;
   window.tsSendQuick = tsSendQuick;
+  window.jmtReadTeacherVault = _tsReadVault;
+  window.jmtWriteTeacherVault = _tsWriteVault;
+  window.jmtMergeTeacherVault = _tsMergeVault;
 }

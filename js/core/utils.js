@@ -232,7 +232,8 @@ function loadScriptOnce(src, chk) {
 function syncSystemBarColors() {
   try {
     var cs = getComputedStyle(document.body);
-    var barBg = (cs.getPropertyValue('--bar-bg') || '').trim() || '#061114';
+    var barBg = (cs.getPropertyValue('--bar-solid') || '').trim() || (cs.getPropertyValue('--bar-bg') || '').trim() || '#121212';
+    if (/^rgba?\(/i.test(barBg)) barBg = '#121212';
     var meta = $('meta-theme-color');
     if (meta) meta.setAttribute('content', barBg);
     var isDark = document.documentElement.getAttribute('data-theme') === 'dark';

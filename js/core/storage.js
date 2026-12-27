@@ -113,6 +113,7 @@ function emptyUserData() {
     studyLog: [],
     errorLog: [],
     comparisons: [],
+    teacherMemory: null,
     updatedAt: Date.now()
   };
 }
