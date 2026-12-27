@@ -1198,7 +1198,7 @@ function tsOpenClinic(encSubj) {
     '<div style="background:var(--bg2,#16161a);border:1px solid rgba(255,255,255,0.12);border-radius:16px;max-width:520px;width:100%;max-height:86vh;overflow-y:auto;padding:18px;color:var(--tx,#f3f4f6)">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
         '<b>عيادة الضعف وإنقاذ 25 دقيقة · ' + _tsEsc(subj) + '</b>' +
-        '<button type="button" class="ts-btn-subtle sm" onclick="tsCloseClinic()">إغلاق</button>' +
+        '<div style="display:flex;gap:6px"><button type="button" class="ts-btn-primary sm accent" onclick="tsCloseClinic();tsOpenSolver(\'' + _tsEsc(encodeURIComponent(subj)) + '\')">مسألة توأم</button><button type="button" class="ts-btn-subtle sm" onclick="tsCloseClinic()">إغلاق</button></div>' +
       '</div>' +
       '<div class="ts-fb-box" style="margin-bottom:10px">' +
         '<b>جاهزية تقديرية: ' + rd.score + '% (ثقة ' + _tsEsc(rd.confidenceAr) + ')</b>' +
@@ -1215,6 +1215,121 @@ function tsCloseClinic() {
   if (ov) ov.style.display = 'none';
 }
 
+
+var _tsSolverState = null;
+
+function tsOpenSolver(encSubj, encUnitId) {
+  var subj = decodeURIComponent(encSubj || '');
+  var unitId = decodeURIComponent(encUnitId || '');
+  if (!subj || typeof ProblemSolver === 'undefined') return;
+  var d = getData();
+  var units = (typeof TeacherBrain !== 'undefined' && TeacherBrain.sliceSubjectCurriculum) ? TeacherBrain.sliceSubjectCurriculum(d, subj) : [];
+  var unit = units.find(function (u) { return u && u.id === unitId; }) || units[0] || { id: unitId, title: subj };
+  var tpl = ProblemSolver.buildLocalFallbackTemplate(subj, unit);
+  var inst = ProblemSolver.instantiate(tpl, Date.now() % 100000);
+  _tsSolverState = { subject: subj, unit: unit, tpl: tpl, inst: inst, stepIdx: 0, feedback: '' };
+  _tsRenderSolverModal();
+}
+
+function tsSolverSubmit() {
+  if (!_tsSolverState || !_tsSolverState.inst) return;
+  var st = _tsSolverState.inst.steps[_tsSolverState.stepIdx];
+  if (!st) return;
+  var val = '';
+  if (st.expect && st.expect.type === 'choice') {
+    var rad = document.querySelector('input[name="ts-sol-opt"]:checked');
+    if (!rad) { _tsSolverState.feedback = 'اختر أحد الخيارات أولاً.'; _tsRenderSolverModal(); return; }
+    val = Number(rad.value);
+  } else {
+    var inp = document.getElementById('ts-sol-num');
+    val = inp ? inp.value : '';
+  }
+  var res = ProblemSolver.checkStep(_tsSolverState.inst, st.id, val);
+  if (res.correct) {
+    _tsSolverState.feedback = res.feedback || 'صحيح ✓';
+    if (_tsSolverState.stepIdx < _tsSolverState.inst.steps.length - 1) {
+      _tsSolverState.stepIdx++;
+    } else if (typeof TeacherClinic !== 'undefined' && TeacherClinic.syncOutcomeToEngines) {
+      TeacherClinic.syncOutcomeToEngines(getData(), {
+        kind: 'drill',
+        subject: _tsSolverState.subject,
+        unitId: _tsSolverState.unit && _tsSolverState.unit.id,
+        unitTitle: _tsSolverState.unit && _tsSolverState.unit.title,
+        refId: 'twin_' + _tsSolverState.inst.seed,
+        correct: true,
+        score: 100
+      });
+    }
+  } else {
+    _tsSolverState.feedback = (res.feedback ? (res.feedback + ' — ') : '') + (res.hint || '') + (res.revealAnswer != null ? (' (الجواب الدقيق: ' + res.revealAnswer + ')') : '');
+  }
+  _tsRenderSolverModal();
+}
+
+function tsSolverNextTwin() {
+  if (!_tsSolverState || typeof ProblemSolver === 'undefined') return;
+  _tsSolverState.inst = ProblemSolver.nextTwin(_tsSolverState.tpl, _tsSolverState.inst.seed);
+  _tsSolverState.stepIdx = 0;
+  _tsSolverState.feedback = 'تم توليد مسألة توأم بأرقام جديدة — جرّب حلّها الآن.';
+  _tsRenderSolverModal();
+}
+
+function tsCloseSolver() {
+  var ov = document.getElementById('ts-solver-modal');
+  if (ov) ov.style.display = 'none';
+}
+
+function _tsRenderSolverModal() {
+  if (!_tsSolverState || !_tsSolverState.inst) return;
+  var inst = _tsSolverState.inst;
+  var st = inst.steps[_tsSolverState.stepIdx];
+  var allSolved = inst.steps.every(function (x) { return x.solved; });
+
+  var stepHtml = '';
+  if (st && !allSolved) {
+    var inputHtml = (st.expect && st.expect.type === 'choice' && Array.isArray(st.expect.options))
+      ? '<div style="display:flex;flex-direction:column;gap:8px;margin:10px 0">' +
+          st.expect.options.map(function (op, oi) {
+            return '<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.04);cursor:pointer"><input type="radio" name="ts-sol-opt" value="' + oi + '"><span>' + _tsEsc(op) + '</span></label>';
+          }).join('') +
+        '</div>'
+      : '<input id="ts-sol-num" type="text" inputmode="decimal" placeholder="أدخل الرقم هنا…" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.28);color:inherit;margin:10px 0">';
+    stepHtml =
+      '<div class="ts-fb-box" style="margin-top:10px">' +
+        '<b>الخطوة ' + (_tsSolverState.stepIdx + 1) + ' من ' + inst.steps.length + '</b>' +
+        '<p>' + _tsEsc(st.prompt) + '</p>' +
+        inputHtml +
+        '<button type="button" class="ts-btn-primary sm accent" onclick="tsSolverSubmit()">تحقّق من الخطوة</button>' +
+      '</div>';
+  } else if (allSolved) {
+    stepHtml =
+      '<div class="ts-fb-box" style="margin-top:10px">' +
+        '<b>أحسنت — أتممت حلّ المسألة بدقة ✓</b>' +
+        '<p>الجواب النهائي: ' + _tsEsc(String(inst.expectedAnswer)) + ' ' + _tsEsc(inst.units) + '</p>' +
+        '<div class="ts-row-acts" style="margin-top:8px"><button type="button" class="ts-btn-primary sm accent" onclick="tsSolverNextTwin()">مسألة توأم بأرقام جديدة ↻</button></div>' +
+      '</div>';
+  }
+
+  var ov = document.getElementById('ts-solver-modal');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'ts-solver-modal';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;padding:14px';
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML =
+    '<div style="background:var(--bg2,#16161a);border:1px solid rgba(255,255,255,0.12);border-radius:16px;max-width:520px;width:100%;max-height:86vh;overflow-y:auto;padding:18px;color:var(--tx,#f3f4f6)">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
+        '<b>مدرّب المسائل التوأم · ' + _tsEsc(_tsSolverState.subject) + '</b>' +
+        '<button type="button" class="ts-btn-subtle sm" onclick="tsCloseSolver()">إغلاق</button>' +
+      '</div>' +
+      '<div class="ts-fb-box"><p>' + _tsEsc(inst.statement) + '</p></div>' +
+      (_tsSolverState.feedback ? '<div class="ts-fb-box warn" style="margin-top:8px"><p>' + _tsEsc(_tsSolverState.feedback) + '</p></div>' : '') +
+      stepHtml +
+    '</div>';
+  ov.style.display = 'flex';
+}
+
 if (typeof window !== 'undefined') {
   window.renderTeacherStage = renderTeacherStage;
   window.tsEnterSubject = tsEnterSubject;
@@ -1222,6 +1337,10 @@ if (typeof window !== 'undefined') {
   window.tsExitStage = tsExitStage;
   window.tsOpenClinic = tsOpenClinic;
   window.tsCloseClinic = tsCloseClinic;
+  window.tsOpenSolver = tsOpenSolver;
+  window.tsCloseSolver = tsCloseSolver;
+  window.tsSolverSubmit = tsSolverSubmit;
+  window.tsSolverNextTwin = tsSolverNextTwin;
   window.tsIsInStage = function () { return Boolean(_tsSession && _tsFlow); };
   window.tsGoSettings = tsGoSettings;
   window.tsRetryPart = tsRetryPart;
