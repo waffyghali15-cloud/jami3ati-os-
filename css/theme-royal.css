@@ -900,3 +900,7 @@ body.jmt-stage-immersive #view {
   background: #D49B54; color: #121212; display: grid; place-items: center; cursor: pointer;
 }
 .ts-composer-send:disabled { opacity: 0.4; cursor: default; }
+
+/* v77 */
+.ts-btn-primary,.ts-btn-primary.sm{white-space:nowrap;flex:none}
+.ts-btn-primary.sm{min-width:72px;padding-inline:14px}

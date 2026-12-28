@@ -215,7 +215,7 @@ function _tsGetSavedLessonsForSubject(subjectKey) {
 function _tsUpdateTopbar() {
   if (_tsSession || typeof setTopbar !== 'function') return;
   var u = (typeof STATE !== 'undefined' && STATE.user) || { name: 'طالب', localOnly: true };
-  var syncTxt = u.localOnly ? 'محلي' : (STATE.syncState === 'syncing' ? 'يزامن…' : (STATE.syncState === 'offline' ? 'غير متصل' : 'متزامن'));
+  var syncTxt = u.localOnly ? 'محلي' : (STATE.syncState === 'syncing' ? 'يزامن…' : (STATE.syncState === 'offline' ? 'تعذّرت المزامنة' : 'متزامن'));
   var syncCls = (u.localOnly || STATE.syncState === 'offline') ? ' warn' : '';
   var startHtml = '<span class="tb-sync-pill' + syncCls + '"><i></i><span>' + _tsEsc(syncTxt) + '</span></span>';
   var endHtml = (typeof openGlobalSearch === 'function')
@@ -310,7 +310,7 @@ function _tsRenderBriefing(d) {
     : '';
   var headHtml =
     '<section class="ts-home-head">' +
-      '<span class="ts-home-kicker"><i></i>المعلّم الذكي المستقل</span>' +
+      '<span class="ts-home-kicker"><i></i>جلسة الدراسة</span>' +
       '<h2>مرحباً، ' + _tsEsc(firstName) + '</h2>' +
       '<p>' + _tsEsc(br.summary) + '</p>' +
       dpHtml +
@@ -335,13 +335,13 @@ function _tsRenderBriefing(d) {
           var enc = (typeof ea === 'function') ? ea(ov.subject) : encodeURIComponent(ov.subject);
           var pct = ov.totalUnits ? Math.round((ov.completedCount / ov.totalUnits) * 100) : 0;
           var rdInfo = (typeof TeacherClinic !== 'undefined' && TeacherClinic.computeReadiness) ? TeacherClinic.computeReadiness(d, ov.subject) : null;
-          var rdPill = rdInfo ? '<button type="button" class="ts-si-badge" style="cursor:pointer;border:1px solid rgba(255,255,255,0.14)" onclick="event.stopPropagation();tsOpenClinic(\'' + enc + '\')">جاهزية ' + rdInfo.score + '% · عيادة</button>' : '';
+          var rdPill = rdInfo ? '<button type="button" class="ts-si-badge" style="cursor:pointer;border:1px solid rgba(255,255,255,0.14)" onclick="event.stopPropagation();tsOpenClinic(\'' + enc + '\')">جاهزية ' + rdInfo.score + '% · معالجة الثغرات</button>' : '';
           var badge = (ov.pendingWeakCount > 0
-            ? '<span class="ts-si-badge warn">' + _tsArCount(ov.pendingWeakCount, 'كمين مراجعة', 'كمينا مراجعة', 'كمائن مراجعة', 'كمين مراجعة') + '</span>'
+            ? '<span class="ts-si-badge warn">' + _tsArCount(ov.pendingWeakCount, 'نقطة مراجعة', 'نقطتا مراجعة', 'نقاط مراجعة', 'نقطة مراجعة') + '</span>'
             : '<span class="ts-si-badge">' + ov.completedCount + ' / ' + ov.totalUnits + ' مُتقنة</span>') + rdPill;
           var todayTitle = ov.todayUnit ? _tsEsc(ov.todayUnit.title) : 'مراجعة شاملة';
           var curSaved = ov.todayUnit ? _tsLoadSavedLesson(ov.subjectKey, ov.todayUnit.id) : null;
-          var btnLabel = curSaved ? 'استكمل الحصة المحفوظة ←' : 'ابدأ الحصة مع المعلّم ←';
+          var btnLabel = curSaved ? 'استكمل الحصة المحفوظة ←' : 'ابدأ الحصة ←';
 
           var savedList = _tsGetSavedLessonsForSubject(ov.subjectKey).slice(0, 4);
           var savedHtml = savedList.length
@@ -1216,7 +1216,7 @@ function tsOpenClinic(encSubj) {
   ov.innerHTML =
     '<div style="background:var(--bg2,#16161a);border:1px solid rgba(255,255,255,0.12);border-radius:16px;max-width:520px;width:100%;max-height:86vh;overflow-y:auto;padding:18px;color:var(--tx,#f3f4f6)">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
-        '<b>عيادة الضعف وإنقاذ 25 دقيقة · ' + _tsEsc(subj) + '</b>' +
+        '<b>معالجة الثغرات · خطة 25 دقيقة · ' + _tsEsc(subj) + '</b>' +
         '<div style="display:flex;gap:6px"><button type="button" class="ts-btn-primary sm accent" onclick="tsCloseClinic();tsOpenSolver(\'' + _tsEsc(encodeURIComponent(subj)) + '\')">مسألة توأم</button><button type="button" class="ts-btn-subtle sm" onclick="tsCloseClinic()">إغلاق</button></div>' +
       '</div>' +
       '<div class="ts-fb-box" style="margin-bottom:10px">' +
