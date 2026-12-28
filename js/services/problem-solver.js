@@ -274,12 +274,157 @@
     };
   }
 
+
+  /* ==========================================================================
+   * 5. توليد مسألة حقيقية من نص المحاضرة عبر الذكاء الاصطناعي + بوابة تحقق حتمي
+   *    (Phase 7: كمّي عبر SafeMath.eval مع إعادة محاولة تلقائية + استدلالي موثّق)
+   * ========================================================================== */
+  function validateReasoningTemplate(tpl, sourceText) {
+    if (!tpl || typeof tpl !== 'object' || !tpl.problem || typeof tpl.problem !== 'object') {
+      return { ok: false, reason: 'MISSING_PROBLEM_BLOCK' };
+    }
+    if (!String(tpl.problem.statement || '').trim()) return { ok: false, reason: 'EMPTY_STATEMENT' };
+    if (!Array.isArray(tpl.steps) || tpl.steps.length < 2) return { ok: false, reason: 'TOO_FEW_STEPS' };
+    for (var i = 0; i < tpl.steps.length; i++) {
+      var st = tpl.steps[i];
+      if (!st || !String(st.prompt || '').trim()) return { ok: false, reason: 'EMPTY_STEP_PROMPT' };
+      if (!st.expect || st.expect.type !== 'choice' || !Array.isArray(st.expect.options) || st.expect.options.length < 2) {
+        return { ok: false, reason: 'INVALID_STEP_OPTIONS:' + i };
+      }
+      var ci = Number(st.expect.correct);
+      if (!isFinite(ci) || ci < 0 || ci >= st.expect.options.length) {
+        return { ok: false, reason: 'INVALID_CORRECT_INDEX:' + i };
+      }
+    }
+    var quoteOk = true;
+    if (sourceText && tpl.sourceQuote && root.TeacherClinic && typeof root.TeacherClinic.verifyGroundedQuote === 'function') {
+      var qv = root.TeacherClinic.verifyGroundedQuote(tpl.sourceQuote, sourceText);
+      quoteOk = Boolean(qv && qv.ok);
+    }
+    return { ok: true, grounded: quoteOk };
+  }
+
+  function instantiateReasoning(tpl, seed) {
+    var v = validateReasoningTemplate(tpl, '');
+    if (!v.ok) return { ok: false, reason: v.reason };
+    var usedSeed = (Number(seed) >>> 0) || 101;
+    var steps = tpl.steps.map(function (st, idx) {
+      return {
+        id: st.id || ('r' + (idx + 1)),
+        kind: st.kind || 'reasoning',
+        prompt: String(st.prompt || ''),
+        expect: {
+          type: 'choice',
+          options: st.expect.options.slice(),
+          correct: Number(st.expect.correct) || 0
+        },
+        expectedValue: null,
+        misconceptions: st.misconceptions || {},
+        hints: Array.isArray(st.hints) ? st.hints.slice() : [],
+        solved: false,
+        attempts: 0,
+        hintLevel: 0
+      };
+    });
+    return {
+      ok: true,
+      mode: 'reasoning',
+      seed: usedSeed,
+      subject: String(tpl.subject || ''),
+      unitId: String(tpl.unitId || ''),
+      statement: String(tpl.problem.statement || ''),
+      sourceQuote: String(tpl.sourceQuote || ''),
+      grounded: Boolean(tpl.grounded),
+      values: {},
+      units: '',
+      expectedAnswer: 'تم التحقق من التسلسل الاستدلالي بالكامل',
+      steps: steps
+    };
+  }
+
+  async function generateTemplateForUnit(data, subject, unit, opts) {
+    opts = opts || {};
+    var TB = root.TeacherBrain;
+    var subj = String(subject || '').trim();
+    var u = unit || { id: '', title: subj, text: '' };
+    var uText = String(u.text || '').slice(0, 3200);
+    var unitType = opts.forceMode || ((TB && typeof TB.detectUnitPedagogy === 'function') ? TB.detectUnitPedagogy(u) : 'conceptual');
+    var isQuant = (unitType === 'quantitative');
+
+    if (!TB || typeof TB.callJson !== 'function' || !uText.trim()) {
+      var fb0 = buildLocalFallbackTemplate(subj, u);
+      fb0.mode = 'quantitative';
+      fb0.fallbackReason = !uText.trim() ? 'لا يوجد نص محاضرة كافٍ للتوليد.' : 'وضع محلي احتياطي.';
+      return { ok: true, source: 'local', mode: 'quantitative', tpl: fb0 };
+    }
+
+    if (isQuant) {
+      var qSys = [
+        'أنت أستاذ جامعي في مادة «' + subj + '» تبني قالب مسألة حسابية بمعاملات (Parametric Twin) من نص الوحدة المرفق حصراً.',
+        'قواعد صارمة:',
+        '1) استخدم في answer.expr و step.expect.expr عمليات حسابية صالحة فقط: + - * / ^ sqrt() abs() sin() cos() tan() log() ln() exp() وأسماء المعاملات الإنجليزية المعرّفة في params.',
+        '2) يجب أن يطابق example.answer ناتج حساب answer.expr عند التعويض بقيم example.values بدقة.',
+        '3) أجب بـ JSON صالح فقط بلا أي نص خارج JSON.'
+      ].join('\n');
+
+      var qSchema =
+        '{"schemaVersion":1,"problem":{"statement":"نص مسألة جامعية من الوحدة تستخدم {x} و {y}","params":{"x":{"min":2,"max":10,"step":1,"int":true},"y":{"min":4,"max":20,"step":2,"int":true}},"answer":{"expr":"x * y","units":"وحدة","tolerance":{"rel":0.02}},"example":{"values":{"x":3,"y":8},"answer":24}},"steps":[{"id":"s1","kind":"setup","prompt":"ما القانون المناسب؟","expect":{"type":"choice","options":["قانون 1","قانون 2","قانون 3"],"correct":0},"misconceptions":{"1":"formula_swap","2":"formula_swap"},"hints":["تلميح 1","تلميح 2","تلميح 3"]},{"id":"s2","kind":"compute","prompt":"عوّض واحسب النتيجة لـ x={x} و y={y}:","expect":{"type":"numeric","expr":"x * y","tolerance":{"rel":0.02}},"hints":["تلميح 1","تلميح 2","تلميح 3"]}]}';
+
+      var lastErr = '';
+      for (var attempt = 0; attempt < 2; attempt++) {
+        var retryNote = lastErr ? ('\nتنبيه تصحيح للمحاولة السابقة التي رُفضت بسبب (' + lastErr + '): تأكد أن example.answer يساوي ناتج expr بدقة وأن كل المتغيرات معرّفة في params.') : '';
+        var qUser = 'الوحدة: ' + String(u.title || subj) + '\nالصيغ: ' + JSON.stringify(u.formulas || []) + '\nنص الوحدة:\n' + uText + '\nأعد JSON بهذا الهيكل حصراً:\n' + qSchema + retryNote;
+        var res = await TB.callJson(qSys, [{ text: qUser }], 3072);
+        if (!res || !res.ok || !res.data) {
+          lastErr = (res && res.reason) || 'AI_CALL_FAILED';
+          continue;
+        }
+        var cand = Object.assign({ schemaVersion: 1, subject: subj, unitId: u.id || '', source: 'gemini', model: res.model || '', mode: 'quantitative' }, res.data);
+        var chk = validateTemplate(cand);
+        if (chk.ok) {
+          return { ok: true, source: 'gemini', model: res.model || '', mode: 'quantitative', verifiedMath: true, tpl: cand };
+        }
+        lastErr = chk.reason + (chk.computed != null ? (' (computed=' + chk.computed + ', expected=' + chk.expected + ')') : '');
+      }
+      var fbQ = buildLocalFallbackTemplate(subj, u);
+      fbQ.mode = 'quantitative';
+      fbQ.fallbackReason = 'تعذّر التحقق الحسابي من القالب المولّد (' + lastErr + ') — تم التبديل للقالب المحلي الموثوق.';
+      return { ok: true, source: 'local', mode: 'quantitative', tpl: fbQ };
+    }
+
+    // Non-quantitative (conceptual / comparative / procedural): Socratic Reasoning Case grounded in lecture
+    var rSys = [
+      'أنت أستاذ جامعي في مادة «' + subj + '» تبني حالة تطبيقية استدلالية (3 خطوات سقراطية متسلسلة) من نص الوحدة المرفق حصراً.',
+      'يجب أن تُرفق في sourceQuote اقتباساً حرفياً متجاوراً (6 كلمات على الأقل) من نص الوحدة يدعم الحل.',
+      'أجب بـ JSON صالح فقط بلا أي نص خارج JSON.'
+    ].join('\n');
+    var rSchema =
+      '{"schemaVersion":1,"mode":"reasoning","sourceQuote":"اقتباس حرفي من نص الوحدة (6 كلمات على الأقل)","problem":{"statement":"حالة علمية أو سيناريو امتحاني قصير من الوحدة يتطلب تحليلاً خطوة بخطوة"},"steps":[{"id":"r1","kind":"setup","prompt":"الخطوة 1 (تحديد المبدأ/الآلية): ...","expect":{"type":"choice","options":["خيار 1","خيار 2","خيار 3"],"correct":0},"hints":["تلميح 1","تلميح 2","تلميح 3"]},{"id":"r2","kind":"analysis","prompt":"الخطوة 2 (تطبيق الشرط/التعليل): ...","expect":{"type":"choice","options":["خيار 1","خيار 2","خيار 3"],"correct":1},"hints":["تلميح 1","تلميح 2","تلميح 3"]},{"id":"r3","kind":"check","prompt":"الخطوة 3 (الاستنتاج النهائي وتجنب الفخ): ...","expect":{"type":"choice","options":["خيار 1","خيار 2","خيار 3"],"correct":2},"hints":["تلميح 1","تلميح 2","تلميح 3"]}]}';
+    var rUser = 'الوحدة: ' + String(u.title || subj) + '\nنص الوحدة:\n' + uText + '\nأعد JSON بهذا الهيكل حصراً:\n' + rSchema;
+    var rRes = await TB.callJson(rSys, [{ text: rUser }], 3072);
+    if (rRes && rRes.ok && rRes.data) {
+      var rCand = Object.assign({ schemaVersion: 1, subject: subj, unitId: u.id || '', source: 'gemini', model: rRes.model || '', mode: 'reasoning' }, rRes.data);
+      var rChk = validateReasoningTemplate(rCand, uText);
+      if (rChk.ok) {
+        rCand.grounded = Boolean(rChk.grounded);
+        return { ok: true, source: 'gemini', model: rRes.model || '', mode: 'reasoning', grounded: Boolean(rChk.grounded), tpl: rCand };
+      }
+    }
+    var fbR = buildLocalFallbackTemplate(subj, u);
+    fbR.mode = 'quantitative';
+    fbR.fallbackReason = 'تم التبديل للقالب المحلي الاحتياطي.';
+    return { ok: true, source: 'local', mode: 'quantitative', tpl: fbR };
+  }
+
   var api = {
     validateTemplate: validateTemplate,
     instantiate: instantiate,
     nextTwin: nextTwin,
     checkStep: checkStep,
-    buildLocalFallbackTemplate: buildLocalFallbackTemplate
+    buildLocalFallbackTemplate: buildLocalFallbackTemplate,
+    validateReasoningTemplate: validateReasoningTemplate,
+    instantiateReasoning: instantiateReasoning,
+    generateTemplateForUnit: generateTemplateForUnit
   };
 
   root.ProblemSolver = api;

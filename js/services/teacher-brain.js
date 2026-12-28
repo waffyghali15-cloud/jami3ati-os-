@@ -1966,6 +1966,7 @@
     getDecayingUnit: getDecayingUnit,
     _shuffleQuestionOptions: _shuffleQuestionOptions,
     safeParseJson: safeParseJson,
+    callJson: _callGeminiJson,
     requestStagePayload: requestStagePayload,
     askTeacherLive: askTeacherLive,
     evaluateTextDefense: evaluateTextDefense,

@@ -1237,16 +1237,44 @@ function tsCloseClinic() {
 
 var _tsSolverState = null;
 
-function tsOpenSolver(encSubj, encUnitId) {
+async function tsOpenSolver(encSubj, encUnitId) {
   var subj = decodeURIComponent(encSubj || '');
   var unitId = decodeURIComponent(encUnitId || '');
   if (!subj || typeof ProblemSolver === 'undefined') return;
   var d = getData();
   var units = (typeof TeacherBrain !== 'undefined' && TeacherBrain.sliceSubjectCurriculum) ? TeacherBrain.sliceSubjectCurriculum(d, subj) : [];
-  var unit = units.find(function (u) { return u && u.id === unitId; }) || units[0] || { id: unitId, title: subj };
-  var tpl = ProblemSolver.buildLocalFallbackTemplate(subj, unit);
-  var inst = ProblemSolver.instantiate(tpl, Date.now() % 100000);
-  _tsSolverState = { subject: subj, unit: unit, tpl: tpl, inst: inst, stepIdx: 0, feedback: '' };
+  var unit = units.find(function (u) { return u && u.id === unitId; }) || units[0] || { id: unitId, title: subj, text: '' };
+  _tsSolverState = { subject: subj, unit: unit, loading: true, mode: 'quantitative', source: '', grounded: false, tpl: null, inst: null, stepIdx: 0, feedback: '' };
+  _tsRenderSolverModal();
+
+  try {
+    var gen = (typeof ProblemSolver.generateTemplateForUnit === 'function')
+      ? await ProblemSolver.generateTemplateForUnit(d, subj, unit)
+      : { ok: true, source: 'local', mode: 'quantitative', tpl: ProblemSolver.buildLocalFallbackTemplate(subj, unit) };
+    if (!_tsSolverState || _tsSolverState.subject !== subj) return;
+    var tpl = gen.tpl;
+    var seed = Date.now() % 100000;
+    var inst = (gen.mode === 'reasoning' && typeof ProblemSolver.instantiateReasoning === 'function')
+      ? ProblemSolver.instantiateReasoning(tpl, seed)
+      : ProblemSolver.instantiate(tpl, seed);
+    _tsSolverState.loading = false;
+    _tsSolverState.mode = gen.mode || 'quantitative';
+    _tsSolverState.source = gen.source || 'local';
+    _tsSolverState.grounded = Boolean(gen.grounded || gen.verifiedMath);
+    _tsSolverState.tpl = tpl;
+    _tsSolverState.inst = inst;
+    _tsSolverState.stepIdx = 0;
+    _tsSolverState.feedback = (tpl && tpl.fallbackReason) ? tpl.fallbackReason : '';
+  } catch (e) {
+    if (!_tsSolverState) return;
+    var fbTpl = ProblemSolver.buildLocalFallbackTemplate(subj, unit);
+    _tsSolverState.loading = false;
+    _tsSolverState.mode = 'quantitative';
+    _tsSolverState.source = 'local';
+    _tsSolverState.tpl = fbTpl;
+    _tsSolverState.inst = ProblemSolver.instantiate(fbTpl, Date.now() % 100000);
+    _tsSolverState.feedback = 'تم التبديل للقالب المحلي الاحتياطي.';
+  }
   _tsRenderSolverModal();
 }
 
@@ -1287,6 +1315,10 @@ function tsSolverSubmit() {
 
 function tsSolverNextTwin() {
   if (!_tsSolverState || typeof ProblemSolver === 'undefined') return;
+  if (_tsSolverState.mode === 'reasoning') {
+    tsOpenSolver(encodeURIComponent(_tsSolverState.subject), encodeURIComponent((_tsSolverState.unit && _tsSolverState.unit.id) || ''));
+    return;
+  }
   _tsSolverState.inst = ProblemSolver.nextTwin(_tsSolverState.tpl, _tsSolverState.inst.seed);
   _tsSolverState.stepIdx = 0;
   _tsSolverState.feedback = 'تم توليد مسألة توأم بأرقام جديدة — جرّب حلّها الآن.';
@@ -1299,10 +1331,33 @@ function tsCloseSolver() {
 }
 
 function _tsRenderSolverModal() {
-  if (!_tsSolverState || !_tsSolverState.inst) return;
+  if (!_tsSolverState) return;
+  var ov = document.getElementById('ts-solver-modal');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'ts-solver-modal';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;padding:14px';
+    document.body.appendChild(ov);
+  }
+  if (_tsSolverState.loading || !_tsSolverState.inst) {
+    ov.innerHTML =
+      '<div style="background:var(--bg2,#16161a);border:1px solid rgba(255,255,255,0.12);border-radius:16px;max-width:520px;width:100%;padding:22px;color:var(--tx,#f3f4f6)">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
+          '<b>مدرّب المسائل التوأم · ' + _tsEsc(_tsSolverState.subject) + '</b>' +
+          '<button type="button" class="ts-btn-subtle sm" onclick="tsCloseSolver()">إغلاق</button>' +
+        '</div>' +
+        '<div class="ts-loader-inline"><span class="ts-spin"></span><span>المعلّم يبني مسألة من نص محاضرتك ويتحقّق منها حتمياً…</span></div>' +
+      '</div>';
+    ov.style.display = 'flex';
+    return;
+  }
+
   var inst = _tsSolverState.inst;
   var st = inst.steps[_tsSolverState.stepIdx];
   var allSolved = inst.steps.every(function (x) { return x.solved; });
+  var srcBadge = _tsSolverState.source === 'gemini'
+    ? ('<span class="ts-model-pill">' + (_tsSolverState.mode === 'reasoning' ? 'حالة استدلالية من المحاضرة' : 'مولّدة من المحاضرة · متحقَّق حسابياً ✓') + '</span>')
+    : '<span class="ts-model-pill" style="opacity:.75">قالب محلي احتياطي</span>';
 
   var stepHtml = '';
   if (st && !allSolved) {
@@ -1321,27 +1376,22 @@ function _tsRenderSolverModal() {
         '<button type="button" class="ts-btn-primary sm accent" onclick="tsSolverSubmit()">تحقّق من الخطوة</button>' +
       '</div>';
   } else if (allSolved) {
+    var nextLbl = _tsSolverState.mode === 'reasoning' ? 'حالة تطبيقية جديدة من المحاضرة ↻' : 'مسألة توأم بأرقام جديدة ↻';
     stepHtml =
       '<div class="ts-fb-box" style="margin-top:10px">' +
         '<b>أحسنت — أتممت حلّ المسألة بدقة ✓</b>' +
-        '<p>الجواب النهائي: ' + _tsEsc(String(inst.expectedAnswer)) + ' ' + _tsEsc(inst.units) + '</p>' +
-        '<div class="ts-row-acts" style="margin-top:8px"><button type="button" class="ts-btn-primary sm accent" onclick="tsSolverNextTwin()">مسألة توأم بأرقام جديدة ↻</button></div>' +
+        '<p>النتيجة: ' + _tsEsc(String(inst.expectedAnswer)) + ' ' + _tsEsc(inst.units) + '</p>' +
+        '<div class="ts-row-acts" style="margin-top:8px"><button type="button" class="ts-btn-primary sm accent" onclick="tsSolverNextTwin()">' + nextLbl + '</button></div>' +
       '</div>';
   }
 
-  var ov = document.getElementById('ts-solver-modal');
-  if (!ov) {
-    ov = document.createElement('div');
-    ov.id = 'ts-solver-modal';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;padding:14px';
-    document.body.appendChild(ov);
-  }
   ov.innerHTML =
     '<div style="background:var(--bg2,#16161a);border:1px solid rgba(255,255,255,0.12);border-radius:16px;max-width:520px;width:100%;max-height:86vh;overflow-y:auto;padding:18px;color:var(--tx,#f3f4f6)">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap">' +
         '<b>مدرّب المسائل التوأم · ' + _tsEsc(_tsSolverState.subject) + '</b>' +
         '<button type="button" class="ts-btn-subtle sm" onclick="tsCloseSolver()">إغلاق</button>' +
       '</div>' +
+      '<div style="margin-bottom:8px">' + srcBadge + '</div>' +
       '<div class="ts-fb-box"><p>' + _tsEsc(inst.statement) + '</p></div>' +
       (_tsSolverState.feedback ? '<div class="ts-fb-box warn" style="margin-top:8px"><p>' + _tsEsc(_tsSolverState.feedback) + '</p></div>' : '') +
       stepHtml +
