@@ -59,8 +59,9 @@ function readLecFields() {
   lecState.text = $('lf-ta') ? $('lf-ta').value : (lecState.text || '');
 }
 
-function lecForm(keep) {
-  if (!keep) { lecDraftImg = null; lecState = {}; }
+function lecForm(keep, prefillSubj) {
+  if (!keep) { lecDraftImg = null; lecState = prefillSubj ? { subject: String(prefillSubj).trim() } : {}; }
+  else if (prefillSubj && !lecState.subject) { lecState.subject = String(prefillSubj).trim(); }
   var s = lecState;
   openOv(
     '<div class="ov-head">' + _lecBack('closeOv()', 'رجوع') + '<b>إضافة محاضرة</b></div>' +

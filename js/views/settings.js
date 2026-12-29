@@ -17,7 +17,7 @@ var JMT_SET_TAB = 'general';
 function vSettings() {
   setTopbar(
     'حسابي والإعدادات',
-    (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml("go('home')", 'اليوم') : '<button type="button" class="jmt-back-btn" onclick="go(\'home\')">اليوم</button>'),
+    (typeof uiBackBtnHtml === 'function' ? uiBackBtnHtml("go('home')", 'المعلّم') : '<button type="button" class="jmt-back-btn" onclick="go(\'home\')">المعلّم</button>'),
     ''
   );
 
@@ -122,6 +122,38 @@ function vSettings() {
         '<div><b>' + d.chats.length + '</b>محادثة</div>' +
         '<div><b>' + d.myQuestions.length + '</b>سؤال</div>' +
       '</div>' +
+      (function () {
+        if (typeof TeacherBrain === 'undefined' || !TeacherBrain.getBriefing) return '';
+        var allS = (typeof jmtAllSubjects === 'function') ? jmtAllSubjects() : [];
+        var br = TeacherBrain.getBriefing(d, allS);
+        var ovs = (br && br.overviews) || [];
+        var totalUnits = 0, totalDone = 0, totalWeak = 0, rSum = 0, rCnt = 0;
+        ovs.forEach(function (o) {
+          totalUnits += o.totalUnits || 0;
+          totalDone += o.completedCount || 0;
+          totalWeak += o.pendingWeakCount || 0;
+          if (o.avgRetentionPct != null) { rSum += o.avgRetentionPct; rCnt++; }
+        });
+        var avgR = rCnt ? Math.round(rSum / rCnt) : null;
+        var rowsHtml = ovs.length ? ('<div class="ts-mc-rows">' + ovs.map(function (o) {
+          var pct = o.totalUnits ? Math.round((o.completedCount / o.totalUnits) * 100) : 0;
+          var enc = (typeof ea === 'function') ? ea(o.subject) : encodeURIComponent(o.subject);
+          var rTag = o.avgRetentionPct != null ? (' · تذكّر ' + o.avgRetentionPct + '%') : '';
+          return '<button type="button" class="ts-mc-row" onclick="go(\'home\');if(typeof tsEnterSubject===\'function\')tsEnterSubject(\'' + enc + '\')">' +
+            '<div class="ts-mc-row-top"><b>' + esc(o.subject) + '</b><small>' + o.completedCount + '/' + o.totalUnits + esc(rTag) + '</small></div>' +
+            '<div class="ts-mc-bar"><i style="width:' + pct + '%"></i></div>' +
+          '</button>';
+        }).join('') + '</div>') : '<small>أضف محاضرات من «موادي» لبدء قياس الإتقان الحقيقي.</small>';
+        return '<div class="card ts-mastery-card">' +
+          '<div class="ts-mc-head"><b style="display:flex;align-items:center;gap:8px">' + setIco('stat-target', 24) + 'خريطة الإتقان الحقيقية</b><span class="chip ok">FSRS-5</span></div>' +
+          '<div class="ts-mc-kpis">' +
+            '<div><b dir="ltr">' + totalDone + ' / ' + totalUnits + '</b><small>وحدة مُتقنة</small></div>' +
+            '<div><b>' + totalWeak + '</b><small>نقاط مراجعة</small></div>' +
+            '<div><b dir="ltr">' + (avgR != null ? (avgR + '%') : '—') + '</b><small>معدّل التذكّر</small></div>' +
+          '</div>' +
+          rowsHtml +
+        '</div>';
+      })() +
       '<div class="card">' +
         '<b style="display:flex;align-items:center;gap:8px;margin-bottom:10px">' + setIco('set-theme', 26) + 'المظهر والأجواء</b>' +
         '<div class="set" style="margin-bottom:12px"><span class="grow">الوضع الداكن<small>الزمرد الملكي والذهب الهادئ</small></span>' +

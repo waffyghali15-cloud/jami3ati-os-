@@ -143,7 +143,8 @@ var MathRender = (function () {
     });
 
     s = tmp.replace(/\u0000KM(\d+)\u0000/g, function (_, k) { return protectedSegs[parseInt(k, 10)] || ''; });
-    s = s.replace(/\$\$\s*\$\$/g, '$$').replace(/(?<!\$)\$\s*\$(?!\$)/g, '');
+    /* إزالة أزواج $$ الفارغة المتجاورة ($$$$) أو ($ $) المعزولة فقط دون المساس بـ $$...$$ */
+    s = s.replace(/\$\$\s*\$\$/g, '').replace(/(?<!\$)\$(?!\$)\s+(?!\$)\$(?!\$)/g, '');
     return s;
   }
 
@@ -242,8 +243,9 @@ var MathRender = (function () {
               nodeBorder: '#E5C168',
               mainBkg: '#0C1F1A',
               textColor: '#F4F7F5',
-              fontFamily: "'IBM Plex Sans Arabic', sans-serif"
-            }
+              fontFamily: "'IBM Plex Sans Arabic', 'Noto Sans Arabic', 'DejaVu Sans', system-ui, sans-serif"
+            },
+            flowchart: { htmlLabels: true, nodeSpacing: 36, rankSpacing: 44, padding: 14, useMaxWidth: true }
           });
         }
         return !!window.mermaid;

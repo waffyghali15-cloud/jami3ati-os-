@@ -2188,3 +2188,606 @@ html[data-theme="dark"],
   color: #f4f7f5;
   font-size: 13px;
 }
+
+/* --- 13. v93 ورق جامعي فاخر لمسرح المعلّم + خريطة المنهج + مؤشّر الإتقان --- */
+.ts-resume-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(16, 126, 93, 0.24), rgba(14, 34, 38, 0.94));
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
+}
+.ts-res-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ts-res-txt small { font-size: 10.5px; color: #a7f3d0; font-weight: 700; }
+.ts-res-txt b {
+  font-size: 13px;
+  color: #f4f7f5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ts-resume-bar .ts-cta-btn.sm { width: auto; flex: none; white-space: nowrap; }
+
+.ts-mode-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(229, 193, 104, 0.46);
+  background: rgba(14, 34, 38, 0.88);
+  color: #f6dc8c;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ts-warn-strip {
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: rgba(217, 119, 6, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.44);
+  color: #fde68a;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.ts-sc-acts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: stretch;
+}
+.ts-map-btn {
+  padding: 10px 13px;
+  border-radius: 14px;
+  border: 1px solid rgba(229, 193, 104, 0.44);
+  background: rgba(14, 32, 36, 0.86);
+  color: #f6dc8c;
+  font-size: 12.2px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* الورقة الجامعية العاجية والليلية */
+.jmt-paper-sheet.ts-paper {
+  border-radius: 22px !important;
+  border: 1.5px solid rgba(184, 138, 46, 0.48) !important;
+  background: #FAF8F3 !important;
+  color: #182032 !important;
+  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+.ts-sheet-pad {
+  padding: 16px 15px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ts-paper .jmt-paper-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid rgba(184, 138, 46, 0.30);
+}
+.ts-paper .jmt-paper-head small {
+  display: block;
+  font-size: 10.8px;
+  font-weight: 700;
+  color: #0e523d;
+  margin-bottom: 2px;
+}
+.ts-paper .jmt-paper-head b {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.45;
+  color: #141c2c;
+}
+.ts-paper-pill {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 10.8px;
+  font-weight: 800;
+  background: rgba(16, 126, 93, 0.12);
+  color: #0e523d;
+  border: 1px solid rgba(16, 126, 93, 0.28);
+  white-space: nowrap;
+}
+.ts-paper-pill.ok {
+  background: #d1fae5;
+  color: #065f46;
+  border-color: #10b981;
+}
+.ts-paper-q {
+  margin: 0;
+  font-size: 15.2px;
+  font-weight: 800;
+  line-height: 1.65;
+  color: #141c2c;
+}
+.ts-paper-hint {
+  margin: -4px 0 0;
+  font-size: 12px;
+  color: #5b6270;
+  line-height: 1.55;
+}
+.ts-paper-lead {
+  padding: 11px 13px;
+  border-radius: 13px;
+  background: #f2ece0;
+  border-inline-start: 3.5px solid #0e523d;
+  font-size: 13.6px;
+  line-height: 1.78;
+  color: #182032;
+}
+.ts-paper-bullets {
+  margin: 0;
+  padding-inline-start: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13.3px;
+  line-height: 1.72;
+  color: #1e293b;
+}
+.ts-paper-bullets li::marker {
+  color: #0e523d;
+  font-weight: 800;
+}
+
+/* المعادلات والمخططات داخل الورقة العاجية */
+.ts-paper:not(.jmt-paper-night) .ts-formula-box {
+  background: #f4efe3;
+  border: 1px solid rgba(184, 138, 46, 0.44);
+  color: #0f172a;
+}
+.ts-paper:not(.jmt-paper-night) .ts-formula-box .katex {
+  color: #0f172a;
+  font-size: 1.08em;
+}
+.ts-paper .ts-diagram-box {
+  background: #0C1F1A !important;
+  border: 1.5px solid rgba(229, 193, 104, 0.56) !important;
+  color: #F4F7F5 !important;
+}
+.ts-paper-analogy {
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: #e8f5ef;
+  border: 1px solid rgba(16, 126, 93, 0.30);
+  color: #0b3b2c;
+  font-size: 12.8px;
+  line-height: 1.68;
+}
+.ts-paper:not(.jmt-paper-night) .ts-trap-box {
+  background: #fef3c7;
+  border: 1px solid #d97706;
+  color: #78350f;
+}
+.ts-dna-note {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #edf3f8;
+  border: 1px solid rgba(36, 92, 145, 0.28);
+  color: #163a5f;
+  font-size: 12.2px;
+  line-height: 1.6;
+}
+
+/* نشاط تحقّق سريع + النص الأصلي القابل للفتح */
+.ts-micro-box {
+  border-radius: 13px;
+  border: 1px solid rgba(16, 126, 93, 0.34);
+  background: #f3faf6;
+  overflow: hidden;
+}
+.ts-micro-btn {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  text-align: right;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: #0f172a;
+  font-size: 12.8px;
+  line-height: 1.55;
+  cursor: pointer;
+}
+.ts-micro-btn span {
+  font-size: 11px;
+  font-weight: 800;
+  color: #0e523d;
+  text-decoration: underline;
+}
+.ts-micro-ans {
+  margin: 0;
+  padding: 9px 12px 11px;
+  border-top: 1px dashed rgba(16, 126, 93, 0.28);
+  background: #e6f4ec;
+  color: #064e3b;
+  font-size: 12.6px;
+  line-height: 1.65;
+}
+.ts-src-wrap {
+  border-radius: 12px;
+  border: 1px solid rgba(24, 32, 50, 0.14);
+  background: #f5f2ea;
+  overflow: hidden;
+}
+.ts-src-toggle {
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: #475569;
+  font-size: 11.8px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+.ts-src-body {
+  padding: 10px 12px;
+  border-top: 1px solid rgba(24, 32, 50, 0.10);
+  max-height: 220px;
+  overflow-y: auto;
+  font-size: 12.2px;
+  line-height: 1.72;
+  color: #334155;
+}
+.ts-paper-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+
+/* أزرار الورقة الجامعية */
+.ts-paper .jmt-paper-btn-primary {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: 13px;
+  border: 1.5px solid #e5c168;
+  background: linear-gradient(180deg, #1b9b73 0%, #0e5f46 100%);
+  color: #fffdf7;
+  font-size: 13.4px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ts-paper .jmt-paper-btn-primary:disabled { opacity: 0.6; cursor: default; }
+.ts-paper .jmt-paper-btn-sec {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 14px;
+  border-radius: 13px;
+  border: 1px solid rgba(184, 138, 46, 0.50);
+  background: rgba(184, 138, 46, 0.10);
+  color: #5c3d0c;
+  font-size: 12.6px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* شارات معايير الدفاع الحيّة + مربع الكتابة */
+.ts-rubric-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ts-rchip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #ece7da;
+  color: #475569;
+  border: 1px solid rgba(24, 32, 50, 0.16);
+}
+.ts-rchip.on {
+  background: #d1fae5;
+  color: #065f46;
+  border-color: #10b981;
+}
+.ts-defend-paper-ta {
+  width: 100%;
+  min-height: 112px;
+  padding: 11px 12px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(184, 138, 46, 0.44);
+  background: #ffffff;
+  color: #182032;
+  font-size: 13.5px;
+  line-height: 1.7;
+  resize: vertical;
+  font-family: inherit;
+}
+
+/* شهادة الإتقان */
+.ts-mastered-sheet {
+  align-items: center;
+  text-align: center;
+}
+.ts-mast-stats {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.ts-mast-stats > div {
+  padding: 9px 6px;
+  border-radius: 12px;
+  background: #f2ece0;
+  border: 1px solid rgba(184, 138, 46, 0.30);
+}
+.ts-mast-stats b { display: block; font-size: 14px; color: #0e523d; }
+.ts-mast-stats small { display: block; font-size: 10px; color: #5b6270; margin-top: 2px; }
+.ts-next-paper-box {
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 13px;
+  background: #e8f5ef;
+  border: 1px solid rgba(16, 126, 93, 0.30);
+}
+.ts-next-paper-box small { display: block; font-size: 10.5px; color: #0e523d; margin-bottom: 2px; font-weight: 700; }
+.ts-next-paper-box b { font-size: 13.5px; color: #141c2c; }
+
+/* خريطة المنهج */
+.ts-map-paper { padding: 15px !important; display: flex; flex-direction: column; gap: 12px; }
+.ts-map-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ts-map-summary > div {
+  padding: 10px;
+  border-radius: 12px;
+  background: #f2ece0;
+  border: 1px solid rgba(184, 138, 46, 0.32);
+  text-align: center;
+}
+.ts-map-summary b { display: block; font-size: 17px; color: #0e523d; }
+.ts-map-summary small { font-size: 11px; color: #475569; }
+.ts-map-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.ts-map-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 13px;
+  border: 1px solid rgba(24, 32, 50, 0.14);
+  background: #ffffff;
+  color: #182032;
+  text-align: right;
+  cursor: pointer;
+}
+.ts-map-row.st-mastered { border-color: #10b981; background: #ecfdf5; }
+.ts-map-row.st-risk { border-color: #d97706; background: #fffbeb; }
+.ts-map-row.st-current { border-color: #0e523d; box-shadow: inset 0 0 0 1px #0e523d; }
+.ts-mr-idx {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  background: #f2ece0;
+  color: #0e523d;
+  flex: none;
+}
+.ts-map-row.st-mastered .ts-mr-idx { background: #10b981; color: #ffffff; }
+.ts-map-row.st-risk .ts-mr-idx { background: #f59e0b; color: #ffffff; }
+.ts-mr-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ts-mr-txt b { font-size: 13px; color: #141c2c; }
+.ts-mr-txt small { font-size: 10.8px; color: #64748b; }
+.ts-mr-st { font-size: 10.5px; font-weight: 800; color: #0e523d; white-space: nowrap; }
+.ts-map-row.st-risk .ts-mr-st { color: #b45309; }
+
+/* وضع الورق الليلي عالي التباين */
+.jmt-paper-sheet.ts-paper.jmt-paper-night {
+  background: #0c1d22 !important;
+  color: #f4f7f5 !important;
+  border-color: rgba(229, 193, 104, 0.44) !important;
+}
+.ts-paper.jmt-paper-night .jmt-paper-head b,
+.ts-paper.jmt-paper-night .ts-paper-q,
+.ts-paper.jmt-paper-night .ts-dc-q,
+.ts-paper.jmt-paper-night .ts-mr-txt b,
+.ts-paper.jmt-paper-night .ts-next-paper-box b {
+  color: #f4f7f5 !important;
+}
+.ts-paper.jmt-paper-night .jmt-paper-head small,
+.ts-paper.jmt-paper-night .ts-next-paper-box small,
+.ts-paper.jmt-paper-night .ts-mast-stats b,
+.ts-paper.jmt-paper-night .ts-map-summary b {
+  color: #f6dc8c !important;
+}
+.ts-paper.jmt-paper-night .ts-paper-hint,
+.ts-paper.jmt-paper-night .ts-mr-txt small,
+.ts-paper.jmt-paper-night .ts-mast-stats small,
+.ts-paper.jmt-paper-night .ts-map-summary small {
+  color: rgba(232, 228, 214, 0.74) !important;
+}
+.ts-paper.jmt-paper-night .ts-paper-lead,
+.ts-paper.jmt-paper-night .ts-mast-stats > div,
+.ts-paper.jmt-paper-night .ts-map-summary > div,
+.ts-paper.jmt-paper-night .ts-src-wrap {
+  background: rgba(6, 17, 20, 0.76);
+  color: #f4f7f5;
+  border-color: rgba(229, 193, 104, 0.28);
+}
+.ts-paper.jmt-paper-night .ts-paper-bullets { color: rgba(244, 247, 245, 0.92); }
+.ts-paper.jmt-paper-night .ts-paper-bullets li::marker { color: #e5c168; }
+.ts-paper.jmt-paper-night .ts-paper-analogy,
+.ts-paper.jmt-paper-night .ts-next-paper-box,
+.ts-paper.jmt-paper-night .ts-micro-box {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.36);
+  color: #d1fae5;
+}
+.ts-paper.jmt-paper-night .ts-micro-btn { color: #f4f7f5; }
+.ts-paper.jmt-paper-night .ts-micro-btn span { color: #6ee7b7; }
+.ts-paper.jmt-paper-night .ts-micro-ans { background: rgba(6, 78, 59, 0.42); color: #ecfdf5; }
+.ts-paper.jmt-paper-night .ts-src-toggle { color: #f6dc8c; }
+.ts-paper.jmt-paper-night .ts-src-body { color: rgba(244, 247, 245, 0.86); }
+.ts-paper.jmt-paper-night .ts-dna-note {
+  background: rgba(229, 193, 104, 0.14);
+  border-color: rgba(229, 193, 104, 0.40);
+  color: #fff6d6;
+}
+.ts-paper.jmt-paper-night .ts-paper-opt,
+.ts-paper.jmt-paper-night .ts-defend-paper-ta,
+.ts-paper.jmt-paper-night .ts-map-row {
+  background: rgba(6, 17, 20, 0.86);
+  border-color: rgba(229, 193, 104, 0.30);
+  color: #f4f7f5;
+}
+.ts-paper.jmt-paper-night .ts-map-row.st-mastered { background: rgba(16, 185, 129, 0.18); border-color: #34d399; }
+.ts-paper.jmt-paper-night .ts-map-row.st-risk { background: rgba(217, 119, 6, 0.18); border-color: #f59e0b; }
+.ts-paper.jmt-paper-night .ts-paper-opt .ts-p-k {
+  background: rgba(229, 193, 104, 0.18) !important;
+  color: #f6dc8c !important;
+  border-color: rgba(229, 193, 104, 0.40) !important;
+}
+.ts-paper.jmt-paper-night .ts-paper-opt.ok { background: rgba(16, 185, 129, 0.25); color: #d1fae5; border-color: #34d399; }
+.ts-paper.jmt-paper-night .ts-paper-opt.bad { background: rgba(220, 38, 38, 0.25); color: #fecaca; border-color: #f87171; }
+.ts-paper.jmt-paper-night .ts-rchip { background: rgba(255, 255, 255, 0.08); color: #e2e8f0; border-color: rgba(255, 255, 255, 0.18); }
+.ts-paper.jmt-paper-night .ts-rchip.on { background: rgba(16, 185, 129, 0.24); color: #a7f3d0; border-color: #34d399; }
+.ts-paper.jmt-paper-night .jmt-paper-btn-sec {
+  background: rgba(229, 193, 104, 0.12);
+  color: #f6dc8c;
+  border-color: rgba(229, 193, 104, 0.40);
+}
+.ts-paper.jmt-paper-night .ts-formula-box {
+  background: rgba(4, 13, 16, 0.88);
+  border-color: rgba(229, 193, 104, 0.36);
+  color: #f4f7f5;
+}
+.ts-paper.jmt-paper-night .ts-formula-box .katex { color: #f4f7f5; }
+.ts-paper.jmt-paper-night .ts-dc-fb.ok { background: rgba(16, 185, 129, 0.18); color: #a7f3d0; }
+.ts-paper.jmt-paper-night .ts-dc-foot { color: rgba(232, 228, 214, 0.65); }
+.ts-paper.jmt-paper-night .ts-dc-help { background: rgba(229, 193, 104, 0.16); color: #f6dc8c; }
+.ts-paper.jmt-paper-night .ts-def-fb.ok { background: rgba(16, 185, 129, 0.22); color: #d1fae5; }
+.ts-paper.jmt-paper-night .ts-def-fb.warn { background: rgba(217, 119, 6, 0.22); color: #fde68a; }
+.ts-paper.jmt-paper-night .ts-paper-pill { background: rgba(16, 185, 129, 0.18); color: #a7f3d0; border-color: rgba(52, 211, 153, 0.40); }
+.ts-paper.jmt-paper-night .ts-mr-st { color: #6ee7b7; }
+.ts-paper.jmt-paper-night .ts-map-row.st-risk .ts-mr-st { color: #fde68a; }
+
+/* بطاقة خريطة الإتقان الحقيقية داخل حسابي */
+.ts-mastery-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ts-mc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ts-mc-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.ts-mc-kpis > div {
+  padding: 8px 6px;
+  border-radius: 12px;
+  background: rgba(6, 17, 20, 0.62);
+  border: 1px solid rgba(229, 193, 104, 0.22);
+  text-align: center;
+}
+.ts-mc-kpis b { display: block; font-size: 14.5px; color: #f6dc8c; }
+.ts-mc-kpis small { font-size: 10px; color: rgba(232, 228, 214, 0.72); }
+.ts-mc-rows { display: flex; flex-direction: column; gap: 7px; }
+.ts-mc-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(6, 17, 20, 0.56);
+  color: #f4f7f5;
+  text-align: right;
+  cursor: pointer;
+}
+.ts-mc-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.4px;
+}
+.ts-mc-row-top small { color: #a7f3d0; font-weight: 700; }
+.ts-mc-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.ts-mc-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1b9b73, #e5c168);
+}
+
+/* وضوح رزمة الأوراق على الورق الفاتح */
+.ts-deck-card .ts-dc-fb.ok { background: rgba(16, 185, 129, 0.14); color: #065f46; }
+.ts-paper:not(.jmt-paper-night) .ts-def-fb.ok { background: #ecfdf5; border-color: #10b981; color: #065f46; }
+.ts-paper:not(.jmt-paper-night) .ts-def-fb.warn { background: #fef3c7; border-color: #d97706; color: #78350f; }
+
+/* صقل v93 النهائي: توحيد لوح المعادلات + منع قصّ حروف Mermaid العربية + وضوح الزر الثانوي */
+.ts-formula-box .bp-math-box {
+  margin: 0 !important;
+  padding: 2px 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.ts-paper:not(.jmt-paper-night) .ts-formula-box .bp-math-box,
+.ts-paper:not(.jmt-paper-night) .ts-formula-box .bp-math-box .katex {
+  color: #0f172a !important;
+}
+.ts-diagram-box .jmt-mermaid svg foreignObject {
+  overflow: visible !important;
+}
+.ts-diagram-box .jmt-mermaid .nodeLabel,
+.ts-diagram-box .jmt-mermaid .edgeLabel {
+  line-height: 1.6 !important;
+  padding: 2px 6px !important;
+  white-space: nowrap !important;
+  direction: rtl !important;
+}
+.ts-paper:not(.jmt-paper-night) .jmt-paper-btn-sec {
+  background: #f3ece0 !important;
+  color: #5c3d0c !important;
+  border: 1.5px solid rgba(184, 138, 46, 0.56) !important;
+}
+.ts-paper.jmt-paper-night .jmt-paper-btn-sec {
+  background: rgba(229, 193, 104, 0.14) !important;
+  color: #f6dc8c !important;
+  border: 1.5px solid rgba(229, 193, 104, 0.44) !important;
+}
+
+
