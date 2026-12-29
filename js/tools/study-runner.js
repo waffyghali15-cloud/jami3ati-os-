@@ -215,7 +215,7 @@
         quizCorrect: 0,
         quizAnswered: 0,
         elapsedSec: 0,
-        beforeScore: (beforePred && beforePred.calibrated) ? beforePred.score : 0,
+        beforeScore: (beforePred && beforePred.calibrated) ? beforePred.score : null,
         beforeHadCal: !!(beforePred && beforePred.calibrated),
         completed: false,
         startedAt: now
@@ -322,8 +322,9 @@
       _active.completed = true;
       _stopTimer();
       var afterPred = (CE && CE.predictScore && _active.subject) ? CE.predictScore(state, _active.subject, { nowMs: now }) : null;
-      var afterScore = (afterPred && afterPred.calibrated) ? afterPred.score : 0;
-      var delta = Math.round(((afterScore - _active.beforeScore) || 0) * 10) / 10;
+      var afterScore = (afterPred && afterPred.calibrated) ? afterPred.score : null;
+      var bothCalibrated = _active.beforeScore !== null && afterScore !== null;
+      var delta = bothCalibrated ? Math.round((afterScore - _active.beforeScore) * 10) / 10 : null;
       var res = {
         done: true,
         subject: _active.subject,
@@ -412,7 +413,7 @@
       var subj = subject || (window._lastApMission && window._lastApMission.subject) || '';
       var m = _buildMetricsForSubject(subj);
       var mainVal = (m.pred && m.pred.calibrated) ? (m.pred.score + '%') : 'بانتظار المعايرة';
-      var deltaHtml = (completionReport && completionReport.readinessDelta > 0)
+      var deltaHtml = (completionReport && typeof completionReport.readinessDelta === 'number' && completionReport.readinessDelta > 0)
         ? '<span class="sr-delta"><bdi dir="ltr">+' + completionReport.readinessDelta + '%</bdi> اليوم</span>'
         : '';
       var titleTxt = completionReport ? 'أتممت جلسة اليوم' : 'تقرير الجاهزية';
