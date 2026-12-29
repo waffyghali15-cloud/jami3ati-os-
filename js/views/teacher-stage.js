@@ -32,13 +32,19 @@ function _tsIcon(key, size, glow) {
 }
 
 function _tsAllSubjects() {
-  if (typeof jmtAllSubjects === 'function') return jmtAllSubjects();
-  if (typeof knownSubjects === 'function') return knownSubjects();
-  var d = (typeof getData === 'function') ? getData() : { lectures: [] };
+  var raw = [];
+  if (typeof jmtAllSubjects === 'function') raw = jmtAllSubjects();
+  else if (typeof knownSubjects === 'function') raw = knownSubjects();
+  else {
+    var d = (typeof getData === 'function') ? getData() : { lectures: [] };
+    raw = (d.lectures || []).map(function (l) { return (l && l.subject) || ''; });
+  }
   var out = [], seen = {};
-  (d.lectures || []).forEach(function (l) {
-    var s = String((l && l.subject) || '').trim();
-    if (s && !seen[s]) { seen[s] = 1; out.push(s); }
+  (Array.isArray(raw) ? raw : []).forEach(function (item) {
+    var s = String(item || '').trim();
+    if (!s) return;
+    var k = (typeof TeacherBrain !== 'undefined' && TeacherBrain.normalizeSubject) ? TeacherBrain.normalizeSubject(s) : s;
+    if (k && !seen[k]) { seen[k] = 1; out.push(s); }
   });
   return out;
 }

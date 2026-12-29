@@ -904,3 +904,21 @@ body.jmt-stage-immersive #view {
 /* v77 */
 .ts-btn-primary,.ts-btn-primary.sm{white-space:nowrap;flex:none}
 .ts-btn-primary.sm{min-width:72px;padding-inline:14px}
+
+/* v115: Mermaid Arabic clipping & unified equation box */
+.jmt-mermaid svg foreignObject { overflow: visible !important; }
+.jmt-mermaid .nodeLabel, .jmt-mermaid .edgeLabel {
+  line-height: 1.6 !important;
+  padding: 2px 6px !important;
+  white-space: nowrap !important;
+  direction: rtl !important;
+}
+.ts-formula-box .bp-math-box,
+.ts-formula-strip .bp-math-box {
+  margin: 0 !important;
+  padding: 2px 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
