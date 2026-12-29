@@ -20,19 +20,46 @@
 
   var STOP_WORDS = /^(في|من|على|الي|إلى|عن|مع|ما|هو|هي|هم|هن|ان|إن|أن|او|أو|ثم|بل|لا|لم|لن|قد|كل|هذا|هذه|ذلك|تلك|التي|الذي|الذين|كان|كانت|يكون|تكون|بين|حتى|عند|قبل|بعد|غير|اي|أي|كيف|لماذا|ماذا|كما|لان|لأن|وهي|وهو|فان|فإن|التى)$/;
 
+  var LATEX_CMDS = 'frac|dfrac|tfrac|cfrac|sqrt|text|textrm|textbf|textit|mathrm|mathbf|mathit|mathbb|mathcal|alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|varpi|rho|sigma|tau|upsilon|phi|varphi|chi|psi|omega|Delta|Gamma|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega|times|div|cdot|pm|mp|approx|equiv|neq|leq|geq|infty|partial|nabla|int|iint|sum|prod|lim|sin|cos|tan|cot|sec|csc|ln|log|exp|vec|hat|bar|tilde|dot|ddot|overline|underline|left|right|begin|end|to|rightarrow|leftarrow|Rightarrow|Leftrightarrow|in|notin|subset|cup|cap|ce|pu';
+  var LATEX_START_RE = new RegExp('^(?:' + LATEX_CMDS + ')(?![A-Za-z])');
+
+  function _stripDefinite(w) {
+    return String(w || '').replace(/(^|\s)ال(?=\S{3,})/g, '$1');
+  }
+
   function _normalizeSubject(name) {
+    var base;
     if (root.OSKernel && typeof root.OSKernel.normalizeSubjectKey === 'function') {
-      return root.OSKernel.normalizeSubjectKey(name);
+      base = root.OSKernel.normalizeSubjectKey(name);
+    } else if (typeof jmtNormSubj === 'function') {
+      base = jmtNormSubj(name);
+    } else {
+      base = String(name == null ? '' : name)
+        .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+        .replace(/[أإآٱ]/g, 'ا')
+        .replace(/ى/g, 'ي')
+        .replace(/ة/g, 'ه')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
     }
-    if (typeof jmtNormSubj === 'function') return jmtNormSubj(name);
-    return String(name == null ? '' : name)
+    return _stripDefinite(base).replace(/\s+/g, ' ').trim();
+  }
+
+  function _cleanArabicTerm(word) {
+    var w = String(word || '')
       .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
-      .replace(/[أإآٱ]/g, 'ا')
-      .replace(/ى/g, 'ي')
-      .replace(/ة/g, 'ه')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .toLowerCase();
+      .replace(/^[\s.,،؛:!؟"'()\[\]{}]+|[\s.,،؛:!؟"'()\[\]{}]+$/g, '')
+      .trim();
+    if (!w) return '';
+    if (/[\u0600-\u06FF]/.test(w)) {
+      w = w
+        .replace(/^[وف](?=(?:بال|كال|لل|ال)[\u0600-\u06FF]{3,})/, '')
+        .replace(/^(وال|بال|كال|فال|ولل)(?=[\u0600-\u06FF]{3,})/, '')
+        .replace(/^(ال|لل)(?=[\u0600-\u06FF]{3,})/, '')
+        .replace(/^(و|ب|ف|ل)(?=[\u0600-\u06FF]{4,})/, '');
+    }
+    return w;
   }
 
   function _dateKey(nowMs) {
@@ -103,13 +130,13 @@
 
   function _extractKeyTerms(text) {
     var s = String(text || '').replace(/[\$\{\}\\\[\]().،,؛:!؟"']/g, ' ');
-    var tokens = s.split(/\s+/).filter(function (w) {
-      return w.length >= 4 && !/^\d+$/.test(w) && !STOP_WORDS.test(w.toLowerCase());
+    var tokens = s.split(/\s+/).map(_cleanArabicTerm).filter(function (w) {
+      return w.length >= 3 && !/^\d+$/.test(w) && !STOP_WORDS.test(w.toLowerCase());
     });
     var freq = {};
     tokens.forEach(function (w) {
       var k = _normalizeSubject(w);
-      if (k.length < 3) return;
+      if (k.length < 3 || STOP_WORDS.test(k)) return;
       if (!freq[k]) freq[k] = { raw: w, count: 0 };
       freq[k].count++;
     });
@@ -368,6 +395,7 @@
         lastStoppedDate: '',
         completedUnits: {},
         weakPoints: [],
+        fsrs: {},
         tomorrowUnitId: null,
         tomorrowUnitTitle: '',
         lastReviewedByUnit: {},
@@ -379,6 +407,7 @@
     var sm = mem.subjects[key];
     if (!sm.completedUnits || typeof sm.completedUnits !== 'object') sm.completedUnits = {};
     if (!Array.isArray(sm.weakPoints)) sm.weakPoints = [];
+    if (!sm.fsrs || typeof sm.fsrs !== 'object') sm.fsrs = {};
     if (!sm.lastReviewedByUnit || typeof sm.lastReviewedByUnit !== 'object') sm.lastReviewedByUnit = {};
     if (!Array.isArray(sm.sessions)) sm.sessions = [];
     return sm;
@@ -576,6 +605,11 @@
         wpSeen[wk] = 1;
         wpMerged.push(w);
       });
+      var mergedFsrs = Object.assign({}, b.fsrs || {});
+      Object.keys(a.fsrs || {}).forEach(function (uid) {
+        var fc = a.fsrs[uid], fi = mergedFsrs[uid];
+        if (!fi || (Number(fc && fc.lastReview) || 0) >= (Number(fi && fi.lastReview) || 0)) mergedFsrs[uid] = fc;
+      });
       out.subjects[k] = {
         subject: a.subject || b.subject || k,
         subjectKey: k,
@@ -585,6 +619,7 @@
         lastStoppedDate: (String(a.lastStoppedDate || '') >= String(b.lastStoppedDate || '')) ? (a.lastStoppedDate || '') : (b.lastStoppedDate || ''),
         completedUnits: Object.assign({}, b.completedUnits || {}, a.completedUnits || {}),
         weakPoints: wpMerged.slice(0, MAX_WEAK_POINTS_PER_SUBJ),
+        fsrs: mergedFsrs,
         tomorrowUnitId: a.tomorrowUnitId || b.tomorrowUnitId || null,
         tomorrowUnitTitle: a.tomorrowUnitTitle || b.tomorrowUnitTitle || '',
         lastReviewedByUnit: Object.assign({}, b.lastReviewedByUnit || {}, a.lastReviewedByUnit || {}),
@@ -608,12 +643,95 @@
     return out;
   }
 
+  function _getFsrs5() {
+    if (root.FSRS5 && typeof root.FSRS5.review === 'function') return root.FSRS5;
+    if (root.JMT && root.JMT.FSRS5 && typeof root.JMT.FSRS5.review === 'function') return root.JMT.FSRS5;
+    return null;
+  }
+
+  function _updateUnitFsrs(sm, unitId, rating, nowMs) {
+    var f5 = _getFsrs5();
+    if (!f5 || !sm || !unitId) return null;
+    if (!sm.fsrs || typeof sm.fsrs !== 'object') sm.fsrs = {};
+    var prev = sm.fsrs[unitId] || f5.createCard(unitId, nowMs);
+    var next = f5.review(prev, rating, nowMs);
+    sm.fsrs[unitId] = next;
+    return next;
+  }
+
+  function getUnextractedLectures(data, subject) {
+    var key = _normalizeSubject(subject);
+    var lecs = (data && Array.isArray(data.lectures)) ? data.lectures : [];
+    return lecs.filter(function (l) {
+      if (!l || _normalizeSubject(l.subject) !== key) return false;
+      var hasFile = Boolean(l.pdfId || l.img || l.pdfStoragePath || l.fileUrl);
+      return hasFile && !_extractLectureRawText(l);
+    }).map(function (l) {
+      return { id: l.id || '', title: l.title || 'محاضرة بلا نص', subject: l.subject || subject };
+    });
+  }
+
+  function getCurriculumMap(data, subject, nowMs) {
+    var units = sliceSubjectCurriculum(data, subject);
+    var sm = getSubjectMemory(data, subject);
+    var ptrs = _resolveUnitPointers(units, sm);
+    var f5 = _getFsrs5();
+    var rSum = 0, rCnt = 0;
+    var items = units.map(function (u) {
+      var done = Boolean(sm.completedUnits && sm.completedUnits[u.id]);
+      var card = sm.fsrs && sm.fsrs[u.id];
+      var rPct = (f5 && card && card.reps) ? Math.round(f5.predictRecall(card, nowMs) * 100) : null;
+      if (rPct != null) { rSum += rPct; rCnt++; }
+      var atRisk = Boolean(f5 && card && f5.needsAmbush(card, nowMs));
+      var weakCount = (sm.weakPoints || []).filter(function (w) { return w && !w.resolved && w.unitId === u.id; }).length;
+      var status = atRisk ? 'risk' : (done ? 'mastered' : (ptrs.todayUnit && ptrs.todayUnit.id === u.id ? 'current' : 'upcoming'));
+      return {
+        id: u.id, title: u.title, lectureNumber: u.lectureNumber, lectureTitle: u.lectureTitle,
+        globalIndex: u.globalIndex, status: status, retrievabilityPct: rPct,
+        stabilityDays: card && card.s ? Math.round(card.s * 10) / 10 : null, weakCount: weakCount
+      };
+    });
+    return {
+      subject: String(subject || '').trim(), totalUnits: units.length,
+      completedCount: ptrs.completedCount,
+      avgRetentionPct: rCnt ? Math.round(rSum / rCnt) : null,
+      items: items
+    };
+  }
+
   /* ---------- 3. محلل JSON الدفاعي + مُجمّع السياق + Gemini Structured Orchestrator ---------- */
   function _repairJsonText(str) {
     var s = String(str || '');
     s = s.replace(/\\(?!["\\/bfnrtu]|u[0-9a-fA-F]{4})/g, '\\\\');
     s = s.replace(/,\s*([}\]])/g, '$1');
     return s;
+  }
+
+  function _sanitizeLatexJson(raw) {
+    var s = String(raw || '').trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```\s*$/i, '')
+      .trim();
+    var out = '', inStr = false, i = 0;
+    while (i < s.length) {
+      var ch = s[i];
+      if (!inStr) { out += ch; if (ch === '"') inStr = true; i++; continue; }
+      if (ch === '"') { out += ch; inStr = false; i++; continue; }
+      if (ch === '\\' && i + 1 < s.length) {
+        var nx = s[i + 1];
+        if (nx === '\\') { out += '\\\\'; i += 2; continue; }
+        if (nx === '"' || nx === '/') { out += ch + nx; i += 2; continue; }
+        if (nx === 'u' && /^[0-9a-fA-F]{4}$/.test(s.slice(i + 2, i + 6))) { out += s.slice(i, i + 6); i += 6; continue; }
+        if (LATEX_START_RE.test(s.slice(i + 1, i + 26))) { out += '\\\\' + nx; i += 2; continue; }
+        if (nx === 'n' || nx === 'r' || nx === 't') { out += ch + nx; i += 2; continue; }
+        out += '\\\\' + nx; i += 2; continue;
+      }
+      if (ch === '\n') { out += '\\n'; i++; continue; }
+      if (ch === '\r') { out += '\\r'; i++; continue; }
+      if (ch === '\t') { out += '\\t'; i++; continue; }
+      out += ch; i++;
+    }
+    return out;
   }
 
   function safeParseJson(raw) {
@@ -625,6 +743,12 @@
       .trim();
     if (!s) return null;
     var tries = [];
+    /* تعقيم شرطات LaTeX المفردة قبل JSON.parse لتفادي التحويل الصامت إلى \x0c/\x08/\t */
+    if (/\\(?!(?:["\\/nrt]|u[0-9a-fA-F]{4}))/.test(s) || new RegExp('\\\\(?:' + LATEX_CMDS + ')(?![A-Za-z])').test(s)) {
+      var preSan = _sanitizeLatexJson(s);
+      tries.push(preSan);
+      tries.push(_repairJsonText(preSan));
+    }
     if (root.MathRender && typeof root.MathRender.sanitizeLatexJsonText === 'function') {
       try {
         var san = root.MathRender.sanitizeLatexJsonText(s);
@@ -923,12 +1047,25 @@
       ids.forEach(function (uid) {
         var rec = completed[uid];
         if (!rec) return;
+        var f5 = _getFsrs5();
+        var card = sm.fsrs && sm.fsrs[uid];
+        if (f5 && card && card.reps) {
+          var r = f5.predictRecall(card, now);
+          if (f5.needsAmbush(card, now)) {
+            var daysF = Math.max(0, Math.floor((now - (Number(card.lastReview) || Number(rec.completedAt) || now)) / 86400000));
+            if (!worst || (worst.retrievability == null) || r < worst.retrievability || (card.examRisk && !worst.examRisk)) {
+              worstDays = daysF;
+              worst = { unitId: uid, daysAgo: daysF, lastScore: Number(rec.score) || 80, retrievability: r, rPct: Math.round(r * 100), examRisk: Boolean(card.examRisk) };
+            }
+          }
+          return;
+        }
         var ts = Number(rec.completedAt) || 0;
         if (!ts) return;
         var days = Math.floor((now - ts) / 86400000);
         var sc = Number(rec.score) || 80;
         var threshold = sc < 72 ? 3 : 7;
-        if (days >= threshold && days > worstDays) {
+        if (days >= threshold && days > worstDays && !(worst && worst.retrievability != null)) {
           worstDays = days;
           worst = { unitId: uid, daysAgo: days, lastScore: sc };
         }
@@ -1156,8 +1293,10 @@
 
   function _buildLocalTeach(unit) {
     var sents = _unitSentences(unit);
-    var bullets = sents.slice(0, 5).map(function (s) { return s.slice(0, 220); });
-    if (!bullets.length) bullets = ['تغطي هذه الوحدة مفهوم «' + (unit ? unit.title : 'الدرس') + '» كما ورد في محاضرتك.'];
+    var summary = sents.length ? sents[0].slice(0, 220) : ('تغطي هذه الوحدة مفهوم «' + (unit ? unit.title : 'الدرس') + '» كما ورد في محاضرتك.');
+    var bullets = sents.length >= 2
+      ? sents.slice(1, 6).map(function (s) { return s.slice(0, 220); })
+      : ['اربط عنوان الوحدة «' + (unit ? unit.title : 'الدرس') + '» بالشروط والنتائج الأساسية في النص الأصلي.'];
     var terms = (unit && unit.keyTerms && unit.keyTerms.length) ? unit.keyTerms.slice(0, 3) : [(unit && unit.title) || 'المفهوم الأساسي'];
     var n1 = _cleanMermaidLabel(unit ? unit.title : 'بداية الوحدة');
     var n2 = _cleanMermaidLabel(terms[0] || 'القاعدة الأساسية');
@@ -1170,7 +1309,7 @@
     return {
       source: 'local',
       title: unit ? unit.title : 'شرح الوحدة',
-      summary: bullets[0],
+      summary: summary,
       bullets: bullets,
       formulas: (unit && unit.formulas) ? unit.formulas.slice(0, 3) : [],
       mermaid: mermaid,
@@ -1188,8 +1327,9 @@
       var st = sents[i % Math.max(1, sents.length)] || ('قاعدة «' + (unit ? unit.title : '') + '».');
       var t = terms[i % terms.length] || 'المفهوم';
       var correctTxt = st.slice(0, 120);
+      var rawCard;
       if (i === 0) {
-        cards.push({
+        rawCard = {
           id: 'p_' + i + '_' + _stableHash(correctTxt),
           level: levels[0],
           kind: 'mcq',
@@ -1204,9 +1344,9 @@
           explanation: 'الصياغة الصحيحة مأخوذة مباشرةً من نص الوحدة: ' + correctTxt,
           hint1: 'اربط «' + t + '» بمثاله العملي في الحياة اليومية: القاعدة تصف سلوكاً محدداً وليست نفياً مطلقاً.',
           step2: ['الخطوة 1: حدّد الكلمة المحورية في نص الوحدة: «' + t + '».', 'الخطوة 2: استبعد الخيارات التي تنفي وجود علاقة أو تعاكس النص، واختر الصياغة الأدق.']
-        });
+        };
       } else if (i === 1) {
-        cards.push({
+        rawCard = {
           id: 'p_' + i + '_' + _stableHash(correctTxt),
           level: levels[1],
           kind: 'mcq',
@@ -1221,9 +1361,9 @@
           explanation: 'أكثر سبب للخطأ في «' + t + '» هو التعميم دون فحص شروط النص: ' + correctTxt,
           hint1: 'تخيّل أداة قياس أو قانوناً يومياً: هل يعطي نفس النتيجة إذا أهملت شرط تشغيله؟',
           step2: ['الخطوة 1: قارن بين السلوك الدقيق والسلوك المتسرّع عند حل المسألة.', 'الخطوة 2: اختر الخيار الذي يمثّل خطأً فعلياً وليس خطوة سليمة.']
-        });
+        };
       } else {
-        cards.push({
+        rawCard = {
           id: 'p_' + i + '_' + _stableHash(correctTxt),
           level: levels[i] || 'سؤال تطبيق',
           kind: 'mcq',
@@ -1238,8 +1378,17 @@
           explanation: 'الاستنتاج المنطقي يرتكز على النص الأصلي: ' + correctTxt,
           hint1: 'فكّر في العبارة كسبب ونتيجة: إذا ثبّتنا السبب كما هو، فما النتيجة المنسجمة معه؟',
           step2: ['الخطوة 1: اقرأ العبارة المقتبسة وحدّد العلاقة الرئيسية فيها.', 'الخطوة 2: طابق كل خيار مع هذه العلاقة لاختيار الاستنتاج السليم.']
-        });
+        };
       }
+      var targetIdx = (i + _stableHash(rawCard.id).charCodeAt(0)) % rawCard.options.length;
+      if (targetIdx === 0 && i === 1) targetIdx = 2;
+      var shOpts = [];
+      for (var oj = 0; oj < rawCard.options.length; oj++) {
+        shOpts.push(rawCard.options[(oj - targetIdx + rawCard.options.length) % rawCard.options.length]);
+      }
+      rawCard.options = shOpts;
+      rawCard.correctIndex = targetIdx;
+      cards.push(rawCard);
     }
     return { source: 'local', cards: cards };
   }
@@ -1501,28 +1650,58 @@
     return out;
   }
 
-  /* تقييم الدفاع النصي (محلياً عند الأوفلاين أو عبر Gemini عند التوفر) */
+  function _contentWordSet(text) {
+    var s = String(text || '').replace(/[\$\{\}\\\[\]().،,؛:!؟"']/g, ' ');
+    var set = {};
+    s.split(/\s+/).forEach(function (raw) {
+      var w = _cleanArabicTerm(raw);
+      var k = _normalizeSubject(w);
+      if (k.length >= 3 && !STOP_WORDS.test(k) && !/^\d+$/.test(k)) set[k] = 1;
+    });
+    return set;
+  }
+
+  /* تقييم الدفاع النصي (محلياً صارم ضد العشوائية وحشو الكلمات، أو عبر Gemini عند التوفر) */
   function evaluateTextDefenseLocal(text, unit) {
     var s = String(text || '').trim();
     var wc = _countWords(s);
-    if (wc < 6) {
+    var terms = (unit && Array.isArray(unit.keyTerms)) ? unit.keyTerms : [];
+    if (wc < 8) {
       return {
         ok: true,
         source: 'local',
         passed: false,
         score: 25,
         verdict: 'الإجابة قصيرة جداً',
-        feedback: 'اكتب 2–3 جمل واضحة تشرح فيها الفكرة المحورية للوحدة أو الشرط الأساسي فيها.',
-        missingPoints: (unit && unit.keyTerms) ? unit.keyTerms.slice(0, 2) : []
+        feedback: 'اكتب جملتين أو ثلاث جمل واضحة (8 كلمات على الأقل) تشرح الفكرة المحورية والشرط الأساسي.',
+        missingPoints: terms.slice(0, 2)
       };
     }
-    var normS = _normalizeSubject(s);
-    var terms = (unit && Array.isArray(unit.keyTerms)) ? unit.keyTerms : [];
-    var matched = terms.filter(function (t) { return normS.indexOf(_normalizeSubject(t)) > -1; });
-    var ratio = terms.length ? (matched.length / Math.min(3, terms.length)) : 0.7;
-    var score = Math.min(95, Math.round(45 + Math.min(1, ratio) * 40 + (wc >= 14 ? 10 : 4)));
+    var unitWords = _contentWordSet(((unit && unit.text) || '') + ' ' + ((unit && unit.title) || ''));
+    var studentWords = _contentWordSet(s);
+    var sKeys = Object.keys(studentWords);
+    var overlap = sKeys.filter(function (k) { return !!unitWords[k]; });
+    var matched = terms.filter(function (t) { return !!studentWords[_normalizeSubject(_cleanArabicTerm(t))]; });
+    var uniqueRatio = wc ? (sKeys.length / wc) : 0;
+    var normRaw = _normalizeSubject(s);
+    var fillerRe = /(كلام عشوا|اختبار فارغ|مجرد جمل|غير مفهوم|لا علاقه)/;
+    var hasRelationCue = /(لان|حيث|عندما|اذا|يعني|يساوي|يربط|يودي|يتوقف|شرط|نتيجه|عكس|فرق|تزداد|تقل|يبقي|يحافظ|يتناسب|therefore|because|when|means|equals)/i.test(normRaw);
+    var hasRealSubstance = !fillerRe.test(normRaw) && uniqueRatio >= 0.45 && overlap.length >= 2 && (hasRelationCue || (matched.length >= 2 && overlap.length >= 4));
+    var missing = terms.filter(function (t) { return !studentWords[_normalizeSubject(_cleanArabicTerm(t))]; }).slice(0, 2);
+    if (!hasRealSubstance) {
+      return {
+        ok: true,
+        source: 'local',
+        passed: false,
+        score: Math.min(54, 20 + overlap.length * 8),
+        verdict: 'تحتاج الفكرة لتعليل أدق',
+        feedback: 'تجنّب تكرار الكلمات منفردة أو الكلام العام؛ اربط المفهوم بشرطه أو سببه في جملتين واضحتين' + (missing.length ? (' (مثل: ' + missing.join('، ') + ')') : '') + '.',
+        missingPoints: missing
+      };
+    }
+    var termRatio = terms.length ? Math.min(1, matched.length / Math.min(2, terms.length)) : Math.min(1, overlap.length / 4);
+    var score = Math.min(96, Math.round(52 + termRatio * 28 + Math.min(12, overlap.length * 2) + (hasRelationCue ? 6 : 0)));
     var passed = score >= 60;
-    var missing = terms.filter(function (t) { return normS.indexOf(_normalizeSubject(t)) < 0; }).slice(0, 2);
     return {
       ok: true,
       source: 'local',
@@ -1530,7 +1709,7 @@
       score: score,
       verdict: passed ? 'دفاع متماسك — تم اجتياز البوابة' : 'تحتاج الفكرة لتثبيت أدق',
       feedback: passed
-        ? ('أحسنت ربط الأفكار الأساسية' + (matched.length ? (' (' + matched.slice(0, 3).join('، ') + ')') : '') + '.')
+        ? ('أحسنت ربط الأفكار الأساسية وتعليلها' + (matched.length ? (' (' + matched.slice(0, 3).join('، ') + ')') : '') + '.')
         : ('حاول تضمين المصطلحات الأساسية في صياغتك: ' + (missing.join('، ') || 'الفكرة المحورية') + '.'),
       missingPoints: missing
     };
@@ -1564,7 +1743,7 @@
     if (!res.ok || !res.data) return evaluateTextDefenseLocal(text, unit);
     var d = res.data;
     var score = Math.max(0, Math.min(100, Math.round(Number(d.score) || 0)));
-    var passed = (typeof d.passed === 'boolean') ? (d.passed && score >= 55) : (score >= 60);
+    var passed = (typeof d.passed === 'boolean') ? Boolean(d.passed && score >= 60) : (score >= 60);
     var fb = String(d.feedback || '').trim();
     var missing = Array.isArray(d.missingPoints) ? d.missingPoints.filter(Boolean) : [];
     var followUp = String(d.followUpQuestion || '').trim();
@@ -1615,13 +1794,15 @@
       ambushPassed: !needsAmbush,
       teachSeen: false,
       rescueLevel: 0,
+      ambushRescueLevel: 0,
+      teachRescueLevel: 0,
       rescueActive: false,
       rescueData: null,
       rescueTarget: null,
       ambushData: _buildLocalAmbush(unit, weak),
       teachData: _buildLocalTeach(unit),
       practiceDeck: _buildLocalPractice(unit).cards.map(function (c) {
-        return Object.assign({}, c, { status: 'pending', attempts: 0, chosenIndex: null, resolvedByRescue: false });
+        return Object.assign({}, c, { status: 'pending', attempts: 0, chosenIndex: null, rescueLevel: 0, resolvedByRescue: false });
       }),
       practiceIndex: 0,
       defendData: _buildLocalDefendPrompt(unit),
@@ -1655,18 +1836,31 @@
     opts = opts || {};
     var nowMs = opts.nowMs != null ? Number(opts.nowMs) : Date.now();
     if (!session || session.stage === 'mastered') return { ok: false };
-    var nextLv = Math.min(3, (Number(session.rescueLevel) || 0) + 1);
+    var card = (session.stage === 'practice' && opts.cardIndex != null && session.practiceDeck[opts.cardIndex])
+      ? session.practiceDeck[opts.cardIndex]
+      : null;
+    var nextLv;
+    if (card) {
+      nextLv = Math.min(3, (Number(card.rescueLevel) || 0) + 1);
+      card.rescueLevel = nextLv;
+    } else if (session.stage === 'ambush') {
+      nextLv = Math.min(3, (Number(session.ambushRescueLevel) || 0) + 1);
+      session.ambushRescueLevel = nextLv;
+    } else {
+      nextLv = Math.min(3, (Number(session.teachRescueLevel) || 0) + 1);
+      session.teachRescueLevel = nextLv;
+    }
     session.rescueLevel = nextLv;
     _recordProfileEvent(data, session.subject, 'rescue', { level: nextLv });
     session.rescueActive = true;
     session.rescueTarget = opts.target || session.stage;
     var context = {
-      concept: opts.concept || (session.unit && session.unit.title) || session.subject,
+      concept: opts.concept || (card ? card.concept : ((session.unit && session.unit.title) || session.subject)),
       unitId: (session.unit && session.unit.id) || '',
       unitTitle: (session.unit && session.unit.title) || '',
-      explanation: opts.explanation || (session.teachData && session.teachData.summary) || '',
+      explanation: opts.explanation || (card ? card.explanation : ((session.teachData && session.teachData.summary) || '')),
       modelAnswer: opts.modelAnswer || '',
-      step2: opts.step2 || null
+      step2: opts.step2 || (card ? card.step2 : null)
     };
     var payload = _buildLocalRescue(nextLv, context);
     session.rescueData = payload;
@@ -1680,9 +1874,10 @@
         question: opts.question || '',
         reason: context.explanation || 'وصلت للمستوى الثالث من التوضيح البديل.'
       }, nowMs);
+      var smLv3 = getSubjectMemory(data, session.subject);
+      _updateUnitFsrs(smLv3, context.unitId, 1, nowMs);
       /* عند كشف الحل الكامل في المستوى الثالث ضمن التمارين، يُسمح بعبور الورقة مع وسمها للمراجعة */
-      if (session.stage === 'practice' && opts.cardIndex != null && session.practiceDeck[opts.cardIndex]) {
-        var card = session.practiceDeck[opts.cardIndex];
+      if (card) {
         card.status = 'rescue_resolved';
         card.resolvedByRescue = true;
       }
@@ -1719,10 +1914,12 @@
       : (Number(isCorrectOrIndex) === Number(ambush.correctIndex || 0));
     if (passed) {
       session.ambushPassed = true;
+      session.ambushRescueLevel = 0;
       session.rescueActive = false;
       session.rescueLevel = 0;
       session.stage = 'teach';
       if (ambush.weakPointId) session.resolvedWeakIds.push(ambush.weakPointId);
+      _updateUnitFsrs(getSubjectMemory(data, session.subject), ambush.targetUnitId || session.unit.id, 3, nowMs);
       ensureMemory(data).activeSession = { subject: session.subject, unitId: session.unit.id, stage: 'teach', dateKey: session.dateKey };
       return { ok: true, passed: true, stage: 'teach' };
     }
@@ -1761,6 +1958,7 @@
     if (root.TeacherClinic && typeof root.TeacherClinic.syncOutcomeToEngines === 'function') { root.TeacherClinic.syncOutcomeToEngines(data, { kind: 'answer', subject: session.subject, unitId: session.unit && session.unit.id, unitTitle: session.unit && session.unit.title, concept: card.concept || '', refId: card.id || String(cardIndex), correct: isCorrect, ts: nowMs }); }
     if (isCorrect) {
       card.status = 'correct';
+      card.rescueLevel = 0;
       session.rescueActive = false;
       session.rescueLevel = 0;
       return { ok: true, correct: true, card: card, allCleared: isPracticeCleared(session) };
@@ -1812,6 +2010,10 @@
     session.rescueLevel = 0;
 
     var sm = getSubjectMemory(data, session.subject);
+    var hadRescue3 = (session.practiceDeck || []).some(function (c) { return c.resolvedByRescue; });
+    var fsrsRating = hadRescue3 ? 2 : (Number(evalResult.score) >= 90 ? 4 : 3);
+    var fsrsCard = _updateUnitFsrs(sm, session.unit.id, fsrsRating, nowMs);
+    session.fsrsAfter = fsrsCard;
     sm.completedUnits[session.unit.id] = {
       completedAt: nowMs != null ? Number(nowMs) : Date.now(),
       dateKey: dk,
@@ -1862,7 +2064,7 @@
     }, nowMs);
 
     ensureMemory(data).activeSession = null;
-    return { ok: true, passed: true, stage: 'mastered', nextUnit: ptrs.todayUnit, tomorrowUnit: ptrs.tomorrowUnit };
+    return { ok: true, passed: true, stage: 'mastered', nextUnit: ptrs.todayUnit, tomorrowUnit: ptrs.tomorrowUnit, fsrs: fsrsCard };
   }
 
   function canAdvanceToNextUnit(session) {
@@ -1949,7 +2151,10 @@
     TARGET_MIN_WORDS: TARGET_MIN_WORDS,
     TARGET_MAX_WORDS: TARGET_MAX_WORDS,
     normalizeSubject: _normalizeSubject,
+    cleanArabicTerm: _cleanArabicTerm,
     sliceSubjectCurriculum: sliceSubjectCurriculum,
+    getUnextractedLectures: getUnextractedLectures,
+    getCurriculumMap: getCurriculumMap,
     ensureMemory: ensureMemory,
     getSubjectMemory: getSubjectMemory,
     getSubjectOverview: getSubjectOverview,
