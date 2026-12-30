@@ -464,7 +464,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v118'") && sw.includes('./css/fx.css') && sw.includes('./css/theme-royal.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js') && sw.includes('./js/services/cognitive-engine.js') && sw.includes('./js/services/autopilot-os.js') && sw.includes('./js/services/mentor-ai.js') && sw.includes('./js/tools/stress-arena.js') && sw.includes('./js/tools/study-runner.js'), 'SW v92 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v119'") && sw.includes('./css/fx.css') && sw.includes('./css/theme-royal.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js') && sw.includes('./js/services/cognitive-engine.js') && sw.includes('./js/services/autopilot-os.js') && sw.includes('./js/services/mentor-ai.js') && sw.includes('./js/tools/stress-arena.js') && sw.includes('./js/tools/study-runner.js'), 'SW v92 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -952,7 +952,7 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   assert(fs.readFileSync(path.join(root, 'js/views/chats.js'), 'utf8').includes('fxSpin'), 'chats.js missing circular AI indicator');
   const setSrcV78 = fs.readFileSync(path.join(root, 'js/views/settings.js'), 'utf8');
   assert(!setSrcV78.includes('renderVoiceSettingsCard') && setSrcV78.includes("ldShow('المزامنة السحابية'"), 'settings.js must keep sync loader and stay free of dead voice settings');
-  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v118'"), 'config.js APP_VERSION parity mismatch');
+  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v119'"), 'config.js APP_VERSION parity mismatch');
 }
 
 // 4y. v79 Book Reader Deep Overhaul unit checks
@@ -1668,7 +1668,7 @@ await (async () => {
   const missingPrecache = localScripts.concat(['./js/workers/os-worker.js']).filter((s) => !sw.includes(`'${s}'`) && !sw.includes(`"${s}"`));
   chkB4(missingPrecache.length === 0, `SW missing precached scripts: ${missingPrecache.join(', ')}`);
   chkB4(OSKernel.APP_PROTOCOL_VERSION === OSWorker.APP_PROTOCOL_VERSION && OSKernel.APP_PROTOCOL_VERSION === 1, 'Protocol version mismatch between kernel & worker');
-  chkB4(sw.includes("CACHE_NAME = 'jami3ati-v118'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v118'"), 'v92 / jami3ati-v115 version mismatch');
+  chkB4(sw.includes("CACHE_NAME = 'jami3ati-v119'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v119'"), 'v92 / jami3ati-v115 version mismatch');
   chkB4(html.indexOf('./js/services/autopilot-os.js') < html.indexOf('./js/services/mentor-ai.js') && html.indexOf('./js/services/llm.js') < html.indexOf('./js/services/mentor-ai.js'), 'mentor-ai.js load order invalid');
 
   console.log(`PASS 5f: V10 Batch-4 Mentor AI, Timed Exam & Final Parity Suite (${passedB4}/${passedB4} assertions passed, 0 failed)`);
@@ -1757,7 +1757,7 @@ await (async () => {
   chkB5(html.includes('./js/tools/study-runner.js') && sw.includes('./js/tools/study-runner.js'), 'study-runner.js missing from index.html or sw.js');
   chkB5(html.indexOf('./js/tools/study-runner.js') < html.indexOf('./js/views/home.js'), 'study-runner.js must load before home.js');
   chkB5(fs.readFileSync(path.join(root, 'js/app.js'), 'utf8').includes('jmt-sw-banner') && fs.readFileSync(path.join(root, 'js/app.js'), 'utf8').includes('تحديث متاح الآن'), 'app.js missing visible SW update banner');
-  chkB5(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v118'") && sw.includes("CACHE_NAME = 'jami3ati-v118'"), 'v92 / jami3ati-v115 parity mismatch');
+  chkB5(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v119'") && sw.includes("CACHE_NAME = 'jami3ati-v119'"), 'v92 / jami3ati-v115 parity mismatch');
 
   console.log(`PASS 5g: V10 Batch-5 Tactile HUD & StudyRunner Suite (${passedB5}/${passedB5} assertions passed, 0 failed)`);
 }
@@ -1832,7 +1832,7 @@ await (async () => {
   chkB6(fxAll.includes('.jmt-paper-sheet') && fxAll.includes('#FAF8F3') && fxAll.includes('.jmt-paper-night') && fxAll.includes('.jmt-cs-scroll'), 'Missing Academic Paper Sheet CSS tokens');
   chkB6(!homeAll.includes('home-col-side') && !homeAll.includes('هدف اليوم · المستوى') && homeAll.includes('renderTeacherStage'), 'home.js must drop legacy cards & delegate to renderTeacherStage');
   chkB6(mentorAll.includes('jmt-paper-opt') && arenaAll.includes('jmt-paper-opt') && srAll.includes('jmt-paper-opt'), 'Paper MCQ UI missing from mentor/arena/study-runner');
-  chkB6(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v118'") && sw.includes("CACHE_NAME = 'jami3ati-v118'"), 'v92 / jami3ati-v115 parity mismatch');
+  chkB6(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v119'") && sw.includes("CACHE_NAME = 'jami3ati-v119'"), 'v92 / jami3ati-v115 parity mismatch');
 
   // Banned UI word guard
   const bannedB6 = ['غرفة حرب', 'إنقاذ', 'طوارئ', 'كاسر تسويف', 'توأم معرفي', 'باريتو', 'قيادة ذاتية', 'أستاذك', 'استنساخ عقل', 'بصمة الدكتور', 'مبارزة'];
@@ -1898,7 +1898,7 @@ await (async () => {
   const rtrSrc = fs.readFileSync(path.join(root, 'js/core/router.js'), 'utf8');
   chk89(rtrSrc.includes('NAV_OS_ICONS') && rtrSrc.includes('brand-logo') && rtrSrc.includes('nav-subjects') && rtrSrc.includes('nav-library') && rtrSrc.includes('nav-profile'), 'router.js missing 3D nav icons');
 
-  chk89(sw.includes("CACHE_NAME = 'jami3ati-v118'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v118'"), 'v92 parity mismatch');
+  chk89(sw.includes("CACHE_NAME = 'jami3ati-v119'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v119'"), 'v92 parity mismatch');
 
   console.log(`PASS 5i: Neutral Graphite & Warm Amber Theme + 44 3D Icons Parity Suite (${passedV89}/${passedV89} assertions passed, 0 failed)`);
 }
@@ -1927,7 +1927,7 @@ await (async () => {
   // (4) SW Split-Brain Cache eliminated (atomic CACHE_NAME-scoped lookups only, zero global caches.match)
   chk90(!/\bcaches\.match\s*\(/.test(sw), 'sw.js must not use unscoped global caches.match()');
   chk90(sw.includes('ASSET_PATH_SET') && sw.includes('caches.open(CACHE_NAME)') && sw.includes('!isPrecached'), 'sw.js must enforce atomic CACHE_NAME-scoped reads without mixing versions');
-  chk90(sw.includes("CACHE_NAME = 'jami3ati-v118'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v118'"), 'APP_VERSION / CACHE_NAME parity mismatch');
+  chk90(sw.includes("CACHE_NAME = 'jami3ati-v119'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v119'"), 'APP_VERSION / CACHE_NAME parity mismatch');
 
   console.log(`PASS 5j: V90 Bottom Floor Shield, Clean Hero, Update Banner & Atomic SW Suite (${passedV90}/${passedV90} assertions passed, 0 failed)`);
 }
@@ -1940,7 +1940,7 @@ await (async () => {
   chk91(royalV91.includes('object-fit: contain !important'), 'Missing object-fit: contain !important on .os-ico');
   chk91(royalV91.includes('drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55))'), 'Missing luxury 3D drop-shadow on .os-ico');
   chk91(royalV91.includes('width: 30px !important;') && royalV91.includes('width: 44px !important;') && royalV91.includes('width: 54px !important;'), 'Missing balanced v91 3D icon sizing for nav/portals/hero');
-  chk91(sw.includes("CACHE_NAME = 'jami3ati-v118'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v118'"), 'APP_VERSION / CACHE_NAME parity mismatch');
+  chk91(sw.includes("CACHE_NAME = 'jami3ati-v119'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v119'"), 'APP_VERSION / CACHE_NAME parity mismatch');
   console.log(`PASS 5k: V91 Luxury 3D Icons Tuning & Cache Refresh Suite (${passedV91}/${passedV91} assertions passed, 0 failed)`);
 }
 
@@ -2040,7 +2040,7 @@ await (async () => {
   chk92(tabsBlock.includes('المعلّم') && tabsBlock.includes('موادي') && tabsBlock.includes('المكتبة') && tabsBlock.includes('حسابي') && !tabsBlock.includes('الأدوات') && !tabsBlock.includes('المساعد'), 'Bottom nav TABS must contain ONLY 4 spaces');
   chk92(layV92.includes('repeat(4, minmax(0, 1fr))'), 'Bottom nav CSS grid must be 4 equal columns');
   chk92(sw.includes('./js/services/teacher-brain.js') && sw.includes('./js/views/teacher-stage.js') && html.includes('./js/services/teacher-brain.js') && html.includes('./js/views/teacher-stage.js'), 'teacher-brain.js & teacher-stage.js missing from index.html or sw.js');
-  chk92(sw.includes("CACHE_NAME = 'jami3ati-v118'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v118'"), 'APP_VERSION / CACHE_NAME parity mismatch');
+  chk92(sw.includes("CACHE_NAME = 'jami3ati-v119'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v119'"), 'APP_VERSION / CACHE_NAME parity mismatch');
 
   console.log(`PASS 5l: V92 TeacherBrain, Offline KaTeX/Mermaid, 4-Tab Nav & TeacherStage Suite (${passedV92}/${passedV92} assertions passed, 0 failed)`);
 }
@@ -2452,7 +2452,7 @@ await (async () => {
 
   // (5) Final v102 version parity across config.js & sw.js
   const cfgSrc102 = fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8');
-  chk102(sw.includes("CACHE_NAME = 'jami3ati-v118'") && cfgSrc102.includes("APP_VERSION = 'v118'"), 'v102 / jami3ati-v115 version parity mismatch');
+  chk102(sw.includes("CACHE_NAME = 'jami3ati-v119'") && cfgSrc102.includes("APP_VERSION = 'v119'"), 'v102 / jami3ati-v115 version parity mismatch');
 
   console.log(`PASS 5m: V98–V102 Hardening Parity Suite (Sectors 1–5) (${passedV102}/${passedV102} assertions passed, 0 failed)`);
 }
@@ -2525,7 +2525,7 @@ await (async () => {
   // (8) Wiring parity: lecForm prefillSubj, fsrs5.js in index/sw, v115 parity
   chk115(fs.readFileSync(path.join(root, 'js/views/lectures.js'), 'utf8').includes('function lecForm(keep, prefillSubj)'), 'lectures.js lecForm must accept prefillSubj');
   chk115(html.includes('./js/core/fsrs5.js') && html.indexOf('./js/core/fsrs5.js') < html.indexOf('./js/services/teacher-brain.js') && sw.includes('./js/core/fsrs5.js'), 'fsrs5.js missing from index.html/sw.js');
-  chk115(sw.includes("CACHE_NAME = 'jami3ati-v118'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v118'"), 'v115 / jami3ati-v115 parity mismatch');
+  chk115(sw.includes("CACHE_NAME = 'jami3ati-v119'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v119'"), 'v115 / jami3ati-v115 parity mismatch');
 
   console.log(`PASS 5n: V115 FSRS-5, Display Math, Pre-Parse LaTeX JSON & Audit-Fixes Suite (${passedV115}/${passedV115} assertions passed, 0 failed)`);
 }
@@ -2654,7 +2654,7 @@ await (async () => {
   // (1) Smartest-first model ordering (flash-lite never leads even if stored in JMT_M_gemini)
   const envOrder = makeMockEnv({ storage: { JMT_M_gemini: 'gemini-3.5-flash-lite' } });
   const slideModels = envOrder.TB.getSlideGeminiModels();
-  chk116(Array.isArray(slideModels) && slideModels.indexOf('gemini-3.8-flash') >= 0 && slideModels.indexOf('gemini-3.6-flash') >= 0 && slideModels.indexOf('gemini-3.5-flash-lite') > slideModels.indexOf('gemini-3.6-flash'), `Slide models misordered: ${JSON.stringify(slideModels)}`);
+  chk116(Array.isArray(slideModels) && slideModels[0] === 'gemini-3.1-flash-lite' && slideModels.indexOf('gemini-3.5-flash-lite') === 1 && slideModels.indexOf('gemini-3-flash-preview') === 2 && slideModels.indexOf('gemini-3.6-flash') === -1, `Slide models misordered: ${JSON.stringify(slideModels)}`);
 
   // (2) Valid quantitative deck + LaTeX preservation + tailored whyWrong/whyRight + SafeMath verification
   const envQuant = makeMockEnv({
@@ -2670,7 +2670,7 @@ await (async () => {
   chk116(qRes.slides.applied.verifiedMath === true && qRes.slides.applied.answer === 12, `SafeMath must verify quant applied: ${JSON.stringify(qRes.slides.applied)}`);
   chk116(qRes.slides.applied.formula.includes('\\frac{F}{m}') && !/[\x08\x09\x0c]/.test(qRes.slides.applied.formula), `LaTeX corrupted in applied.formula: ${JSON.stringify(qRes.slides.applied.formula)}`);
   chk116(qRes.slides.flawCheck.options.length === 3 && qRes.slides.flawCheck.options.every((o) => o.isCorrect ? Boolean(o.whyRight) : Boolean(o.whyWrong)), 'flawCheck options must carry tailored whyWrong/whyRight');
-  chk116(envQuant.captured.length > 0 && envQuant.captured[0].url.includes('gemini-3.8-flash'), `First slide call must hit smartest model, got: ${envQuant.captured[0] && envQuant.captured[0].url}`);
+  chk116(envQuant.captured.length > 0 && envQuant.captured[0].url.includes('gemini-3.1-flash-lite'), `First slide call must hit fast smart model, got: ${envQuant.captured[0] && envQuant.captured[0].url}`);
 
   // (3) Valid conceptual deck + verifyGroundedQuote
   const envConc = makeMockEnv({
@@ -2730,7 +2730,7 @@ await (async () => {
   chk116(!/MediaRecorder|getUserMedia|AudioContext|speechSynthesis/.test(tsSrc116) && !/MediaRecorder|getUserMedia|AudioContext|speechSynthesis/.test(tbSrc116), 'Audio APIs forbidden in teacher-stage.js / teacher-brain.js');
   chk116(tsSrc116.includes('window.tsV2GoSlide') && tsSrc116.includes('window.tsV2OpenMargin') && tsSrc116.includes('window.tsV2AskMargin') && tsSrc116.includes('window.tsV2PickFlaw') && tsSrc116.includes('window.tsV2CheckApplied') && tsSrc116.includes('window.tsEnterSubject') && tsSrc116.includes('window.tsSubmitTextDefense') && tsSrc116.includes('window.tsOpenClinic') && tsSrc116.includes('window.tsOpenSolver'), 'teacher-stage.js missing required v117 or legacy window exports');
   chk116(royalSrc116.includes('.ts-v2-stage') && royalSrc116.includes('.ts-folio-sheet') && royalSrc116.includes('.ts-margin-sheet.is-open') && royalSrc116.includes('.ts-subj-card-v2') && royalSrc116.includes('height: 44px;'), 'css/theme-royal.css missing v117 folio/margin/card rules');
-  chk116(sw.includes("CACHE_NAME = 'jami3ati-v118'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v118'"), 'v117 / jami3ati-v117 parity mismatch');
+  chk116(sw.includes("CACHE_NAME = 'jami3ati-v119'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v119'"), 'v117 / jami3ati-v117 parity mismatch');
 
   console.log(`PASS 5o: V116/V117 TeacherStage v2 Engine & Editorial Folio Contracts (${passedV116}/${passedV116} assertions passed, 0 failed)`);
 }
@@ -2875,7 +2875,7 @@ await (async () => {
   chk117(dMetal.lectures[0].subject === 'فلزات،', 'Original stored lecture data must NOT be mutated');
 
   // (6) v117 version parity
-  chk117(sw.includes("CACHE_NAME = 'jami3ati-v118'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v118'"), 'v117 / jami3ati-v117 parity mismatch');
+  chk117(sw.includes("CACHE_NAME = 'jami3ati-v119'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v119'"), 'v117 / jami3ati-v117 parity mismatch');
 
   console.log(`PASS 5p: V117 Luxury Editorial Folio, Academic Margin Sheet, Strict Professor Gates & Home Fixes Suite (${passedV117}/${passedV117} assertions passed, 0 failed)`);
 }
@@ -3053,9 +3053,9 @@ await (async () => {
   chk118(tsSrc118.includes('_tsCleanTitle') && tsSrc118.includes("showPageNum ? '<span class=\"ts-folio-pgnum\">"), 'teacher-stage.js must strip trailing title colon and hide page num during loading/error');
   chk118(!tsSrc118.includes('يُصاغ الآن مدخل علمي') && !html.includes('Spatial Edition') && !html.includes('المعمارية الأكاديمية') && !appSrc118.includes('خوارزميات الذاكرة') && !appSrc118.includes('Gemini & FSRS') && !utilSrc118.includes('استدعاء المعمارية'), 'Commercial/buzzword loading copy must be completely removed');
   chk118(royalSrc118.includes('.ts-folio-orb') && royalSrc118.includes('.ts-folio-state-card') && royalSrc118.includes('.ts-folio-cancel-btn') && royalSrc118.includes('@keyframes tsOrbSpin'), 'css/theme-royal.css missing luxury circular loader and framed state card styles');
-  chk118(sw.includes("CACHE_NAME = 'jami3ati-v118'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v118'"), 'v118 / jami3ati-v118 parity mismatch');
+  chk118(sw.includes("CACHE_NAME = 'jami3ati-v119'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v119'"), 'v118 / jami3ati-v118 parity mismatch');
 
   console.log(`PASS 5q: V118 Resilient flawCheck Normalization, Abortable Circular Loader & Clean Editorial Copy (${passedV118}/${passedV118} assertions passed, 0 failed)`);
 }
 
-console.log('PASS 4: All runtime regression, v57–v118, V10 Batch-1..6 + V89–V118 Hardening & Chaos/Fuzz tests OK!');
+console.log('PASS 4: All runtime regression, v57–v119, V10 Batch-1..6 + V89–V119 Hardening & Chaos/Fuzz tests OK!');

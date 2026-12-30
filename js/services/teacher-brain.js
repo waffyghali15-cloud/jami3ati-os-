@@ -1170,15 +1170,18 @@
     };
   }
 
+  var _deadModelUntil = {};
+  var _MINIMAL_THINKING_RE = /^gemini-(3-flash-preview|3\.5-flash-lite)$/i;
+
   function _getSlideGeminiModels() {
     var list = [];
     try {
       if (typeof localStorage !== 'undefined') {
         var u = String(localStorage.getItem('JMT_M_gemini') || '').trim();
-        if (u && /^gemini-/i.test(u) && !/gemini-2\.|gemini-1\.5-|flash-lite/i.test(u)) list.push(u);
+        if (u && /^gemini-/i.test(u) && !/gemini-2\.|gemini-1\.5-|gemini-3\.6-flash|gemini-3\.8-flash|flash-lite/i.test(u)) list.push(u);
       }
     } catch (e) {}
-    ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'].forEach(function (m) {
+    ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview'].forEach(function (m) {
       if (list.indexOf(m) === -1) list.push(m);
     });
     return list;
@@ -1200,8 +1203,14 @@
     var _trace = [];
 
     if (apiKey) {
-      var models = (Array.isArray(opts.models) && opts.models.length) ? opts.models : _getGeminiModels();
-      var outTok = Math.max(Number(maxTokens) || 4096, 4096);
+      var rawModels = (Array.isArray(opts.models) && opts.models.length) ? opts.models : _getGeminiModels();
+      var _nowCb = Date.now();
+      var models = rawModels.filter(function (m) { return !(_deadModelUntil[m] && _deadModelUntil[m] > _nowCb); });
+      if (!models.length) {
+        rawModels.forEach(function (m) { delete _deadModelUntil[m]; });
+        models = rawModels.slice();
+      }
+      var outTok = Math.max(Number(maxTokens) || 5120, 5120);
       for (var mi = 0; mi < models.length; mi++) {
         if (extSignal && extSignal.aborted) {
           return { ok: false, aborted: true, reason: 'تم إلغاء التحضير.' };
@@ -1209,14 +1218,18 @@
         var model = models[mi];
         var _tOne = Date.now();
         var endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
+        var genCfg = {
+          temperature: 0.4,
+          maxOutputTokens: Math.min(outTok, 8192),
+          responseMimeType: 'application/json'
+        };
+        if (_MINIMAL_THINKING_RE.test(model)) {
+          genCfg.thinkingConfig = { thinkingLevel: 'minimal' };
+        }
         var payload = {
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: 'user', parts: userParts }],
-          generationConfig: {
-            temperature: 0.4,
-            maxOutputTokens: Math.min(outTok, 8192),
-            responseMimeType: 'application/json'
-          }
+          generationConfig: genCfg
         };
         var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
         var timedOut = false;
@@ -1226,7 +1239,8 @@
           if (extSignal.aborted) onExtAbort();
           else extSignal.addEventListener('abort', onExtAbort, { once: true });
         }
-        var timer = ctl ? setTimeout(function () { timedOut = true; ctl.abort(); }, 25000) : null;
+        var reqTimeoutMs = Number(opts.timeoutMs) || (mi === 0 ? 22000 : 18000);
+        var timer = ctl ? setTimeout(function () { timedOut = true; ctl.abort(); }, reqTimeoutMs) : null;
         try {
           var res = await fetch(endpoint, {
             method: 'POST',
@@ -1250,8 +1264,11 @@
               authError = true;
               break;
             }
+            if (res.status === 404 || res.status === 429) {
+              _deadModelUntil[model] = Date.now() + 5 * 60 * 1000;
+            }
             if ((res.status === 429 || res.status === 503) && mi < models.length - 1) {
-              await new Promise(function (r) { setTimeout(r, 600); });
+              await new Promise(function (r) { setTimeout(r, 400); });
             }
             continue;
           }
@@ -1275,8 +1292,11 @@
           }
           if (!_isOnline()) return { ok: false, offline: true, reason: 'انقطع الاتصال بالإنترنت.' };
           _trace.push(model + ':' + ((e && e.name === 'AbortError') ? 'TIMEOUT' : 'NET_ERR') + ':' + Math.round((Date.now() - _tOne) / 1000) + 's');
+          if (timedOut || (e && e.name === 'AbortError')) {
+            _deadModelUntil[model] = Date.now() + 5 * 60 * 1000;
+          }
           lastReason = (timedOut || (e && e.name === 'AbortError'))
-            ? ('انتهت مهلة الاتصال بـ ' + model + ' (25 ثانية).')
+            ? ('انتهت مهلة الاتصال بـ ' + model + ' (' + Math.round(reqTimeoutMs / 1000) + ' ثانية).')
             : ('فشل الشبكة مع ' + model + ': ' + ((e && e.message) || 'Network error'));
         }
       }
