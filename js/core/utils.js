@@ -183,14 +183,14 @@ function ldShow(title, subtitle) {
           '<defs><linearGradient id="lg" x1="0%" y1="0%" x2="100%" y2="100%">' +
             '<stop offset="0%" stop-color="#fff0bc"/>' +
             '<stop offset="45%" stop-color="#e7be6b"/>' +
-            '<stop offset="100%" stop-color="#6da8e4"/>' +
+            '<stop offset="100%" stop-color="#D49B54"/>' +
           '</linearGradient></defs>' +
           '<circle cx="60" cy="60" r="52" class="ld-tr"/>' +
           '<circle id="ld-c" cx="60" cy="60" r="52" class="ld-pr" stroke="url(#lg)"/>' +
         '</svg>' +
         '<div class="ld-pc" id="ld-p"><span class="ld-dot-core" aria-hidden="true"></span></div>' +
       '</div>' +
-      '<h3 id="ld-t">' + esc(title || 'جارٍ استدعاء المعمارية…') + '</h3>' +
+      '<h3 id="ld-t">' + esc(title || 'جارٍ التحضير…') + '</h3>' +
       '<p class="m" id="ld-m">' + esc(subtitle || 'يرجى الانتظار…') + '</p>' +
       '<div class="bar"><i id="ld-b" style="width:0"></i></div>' +
       '<button type="button" class="btn g sm" id="ld-x" style="display:none;margin-top:14px">إلغاء / تخطّي</button>' +

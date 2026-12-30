@@ -1186,11 +1186,16 @@
 
   async function _callGeminiJson(systemPrompt, userParts, maxTokens, opts) {
     opts = opts || {};
+    var extSignal = opts.signal || null;
+    if (extSignal && extSignal.aborted) {
+      return { ok: false, aborted: true, reason: 'تم إلغاء التحضير.' };
+    }
     if (!_isOnline()) {
       return { ok: false, offline: true, reason: 'لا يوجد اتصال بالإنترنت.' };
     }
     var apiKey = _getGeminiKey();
     var lastReason = '';
+    var authError = false;
     var _tAll = Date.now();
     var _trace = [];
 
@@ -1198,6 +1203,9 @@
       var models = (Array.isArray(opts.models) && opts.models.length) ? opts.models : _getGeminiModels();
       var outTok = Math.max(Number(maxTokens) || 4096, 4096);
       for (var mi = 0; mi < models.length; mi++) {
+        if (extSignal && extSignal.aborted) {
+          return { ok: false, aborted: true, reason: 'تم إلغاء التحضير.' };
+        }
         var model = models[mi];
         var _tOne = Date.now();
         var endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
@@ -1211,7 +1219,14 @@
           }
         };
         var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-        var timer = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
+        var timedOut = false;
+        var onExtAbort = null;
+        if (ctl && extSignal && typeof extSignal.addEventListener === 'function') {
+          onExtAbort = function () { try { ctl.abort(); } catch (ae) {} };
+          if (extSignal.aborted) onExtAbort();
+          else extSignal.addEventListener('abort', onExtAbort, { once: true });
+        }
+        var timer = ctl ? setTimeout(function () { timedOut = true; ctl.abort(); }, 25000) : null;
         try {
           var res = await fetch(endpoint, {
             method: 'POST',
@@ -1220,12 +1235,19 @@
             body: JSON.stringify(payload)
           });
           if (timer) clearTimeout(timer);
+          if (extSignal && onExtAbort && typeof extSignal.removeEventListener === 'function') {
+            extSignal.removeEventListener('abort', onExtAbort);
+          }
+          if (extSignal && extSignal.aborted) {
+            return { ok: false, aborted: true, reason: 'تم إلغاء التحضير.' };
+          }
           var json = await res.json().catch(function () { return {}; });
           if (!res.ok) {
             var msg = (json && json.error && json.error.message) || ('HTTP ' + res.status);
             _trace.push(model + ':HTTP' + res.status + ':' + Math.round((Date.now() - _tOne) / 1000) + 's');
             lastReason = 'Gemini (' + model + ') HTTP ' + res.status + ': ' + msg;
-            if (res.status === 401 || res.status === 403) {
+            if (res.status === 401 || res.status === 403 || /API_KEY_INVALID|invalid api key/i.test(String(msg))) {
+              authError = true;
               break;
             }
             if ((res.status === 429 || res.status === 503) && mi < models.length - 1) {
@@ -1245,13 +1267,23 @@
           lastReason = 'Gemini (' + model + '): ردّ غير مكتمل (' + (cand0.finishReason || 'JSON_PARSE') + ')';
         } catch (e) {
           if (timer) clearTimeout(timer);
+          if (extSignal && onExtAbort && typeof extSignal.removeEventListener === 'function') {
+            extSignal.removeEventListener('abort', onExtAbort);
+          }
+          if (extSignal && extSignal.aborted) {
+            return { ok: false, aborted: true, reason: 'تم إلغاء التحضير.' };
+          }
           if (!_isOnline()) return { ok: false, offline: true, reason: 'انقطع الاتصال بالإنترنت.' };
           _trace.push(model + ':' + ((e && e.name === 'AbortError') ? 'TIMEOUT' : 'NET_ERR') + ':' + Math.round((Date.now() - _tOne) / 1000) + 's');
-          lastReason = (e && e.name === 'AbortError')
+          lastReason = (timedOut || (e && e.name === 'AbortError'))
             ? ('انتهت مهلة الاتصال بـ ' + model + ' (25 ثانية).')
             : ('فشل الشبكة مع ' + model + ': ' + ((e && e.message) || 'Network error'));
         }
       }
+    }
+
+    if (extSignal && extSignal.aborted) {
+      return { ok: false, aborted: true, reason: 'تم إلغاء التحضير.' };
     }
 
     if (_hasFallbackLlm()) {
@@ -1265,6 +1297,9 @@
           Math.min(Math.max(Number(maxTokens) || 3000, 2600), 4096),
           { jsonMode: true, priority: 'user_interactive' }
         );
+        if (extSignal && extSignal.aborted) {
+          return { ok: false, aborted: true, reason: 'تم إلغاء التحضير.' };
+        }
         var llmParsed = safeParseJson(llmOut);
         if (llmParsed && typeof llmParsed === 'object') {
           var mUsed = (typeof window !== 'undefined' && window.JMT_LAST && window.JMT_LAST.m) || 'llm-fallback';
@@ -1273,14 +1308,17 @@
         }
         lastReason = lastReason || 'تعذّر تحليل JSON من المزوّد الاحتياطي.';
       } catch (le) {
+        if (extSignal && extSignal.aborted) {
+          return { ok: false, aborted: true, reason: 'تم إلغاء التحضير.' };
+        }
         lastReason = lastReason || ((le && le.message) || 'تعذّر الاتصال بمزوّد الذكاء.');
       }
     }
 
     if (!apiKey && !_hasFallbackLlm()) {
-      return { ok: false, noKey: true, reason: 'لا يوجد مفتاح ذكاء اصطناعي محفوظ. أضف مفتاح Gemini في «حسابي».' };
+      return { ok: false, noKey: true, authError: true, reason: 'لا يوجد مفتاح ذكاء اصطناعي محفوظ. أضف مفتاح Gemini في «حسابي».' };
     }
-    return { ok: false, reason: lastReason || 'تعذّر الاتصال بالمعلّم الذكي حالياً.' };
+    return { ok: false, authError: Boolean(authError), reason: lastReason || 'تعذّر الاتصال بالمعلّم الذكي حالياً.' };
   }
 
   /* ---------- بدائل محلية ذكية مستخرجة من نفس الوحدة حصراً ---------- */
@@ -2252,27 +2290,63 @@
       return { deck: null, reason: 'صياغة الصفحة الثالثة آلية أو تسميعية مرفوضة (تُمنع عبارات مثل «بناءً على نص الوحدة» أو «أي من العبارات التالية يعبر بدقة» أو «ما تعريف»).' };
     }
 
+    var _parseBoolFlag = function (v) {
+      return v === true || v === 1 || (typeof v === 'string' && /^(true|1|yes|صحيح)$/i.test(v.trim()));
+    };
     var fOptsIn = Array.isArray(fRaw.options) ? fRaw.options : [];
-    var fOpts = [];
-    for (var fi = 0; fi < Math.min(3, fOptsIn.length); fi++) {
+    var fReasonsArr = Array.isArray(fRaw.optionReasons) ? fRaw.optionReasons : [];
+    var fParsed = [];
+    for (var fi = 0; fi < fOptsIn.length; fi++) {
       var fo = fOptsIn[fi];
-      if (!fo || typeof fo !== 'object') continue;
-      var txt = String(fo.text || '').trim();
+      var isObj = Boolean(fo && typeof fo === 'object');
+      var txt = isObj ? String(fo.text || fo.label || fo.option || '').trim() : String(fo || '').trim();
       if (!txt) continue;
       if (_CHEAP_OPT_RE.test(txt) || _CHEAP_OPT_RE.test(_normBareCheck(txt))) {
         return { deck: null, reason: 'تضمّنت خيارات الصفحة الثالثة مشتّتاً مكشوفاً مرفوضاً (مثل «جميع ما سبق» أو «لا شيء مما سبق» أو «حصراً»).' };
       }
-      var isCor = Boolean(fo.isCorrect);
-      fOpts.push({
+      var isCor = isObj && (
+        _parseBoolFlag(fo.isCorrect) ||
+        _parseBoolFlag(fo.correct) ||
+        _parseBoolFlag(fo.is_correct)
+      );
+      var optReason = (fReasonsArr[fi] != null) ? String(fReasonsArr[fi] || '').trim() : '';
+      var fallbackWhy = isObj ? String(fo.reason || fo.rationale || optReason || '').trim() : optReason;
+      fParsed.push({
+        origIdx: fi,
         text: txt,
         isCorrect: isCor,
-        whyWrong: String(fo.whyWrong || '').trim(),
-        whyRight: String(fo.whyRight || '').trim()
+        whyWrong: isObj ? String(fo.whyWrong || fo.why_wrong || fallbackWhy || '').trim() : optReason,
+        whyRight: isObj ? String(fo.whyRight || fo.why_right || fallbackWhy || '').trim() : optReason
       });
     }
+    var rawCorrectIdx = fRaw.correctIndex != null ? fRaw.correctIndex : (fRaw.correct_index != null ? fRaw.correct_index : fRaw.answerIndex);
+    if (!fParsed.some(function (o) { return o.isCorrect; }) && rawCorrectIdx != null && rawCorrectIdx !== '') {
+      var ciNum = Number(rawCorrectIdx);
+      if (Number.isInteger(ciNum) && ciNum >= 0) {
+        var matchByOrig = -1;
+        for (var mj = 0; mj < fParsed.length; mj++) {
+          if (fParsed[mj].origIdx === ciNum) { matchByOrig = mj; break; }
+        }
+        if (matchByOrig >= 0) fParsed[matchByOrig].isCorrect = true;
+        else if (ciNum < fParsed.length) fParsed[ciNum].isCorrect = true;
+      }
+    }
+    var fCorrectItems = fParsed.filter(function (o) { return o.isCorrect; });
+    var fOpts = fParsed;
+    if (fParsed.length > 3 && fCorrectItems.length === 1) {
+      var distractorsKept = 0;
+      fOpts = fParsed.filter(function (o) {
+        if (o.isCorrect) return true;
+        if (distractorsKept < 2) { distractorsKept++; return true; }
+        return false;
+      });
+    }
+    fOpts = fOpts.map(function (o) {
+      return { text: o.text, isCorrect: o.isCorrect, whyWrong: o.whyWrong, whyRight: o.whyRight };
+    });
     var fCorrectCount = fOpts.filter(function (o) { return o.isCorrect; }).length;
     if (fOpts.length !== 3 || fCorrectCount !== 1) {
-      return { deck: null, reason: 'يجب أن تحتوي الصفحة الثالثة على 3 خيارات بالضبط بينها خيار صحيح واحد فقط.' };
+      return { deck: null, reason: 'يجب أن تحتوي الصفحة الثالثة على 3 خيارات بينها خيار صحيح واحد فقط (استُلم ' + fOpts.length + ' خيارات، و' + fCorrectCount + ' صحيحة).' };
     }
     var missingReason = fOpts.some(function (o) {
       return o.isCorrect ? (!o.whyRight || o.whyRight.length < 8) : (!o.whyWrong || o.whyWrong.length < 8);
@@ -2422,16 +2496,17 @@
       'مواصفات الصفحات الخمس:',
       '1) hook (المدخل العلمي والفرضية): 3 إلى 4 أسطر محكمة تعرض إشكالية علمية تضع المفهوم في سياقه الجامعي، يتبعها سؤال فرضية/توقع علمي قصير يختبر الاستنتاج قبل عرض القانون + revealExplanation.',
       '2) core (المتن والبرهان): صياغة علمية دقيقة في summary + formula (KaTeX إن وُجدت) + mermaid اختياري + 3 إلى 4 بنود مترابطة منطقياً في revealSteps تُكشف كحواشٍ متتابعة.',
-      '3) flawCheck (نقد الاستدلال واكتشاف الخطأ): إلزام وجود caseStatement (لا يقل عن 25 حرفاً) يعرض مقولة أو تعليلاً أو خطوة حلّ تبدو متماسكة ظاهرياً لكنها تحوي مغالطة علمية أو منهجية واحدة دقيقة كما يقع فيها طلاب الجامعة (خلط مفهومين متجاورين أو عكس علاقة سببية). السؤال يتطلب تحديد موضع المغالطة مع 3 خيارات بالضبط (خيار صحيح واحد فقط isCorrect:true). يُمنع استخدام «جميع ما سبق» أو «لا شيء مما سبق» أو «حصراً» كمشتّت رخيص. كل مشتّت يحمل whyWrong علمياً مخصّصاً يشرح خطأ ذلك الخيار تحديداً، والصحيح يحمل whyRight دقيقاً.',
+      '3) flawCheck (نقد الاستدلال واكتشاف الخطأ): إلزام وجود caseStatement (لا يقل عن 25 حرفاً) يعرض مقولة أو تعليلاً أو خطوة حلّ تبدو متماسكة ظاهرياً لكنها تحوي مغالطة علمية أو منهجية واحدة دقيقة كما يقع فيها طلاب الجامعة (خلط مفهومين متجاورين أو عكس علاقة سببية). السؤال يتطلب تحديد موضع المغالطة مع 3 خيارات فقط (ممنوع 4 خيارات)، وخيار صحيح واحد فقط يحمل "isCorrect":true والآخران "isCorrect":false. يُمنع استخدام «جميع ما سبق» أو «لا شيء مما سبق» أو «حصراً» كمشتّت رخيص. كل مشتّت يحمل whyWrong علمياً مخصّصاً يشرح خطأ ذلك الخيار تحديداً، والصحيح يحمل whyRight دقيقاً.',
       '4) applied (مسألة/حالة جامعية تطبيقية): للكمّي (mode:"quantitative"): expr قياسي بمتغيرات إنجليزية مع values وanswer مطابق للناتج وunits وsolutionSteps مرقّمة. للتحليلي (mode:"conceptual"): sourceQuote حرفي من المتن (6 كلمات متجاورة على الأقل) + options (3 خيارات رصينة) + correctIndex + solutionSteps + explanation.',
       '5) defensePrompt (المساءلة التحريرية): سؤال جامعي مباشر («علّل علمياً…» أو «ميّز بدقة بين…») + rubric من 2–4 معايير علمية ومصطلحية.',
       'أعد JSON صالحاً فقط بدون أي نص خارج JSON.'
     ].join('\n');
 
     var schema = '{"hook":{"title":"","lines":["","",""],"predict":{"question":"","options":["",""],"correctIndex":0},"revealExplanation":""},"core":{"title":"","summary":"","formula":"","mermaid":"","revealSteps":["","",""]},"flawCheck":{"kind":"spot_the_flaw","caseStatement":"","question":"","options":[{"text":"","isCorrect":false,"whyWrong":"","whyRight":""},{"text":"","isCorrect":true,"whyWrong":"","whyRight":""},{"text":"","isCorrect":false,"whyWrong":"","whyRight":""}]},"applied":{"mode":"conceptual","statement":"","formula":"","expr":"","values":{},"answer":null,"units":"","options":["","",""],"correctIndex":0,"solutionSteps":[""],"explanation":"","sourceQuote":""},"defensePrompt":{"prompt":"","rubric":[""]}}';
+    var cleanUnitTitle = _cleanSubjectDisplay(unit.title || '');
     var baseUserMsg = JSON.stringify({
       subject: subj,
-      unitTitle: unit.title || '',
+      unitTitle: cleanUnitTitle,
       unitType: ctx.unitType,
       examMode: ctx.examMode,
       formulas: ctx.formulas || [],
@@ -2440,18 +2515,30 @@
       materialText: String(unit.text || '').slice(0, 4200)
     }) + '\nأعد JSON بهذا الهيكل حرفياً:\n' + schema;
 
+    var extSignal = opts.signal || null;
+    if (extSignal && extSignal.aborted) {
+      return { ok: false, aborted: true, offlineOrError: true, message: 'تم إلغاء التحضير.' };
+    }
+
     var lastRejectReason = '';
     var attempts = 2; /* محاولة أولى + إعادة تلقائية واحدة عند رفض بوابات الجودة */
     for (var attempt = 0; attempt < attempts; attempt++) {
+      if (extSignal && extSignal.aborted) {
+        return { ok: false, aborted: true, offlineOrError: true, message: 'تم إلغاء التحضير.' };
+      }
       var userMsg = attempt === 0
         ? baseUserMsg
-        : (baseUserMsg + '\n\nتنبيه تصحيح صارم (إعادة محاولة): رُفضت المسودة السابقة للسبب التالي: ' + lastRejectReason + '. أعد توليد JSON كاملاً ومصحّحاً مع الالتزام المطلق بالصرامة الجامعية وخلوّه من العبارات الآلية أو المشتّتات المكشوفة ووجود caseStatement محكم.');
-      var res = await _callGeminiJson(sysPrompt, [{ text: userMsg }], 6144, { models: _getSlideGeminiModels() });
+        : (baseUserMsg + '\n\nتنبيه تصحيح صارم (إعادة محاولة): رُفضت المسودة السابقة للسبب التالي: ' + lastRejectReason + '. أعد توليد JSON كاملاً ومصحّحاً مع الالتزام المطلق بالصرامة الجامعية ووجود 3 خيارات فقط في flawCheck بينها خيار واحد فقط isCorrect:true وخلوّه من العبارات الآلية أو المشتّتات المكشوفة ووجود caseStatement محكم.');
+      var res = await _callGeminiJson(sysPrompt, [{ text: userMsg }], 6144, { models: _getSlideGeminiModels(), signal: extSignal });
+      if (res && res.aborted) {
+        return { ok: false, aborted: true, offlineOrError: true, message: 'تم إلغاء التحضير.' };
+      }
       if (!res || !res.ok || !res.data) {
         return {
           ok: false,
           offline: Boolean(res && res.offline),
           noKey: Boolean(res && res.noKey),
+          authError: Boolean(res && res.authError),
           offlineOrError: true,
           message: (res && res.reason) || 'تعذّر إعداد الصفحات الأكاديمية حالياً. تحقّق من الاتصال ثم أعد المحاولة.'
         };
@@ -2475,6 +2562,7 @@
       ok: false,
       offlineOrError: true,
       validationRejected: true,
+      authError: false,
       message: 'رُفضت مسودة النموذج بعد إعادة المحاولة التلقائية: ' + lastRejectReason
     };
   }
