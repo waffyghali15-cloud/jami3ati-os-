@@ -1145,10 +1145,11 @@
   function normalizeSubjectKey(name) {
     var s = String(name == null ? '' : name)
       .toLowerCase()
-      .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+      .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
       .replace(/[أإآٱ]/g, 'ا')
       .replace(/ة/g, 'ه')
       .replace(/ى/g, 'ي')
+      .replace(/[\u060C\u061B\u061F،,.:؛!?؟\-–—_]+/g, ' ')
       .replace(/[^\u0600-\u06FFA-Za-z0-9\s]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();

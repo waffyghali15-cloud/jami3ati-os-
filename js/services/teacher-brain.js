@@ -27,22 +27,32 @@
     return String(w || '').replace(/(^|\s)ال(?=\S{3,})/g, '$1');
   }
 
+  function _cleanSubjectDisplay(name) {
+    return String(name == null ? '' : name)
+      .replace(/^[\u060C\u061B\u061F،,.:؛!?؟\-–—\s]+|[\u060C\u061B\u061F،,.:؛!?؟\-–—\s]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   function _normalizeSubject(name) {
+    var cleaned = _cleanSubjectDisplay(name);
     var base;
     if (root.OSKernel && typeof root.OSKernel.normalizeSubjectKey === 'function') {
-      base = root.OSKernel.normalizeSubjectKey(name);
+      base = root.OSKernel.normalizeSubjectKey(cleaned);
     } else if (typeof jmtNormSubj === 'function') {
-      base = jmtNormSubj(name);
+      base = jmtNormSubj(cleaned);
     } else {
-      base = String(name == null ? '' : name)
+      base = cleaned
         .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
         .replace(/[أإآٱ]/g, 'ا')
         .replace(/ى/g, 'ي')
         .replace(/ة/g, 'ه')
+        .replace(/[\u060C\u061B\u061F،,.:؛!?؟\-–—_]+/g, ' ')
         .replace(/\s+/g, ' ')
         .trim()
         .toLowerCase();
     }
+    base = String(base || '').replace(/^[\u060C\u061B\u061F،,.:؛!?؟\-–—\s]+|[\u060C\u061B\u061F،,.:؛!?؟\-–—\s]+$/g, '');
     return _stripDefinite(base).replace(/\s+/g, ' ').trim();
   }
 
@@ -522,7 +532,7 @@
       return x && x.subjectKey === _normalizeSubject(subject) && x.action === 'mastered';
     }).length : 0;
     return {
-      subject: String(subject || '').trim(),
+      subject: _cleanSubjectDisplay(subject),
       subjectKey: _normalizeSubject(subject),
       totalUnits: units.length,
       completedCount: hasContent ? ptrs.completedCount : 0,
@@ -544,7 +554,7 @@
       var seen = {};
       data.lectures.forEach(function (l) {
         var k = _normalizeSubject(l && l.subject);
-        if (k && !seen[k]) { seen[k] = 1; subjects.push(String(l.subject).trim()); }
+        if (k && !seen[k]) { seen[k] = 1; subjects.push(_cleanSubjectDisplay(l.subject)); }
       });
     }
     var overviews = subjects.map(function (s) { return getSubjectOverview(data, s, nowMs); });
@@ -2160,18 +2170,31 @@
     };
   }
 
-  /* ---------- 6. v116 مولّد سبورة الشرائح التفاعلية + المقاطعة السياقية ---------- */
-  function _normalizeSlideDeck(raw, unit, subj) {
-    if (!raw || typeof raw !== 'object') return null;
+  /* ---------- 6. v117 مولّد الصفحات الأكاديمية الصارمة + هامش الأستاذ ---------- */
+  var _ROBOTIC_Q_RE = /(?:بناءً?\s*عل[ىي]\s*نص\s*الوحد|حسب\s*النص\s*المرفق|وفق(?:اً|ا)?\s*للنص\s*المرفق|في\s*هذه\s*الوحد|أيّ?\s*من\s*العبارات\s*التالي[ةه]\s*يعبّر?\s*بدق[ةه]|(?:^|\s)ما\s*تعريف\s|(?:^|\s)عرّ?ف\s*باختصار)/i;
+  var _CHEAP_OPT_RE = /(?:جميع\s*ما\s*سبق|كل\s*ما\s*سبق|لا\s*شيء\s*مما\s*سبق|كلا\s*مما\s*سبق|(?:^|\s)حصر(?:اً|ا)(?=\s|[.،؛:]|$))/i;
+
+  function _normBareCheck(s) {
+    return String(s || '')
+      .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function _validateSlideDeck(raw, unit, subj) {
+    if (!raw || typeof raw !== 'object') return { deck: null, reason: 'بنية الاستجابة غير صالحة أو فارغة.' };
     var src = (raw.slides && typeof raw.slides === 'object') ? raw.slides : raw;
     var uText = String((unit && unit.text) || '');
 
-    /* 1) hook */
+    /* 1) hook: المدخل العلمي والإشكالية والفرضية */
     var hRaw = src.hook || {};
     var hLines = (Array.isArray(hRaw.lines) ? hRaw.lines : [hRaw.text || hRaw.intuition || ''])
       .map(function (x) { return String(x || '').trim(); })
       .filter(Boolean)
-      .slice(0, 3);
+      .slice(0, 4);
     var pRaw = hRaw.predict || {};
     var pOpts = (Array.isArray(pRaw.options) ? pRaw.options : [])
       .map(function (x) { return String((x && typeof x === 'object') ? (x.text || x.label || '') : (x || '')).trim(); })
@@ -2179,10 +2202,15 @@
       .slice(0, 3);
     var pCi = Number(pRaw.correctIndex);
     if (!Number.isFinite(pCi) || pCi < 0 || pCi >= pOpts.length) pCi = 0;
-    if (!hLines.length || !String(pRaw.question || '').trim() || pOpts.length < 2) return null;
+    if (!hLines.length || !String(pRaw.question || '').trim() || pOpts.length < 2) {
+      return { deck: null, reason: 'الصفحة الأولى (المدخل العلمي والفرضية) غير مكتملة.' };
+    }
+    if (pOpts.some(function (op) { return _CHEAP_OPT_RE.test(_normBareCheck(op)) || _CHEAP_OPT_RE.test(op); })) {
+      return { deck: null, reason: 'تضمّنت خيارات الفرضية في الصفحة الأولى مشتّتاً سطحياً مرفوضاً.' };
+    }
     var hook = {
       type: 'hook',
-      title: String(hRaw.title || (unit && unit.title) || 'مدخل حدسي').trim(),
+      title: String(hRaw.title || (unit && unit.title) || 'المدخل العلمي والفرضية').trim(),
       lines: hLines,
       predict: {
         question: String(pRaw.question).trim(),
@@ -2192,24 +2220,38 @@
       revealExplanation: String(hRaw.revealExplanation || pRaw.revealExplanation || '').trim()
     };
 
-    /* 2) core */
+    /* 2) core: المتن والبرهان والحواشي المتدرّجة */
     var cRaw = src.core || {};
     var cSteps = (Array.isArray(cRaw.revealSteps) ? cRaw.revealSteps : (Array.isArray(cRaw.steps) ? cRaw.steps : []))
       .map(function (x) { return String(x || '').trim(); })
       .filter(Boolean)
       .slice(0, 4);
-    if (cSteps.length < 2 || !String(cRaw.summary || cRaw.idea || '').trim()) return null;
+    if (cSteps.length < 2 || !String(cRaw.summary || cRaw.idea || '').trim()) {
+      return { deck: null, reason: 'الصفحة الثانية (المتن والبرهان) تفتقر إلى الملخّص أو البنود المترابطة.' };
+    }
     var core = {
       type: 'core',
-      title: String(cRaw.title || 'الفكرة الجوهرية').trim(),
+      title: String(cRaw.title || 'المتن والبرهان').trim(),
       summary: String(cRaw.summary || cRaw.idea || '').trim(),
       formula: String(cRaw.formula || '').trim(),
       mermaid: String(cRaw.mermaid || '').trim(),
       revealSteps: cSteps
     };
 
-    /* 3) flawCheck (spot_the_flaw / what_if) with mandatory per-option whyWrong / whyRight */
+    /* 3) flawCheck: نقد الاستدلال واكتشاف الخطأ — بوابات منع التسطيح الصارمة */
     var fRaw = src.flawCheck || {};
+    var caseStmt = String(fRaw.caseStatement || '').trim();
+    var fQ = String(fRaw.question || '').trim();
+    if (!caseStmt || caseStmt.length < 25) {
+      return { deck: null, reason: 'تفتقر الصفحة الثالثة (نقد الاستدلال) إلى حقل caseStatement لا يقل طوله عن 25 حرفاً يعرض مقولة أو حلاً متماسكاً ظاهرياً.' };
+    }
+    if (!fQ) {
+      return { deck: null, reason: 'تفتقر الصفحة الثالثة إلى نص السؤال التحليلي.' };
+    }
+    if (_ROBOTIC_Q_RE.test(fQ) || _ROBOTIC_Q_RE.test(_normBareCheck(fQ)) || _ROBOTIC_Q_RE.test(caseStmt) || _ROBOTIC_Q_RE.test(_normBareCheck(caseStmt))) {
+      return { deck: null, reason: 'صياغة الصفحة الثالثة آلية أو تسميعية مرفوضة (تُمنع عبارات مثل «بناءً على نص الوحدة» أو «أي من العبارات التالية يعبر بدقة» أو «ما تعريف»).' };
+    }
+
     var fOptsIn = Array.isArray(fRaw.options) ? fRaw.options : [];
     var fOpts = [];
     for (var fi = 0; fi < Math.min(3, fOptsIn.length); fi++) {
@@ -2217,6 +2259,9 @@
       if (!fo || typeof fo !== 'object') continue;
       var txt = String(fo.text || '').trim();
       if (!txt) continue;
+      if (_CHEAP_OPT_RE.test(txt) || _CHEAP_OPT_RE.test(_normBareCheck(txt))) {
+        return { deck: null, reason: 'تضمّنت خيارات الصفحة الثالثة مشتّتاً مكشوفاً مرفوضاً (مثل «جميع ما سبق» أو «لا شيء مما سبق» أو «حصراً»).' };
+      }
       var isCor = Boolean(fo.isCorrect);
       fOpts.push({
         text: txt,
@@ -2226,24 +2271,29 @@
       });
     }
     var fCorrectCount = fOpts.filter(function (o) { return o.isCorrect; }).length;
-    if (!String(fRaw.question || '').trim() || fOpts.length !== 3 || fCorrectCount !== 1) return null;
+    if (fOpts.length !== 3 || fCorrectCount !== 1) {
+      return { deck: null, reason: 'يجب أن تحتوي الصفحة الثالثة على 3 خيارات بالضبط بينها خيار صحيح واحد فقط.' };
+    }
     var missingReason = fOpts.some(function (o) {
-      return o.isCorrect ? !o.whyRight : !o.whyWrong;
+      return o.isCorrect ? (!o.whyRight || o.whyRight.length < 8) : (!o.whyWrong || o.whyWrong.length < 8);
     });
-    if (missingReason) return null;
+    if (missingReason) {
+      return { deck: null, reason: 'يجب أن يحمل كل مشتّت في الصفحة الثالثة تعليلاً علمياً مخصّصاً (whyWrong) والخيار الصحيح تعليلاً (whyRight).' };
+    }
     var flawCheck = {
       type: 'flawCheck',
       kind: (fRaw.kind === 'what_if' ? 'what_if' : 'spot_the_flaw'),
-      title: fRaw.kind === 'what_if' ? 'ماذا لو تغيّر الشرط؟' : 'اكتشف الخطأ الدقيق',
-      question: String(fRaw.question).trim(),
+      title: fRaw.kind === 'what_if' ? 'اختبار تبدّل الشروط' : 'نقد الاستدلال واكتشاف الخطأ',
+      caseStatement: caseStmt,
+      question: fQ,
       options: fOpts
     };
 
-    /* 4) applied (verified via SafeMath for quantitative or verifyGroundedQuote for conceptual) */
+    /* 4) applied: مسألة أو حالة جامعية تطبيقية */
     var aRaw = src.applied || {};
     var mode = (aRaw.mode === 'quantitative' || (aRaw.expr && aRaw.values)) ? 'quantitative' : 'conceptual';
     var stmt = String(aRaw.statement || aRaw.problem || '').trim();
-    if (!stmt) return null;
+    if (!stmt) return { deck: null, reason: 'الصفحة الرابعة (الحالة التطبيقية) فارغة.' };
     var verifiedMath = false;
     var grounded = false;
     var computedAns = aRaw.answer != null ? aRaw.answer : null;
@@ -2275,12 +2325,15 @@
       .map(function (x) { return String((x && typeof x === 'object') ? (x.text || '') : (x || '')).trim(); })
       .filter(Boolean)
       .slice(0, 3);
+    if (aOpts.some(function (op) { return _CHEAP_OPT_RE.test(op) || _CHEAP_OPT_RE.test(_normBareCheck(op)); })) {
+      return { deck: null, reason: 'تضمّنت خيارات المسألة التطبيقية مشتّتاً سطحياً مرفوضاً.' };
+    }
     var aCi = Number(aRaw.correctIndex);
     if (!Number.isFinite(aCi) || aCi < 0 || aCi >= aOpts.length) aCi = 0;
 
     var applied = {
       type: 'applied',
-      title: mode === 'quantitative' ? 'تطبيق عملي محسوب' : 'تطبيق تحليلي من الوحدة',
+      title: mode === 'quantitative' ? 'مسألة جامعية تطبيقية' : 'حالة تحليلية من المقرر',
       mode: mode,
       statement: stmt,
       formula: String(aRaw.formula || '').trim(),
@@ -2301,13 +2354,13 @@
       grounded: grounded
     };
 
-    /* 5) defensePrompt */
+    /* 5) defensePrompt: المساءلة التحريرية */
     var dRaw = src.defensePrompt || {};
     var dPrompt = String(dRaw.prompt || '').trim();
-    if (!dPrompt) return null;
+    if (!dPrompt) return { deck: null, reason: 'الصفحة الخامسة (المساءلة التحريرية) فارغة.' };
     var defensePrompt = {
       type: 'defensePrompt',
-      title: 'ثبّت الفهم بكلماتك',
+      title: 'المساءلة التحريرية',
       prompt: dPrompt,
       rubric: (Array.isArray(dRaw.rubric) ? dRaw.rubric : [])
         .map(function (x) { return String(x || '').trim(); })
@@ -2316,24 +2369,31 @@
     };
 
     return {
-      hook: hook,
-      core: core,
-      flawCheck: flawCheck,
-      applied: applied,
-      defensePrompt: defensePrompt,
-      subject: String(subj || '').trim(),
-      unitId: String((unit && unit.id) || '')
+      deck: {
+        hook: hook,
+        core: core,
+        flawCheck: flawCheck,
+        applied: applied,
+        defensePrompt: defensePrompt,
+        subject: _cleanSubjectDisplay(subj),
+        unitId: String((unit && unit.id) || '')
+      },
+      reason: ''
     };
+  }
+
+  function _normalizeSlideDeck(raw, unit, subj) {
+    return _validateSlideDeck(raw, unit, subj).deck;
   }
 
   async function generateInteractiveLesson(data, subject, unit, opts) {
     opts = opts || {};
-    var subj = String(subject || (unit && unit.subject) || '').trim();
+    var subj = _cleanSubjectDisplay(subject || (unit && unit.subject) || '');
     if (!unit || !String(unit.text || '').trim()) {
       return {
         ok: false,
         offlineOrError: true,
-        message: 'لا يوجد نص مستخرج لهذه الوحدة بعد. أضف نص المحاضرة أولاً ثم أعد المحاولة.'
+        message: 'لا يوجد نص مستخرج لهذه المحاضرة بعد. أضف نص المحاضرة أولاً ثم أعد المحاولة.'
       };
     }
     if (!_isOnline()) {
@@ -2341,7 +2401,7 @@
         ok: false,
         offline: true,
         offlineOrError: true,
-        message: 'أنت غير متصل بالإنترنت — يتطلّب توليد حصة الشرائح التفاعلية اتصالاً حياً بمحرّك الذكاء.'
+        message: 'تعذّر الاتصال بالإنترنت؛ يتطلّب إعداد الصفحات الأكاديمية اتصالاً حياً بالخدمة.'
       };
     }
     if (!_getGeminiKey() && !_hasFallbackLlm()) {
@@ -2355,20 +2415,21 @@
 
     var ctx = assembleContextBundle(data, subj, unit, 'slides');
     var sysPrompt = [
-      'أنت أستاذ جامعي استثنائي تصمّم حصة سبورة تفاعلية من 5 شرائح مركّزة في مادة «' + subj + '» حصراً.',
-      'التزم بصرامة تامة بالحقائق الموجودة في نص الوحدة فقط دون هلوسة أو خلط مواد أو مقدمات إنشائية.',
-      'استخدم صيغ KaTeX صحيحة ($...$ أو $$...$$) مع مضاعفة الشرطة المائلة (\\\\frac، \\\\text) داخل JSON.',
-      'القواعد الإلزامية لكل شريحة:',
-      '1) hook: 2 إلى 3 أسطر حدسية قصيرة + سؤال توقّع predict من 2–3 خيارات قبل كشف القاعدة + revealExplanation.',
-      '2) core: summary موجز + formula (KaTeX إن وُجدت) + mermaid اختياري + revealSteps (3–4 نقاط قصيرة قابلة للكشف خطوة بخطوة).',
-      '3) flawCheck: ممنوع التسميع السطحي. نوعه spot_the_flaw أو what_if مع 3 خيارات بالضبط (خيار واحد فقط isCorrect:true). كل خيار خطأ يحمل whyWrong محدداً يشرح لماذا *هذا الخيار بالذات* خطأ، والخيار الصحيح يحمل whyRight واضحاً.',
-      '4) applied: تطبيق عملي واحد مرتبط مباشرة بنص الوحدة. للكمّي (mode:"quantitative"): expr حسابي قياسي بمتغيرات إنجليزية مع values وanswer مطابق للناتج وunits وsolutionSteps. للمفاهيمي (mode:"conceptual"): sourceQuote حرفي من نص الوحدة (6 كلمات متجاورة على الأقل) + options (3 خيارات) + correctIndex + explanation.',
-      '5) defensePrompt: سؤال دفاع قصير من سطرين يطلب شرحاً بأسلوب الطالب + rubric من 2–4 مفاهيم.',
+      'أنت أستاذ جامعي صارم ودقيق تحرّر فصلاً تعليمياً مكثّفاً من 5 صفحات أكاديمية في مادة «' + subj + '» حصراً.',
+      'الهوية واللغة (إلزامية بلا استثناء): عربية فصحى أكاديمية رصينة 100% كأسلوب المراجع الجامعية المحكّمة.',
+      'يُمنع منعاً باتاً: العامية، المديح السطحي («رائع»، «أحسنت يا بطل»)، المقدمات الترحيبية، والعبارات الآلية المفضوحة مثل: «بناءً على نص الوحدة»، «في هذه الوحدة»، «حسب النص المرفق»، «عزيزي الطالب»، «أي من العبارات التالية يعبر بدقة»، «ما تعريف».',
+      'التزم بصرامة تامة بالحقائق العلمية الواردة في المقرر دون هلوسة أو خلط مواد. استخدم صيغ KaTeX سليمة ($...$ أو $$...$$) بمضاعفة الشرطة المائلة (\\\\frac، \\\\text) داخل JSON.',
+      'مواصفات الصفحات الخمس:',
+      '1) hook (المدخل العلمي والفرضية): 3 إلى 4 أسطر محكمة تعرض إشكالية علمية تضع المفهوم في سياقه الجامعي، يتبعها سؤال فرضية/توقع علمي قصير يختبر الاستنتاج قبل عرض القانون + revealExplanation.',
+      '2) core (المتن والبرهان): صياغة علمية دقيقة في summary + formula (KaTeX إن وُجدت) + mermaid اختياري + 3 إلى 4 بنود مترابطة منطقياً في revealSteps تُكشف كحواشٍ متتابعة.',
+      '3) flawCheck (نقد الاستدلال واكتشاف الخطأ): إلزام وجود caseStatement (لا يقل عن 25 حرفاً) يعرض مقولة أو تعليلاً أو خطوة حلّ تبدو متماسكة ظاهرياً لكنها تحوي مغالطة علمية أو منهجية واحدة دقيقة كما يقع فيها طلاب الجامعة (خلط مفهومين متجاورين أو عكس علاقة سببية). السؤال يتطلب تحديد موضع المغالطة مع 3 خيارات بالضبط (خيار صحيح واحد فقط isCorrect:true). يُمنع استخدام «جميع ما سبق» أو «لا شيء مما سبق» أو «حصراً» كمشتّت رخيص. كل مشتّت يحمل whyWrong علمياً مخصّصاً يشرح خطأ ذلك الخيار تحديداً، والصحيح يحمل whyRight دقيقاً.',
+      '4) applied (مسألة/حالة جامعية تطبيقية): للكمّي (mode:"quantitative"): expr قياسي بمتغيرات إنجليزية مع values وanswer مطابق للناتج وunits وsolutionSteps مرقّمة. للتحليلي (mode:"conceptual"): sourceQuote حرفي من المتن (6 كلمات متجاورة على الأقل) + options (3 خيارات رصينة) + correctIndex + solutionSteps + explanation.',
+      '5) defensePrompt (المساءلة التحريرية): سؤال جامعي مباشر («علّل علمياً…» أو «ميّز بدقة بين…») + rubric من 2–4 معايير علمية ومصطلحية.',
       'أعد JSON صالحاً فقط بدون أي نص خارج JSON.'
     ].join('\n');
 
-    var schema = '{"hook":{"title":"","lines":["","",""],"predict":{"question":"","options":["",""],"correctIndex":0},"revealExplanation":""},"core":{"title":"","summary":"","formula":"","mermaid":"","revealSteps":["","",""]},"flawCheck":{"kind":"spot_the_flaw","question":"","options":[{"text":"","isCorrect":false,"whyWrong":"","whyRight":""},{"text":"","isCorrect":true,"whyWrong":"","whyRight":""},{"text":"","isCorrect":false,"whyWrong":"","whyRight":""}]},"applied":{"mode":"conceptual","statement":"","formula":"","expr":"","values":{},"answer":null,"units":"","options":["","",""],"correctIndex":0,"solutionSteps":[""],"explanation":"","sourceQuote":""},"defensePrompt":{"prompt":"","rubric":[""]}}';
-    var userMsg = JSON.stringify({
+    var schema = '{"hook":{"title":"","lines":["","",""],"predict":{"question":"","options":["",""],"correctIndex":0},"revealExplanation":""},"core":{"title":"","summary":"","formula":"","mermaid":"","revealSteps":["","",""]},"flawCheck":{"kind":"spot_the_flaw","caseStatement":"","question":"","options":[{"text":"","isCorrect":false,"whyWrong":"","whyRight":""},{"text":"","isCorrect":true,"whyWrong":"","whyRight":""},{"text":"","isCorrect":false,"whyWrong":"","whyRight":""}]},"applied":{"mode":"conceptual","statement":"","formula":"","expr":"","values":{},"answer":null,"units":"","options":["","",""],"correctIndex":0,"solutionSteps":[""],"explanation":"","sourceQuote":""},"defensePrompt":{"prompt":"","rubric":[""]}}';
+    var baseUserMsg = JSON.stringify({
       subject: subj,
       unitTitle: unit.title || '',
       unitType: ctx.unitType,
@@ -2376,45 +2437,54 @@
       formulas: ctx.formulas || [],
       keyTerms: ctx.keyTerms || [],
       recentWeakPoints: ctx.recentWeakPoints || [],
-      unitText: String(unit.text || '').slice(0, 4200)
+      materialText: String(unit.text || '').slice(0, 4200)
     }) + '\nأعد JSON بهذا الهيكل حرفياً:\n' + schema;
 
-    var res = await _callGeminiJson(sysPrompt, [{ text: userMsg }], 6144, { models: _getSlideGeminiModels() });
-    if (!res || !res.ok || !res.data) {
-      return {
-        ok: false,
-        offline: Boolean(res && res.offline),
-        noKey: Boolean(res && res.noKey),
-        offlineOrError: true,
-        message: (res && res.reason) || 'تعذّر توليد حصة الشرائح التفاعلية حالياً. تحقّق من الاتصال ثم أعد المحاولة.'
-      };
-    }
-
-    var deck = _normalizeSlideDeck(res.data, unit, subj);
-    if (!deck) {
-      return {
-        ok: false,
-        offlineOrError: true,
-        message: 'جاءت بنية الشرائح غير مكتملة من النموذج. اضغط «إعادة المحاولة» لتوليد نسخة أدق.'
-      };
+    var lastRejectReason = '';
+    var attempts = 2; /* محاولة أولى + إعادة تلقائية واحدة عند رفض بوابات الجودة */
+    for (var attempt = 0; attempt < attempts; attempt++) {
+      var userMsg = attempt === 0
+        ? baseUserMsg
+        : (baseUserMsg + '\n\nتنبيه تصحيح صارم (إعادة محاولة): رُفضت المسودة السابقة للسبب التالي: ' + lastRejectReason + '. أعد توليد JSON كاملاً ومصحّحاً مع الالتزام المطلق بالصرامة الجامعية وخلوّه من العبارات الآلية أو المشتّتات المكشوفة ووجود caseStatement محكم.');
+      var res = await _callGeminiJson(sysPrompt, [{ text: userMsg }], 6144, { models: _getSlideGeminiModels() });
+      if (!res || !res.ok || !res.data) {
+        return {
+          ok: false,
+          offline: Boolean(res && res.offline),
+          noKey: Boolean(res && res.noKey),
+          offlineOrError: true,
+          message: (res && res.reason) || 'تعذّر إعداد الصفحات الأكاديمية حالياً. تحقّق من الاتصال ثم أعد المحاولة.'
+        };
+      }
+      var check = _validateSlideDeck(res.data, unit, subj);
+      if (check.deck) {
+        return {
+          ok: true,
+          source: 'gemini',
+          model: String(res.model || ''),
+          latencyMs: Number(res.latencyMs) || 0,
+          trace: String(res.trace || ''),
+          retried: attempt > 0,
+          slides: check.deck
+        };
+      }
+      lastRejectReason = check.reason || 'لم تستوفِ الاستجابة معايير الصرامة الأكاديمية.';
     }
 
     return {
-      ok: true,
-      source: 'gemini',
-      model: String(res.model || ''),
-      latencyMs: Number(res.latencyMs) || 0,
-      trace: String(res.trace || ''),
-      slides: deck
+      ok: false,
+      offlineOrError: true,
+      validationRejected: true,
+      message: 'رُفضت مسودة النموذج بعد إعادة المحاولة التلقائية: ' + lastRejectReason
     };
   }
 
   async function askSlideTutor(subject, unit, currentSlide, userQuestion, opts) {
     opts = opts || {};
-    var subj = String(subject || (unit && unit.subject) || '').trim();
+    var subj = _cleanSubjectDisplay(subject || (unit && unit.subject) || '');
     var q = String(userQuestion || '').trim();
     if (!q) {
-      return { ok: false, offlineOrError: true, message: 'اكتب سؤالك أو اختر أحد الاختصارات السريعة أولاً.' };
+      return { ok: false, offlineOrError: true, message: 'اكتب استفسارك العلمي أو اختر أحد محاور الاستيضاح الأكاديمية أولاً.' };
     }
     if (!_isOnline()) {
       return {
@@ -2429,13 +2499,14 @@
         ok: false,
         noKey: true,
         offlineOrError: true,
-        message: 'أضف مفتاح Gemini في «حسابي» لتفعيل المقاطعة الحوارية.'
+        message: 'أضف مفتاح Gemini في «حسابي» لتفعيل هامش الأستاذ.'
       };
     }
 
     var sysPrompt = [
-      'أنت معلّم جامعي تجيب عن مقاطعة سياقية سريعة للطالب في مادة «' + subj + '».',
-      'أجب عن الشريحة الحالية فقط في 3 إلى 6 أسطر مركّزة وعميقة دون إعادة شرح الوحدة كلها.',
+      'أنت أستاذ جامعي صارم ودقيق تحرّر حاشية علمية (هامشاً أكاديمياً) مرتبطة بالصفحة الحالية فقط في مادة «' + subj + '».',
+      'التزم بالعربية الفصحى الأكاديمية الرصينة 100%. يُمنع استخدام العامية، المديح السطحي، أو عبارات «بناءً على نص الوحدة» و«عزيزي الطالب» و«في هذه الوحدة».',
+      'صُغ الإجابة في فقرة أو فقرتين مركزتين (3 إلى 6 أسطر) توثّق الدليل أو الفرق الدقيق دون إعادة سرد الفصل بأكمله.',
       'ادعم معادلات KaTeX ($...$ أو $$...$$) بمضاعفة الشرطة المائلة داخل JSON.',
       'أعد JSON صالحاً فقط: {"answer":"","formula":"","tip":""}'
     ].join('\n');
@@ -2443,8 +2514,8 @@
     var userMsg = JSON.stringify({
       subject: subj,
       unitTitle: (unit && unit.title) || '',
-      currentSlide: currentSlide || {},
-      studentQuestion: q
+      currentPage: currentSlide || {},
+      inquiry: q
     });
 
     var res = await _callGeminiJson(sysPrompt, [{ text: userMsg }], 1800, { models: _getSlideGeminiModels() });
@@ -2454,7 +2525,7 @@
         offline: Boolean(res && res.offline),
         noKey: Boolean(res && res.noKey),
         offlineOrError: true,
-        message: (res && res.reason) || 'تعذّر الحصول على ردّ فوري من المعلّم الآن.'
+        message: (res && res.reason) || 'تعذّر تحرير الحاشية العلمية حالياً.'
       };
     }
 
@@ -2467,6 +2538,8 @@
       source: 'gemini',
       model: String(res.model || ''),
       latencyMs: Number(res.latencyMs) || 0,
+      createdAt: Date.now(),
+      pageNumber: Number(opts.pageNumber) || 0,
       answer: ans,
       formula: String(res.data.formula || '').trim(),
       tip: String(res.data.tip || '').trim()
@@ -2479,7 +2552,9 @@
     TARGET_MIN_WORDS: TARGET_MIN_WORDS,
     TARGET_MAX_WORDS: TARGET_MAX_WORDS,
     getSlideGeminiModels: _getSlideGeminiModels,
+    cleanSubjectName: _cleanSubjectDisplay,
     normalizeSubject: _normalizeSubject,
+    validateSlideDeck: _validateSlideDeck,
     cleanArabicTerm: _cleanArabicTerm,
     sliceSubjectCurriculum: sliceSubjectCurriculum,
     getUnextractedLectures: getUnextractedLectures,
