@@ -1160,7 +1160,22 @@
     };
   }
 
-  async function _callGeminiJson(systemPrompt, userParts, maxTokens) {
+  function _getSlideGeminiModels() {
+    var list = [];
+    try {
+      if (typeof localStorage !== 'undefined') {
+        var u = String(localStorage.getItem('JMT_M_gemini') || '').trim();
+        if (u && /^gemini-/i.test(u) && !/gemini-2\.|gemini-1\.5-|flash-lite/i.test(u)) list.push(u);
+      }
+    } catch (e) {}
+    ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'].forEach(function (m) {
+      if (list.indexOf(m) === -1) list.push(m);
+    });
+    return list;
+  }
+
+  async function _callGeminiJson(systemPrompt, userParts, maxTokens, opts) {
+    opts = opts || {};
     if (!_isOnline()) {
       return { ok: false, offline: true, reason: 'لا يوجد اتصال بالإنترنت.' };
     }
@@ -1170,7 +1185,7 @@
     var _trace = [];
 
     if (apiKey) {
-      var models = _getGeminiModels();
+      var models = (Array.isArray(opts.models) && opts.models.length) ? opts.models : _getGeminiModels();
       var outTok = Math.max(Number(maxTokens) || 4096, 4096);
       for (var mi = 0; mi < models.length; mi++) {
         var model = models[mi];
@@ -2145,11 +2160,325 @@
     };
   }
 
+  /* ---------- 6. v116 مولّد سبورة الشرائح التفاعلية + المقاطعة السياقية ---------- */
+  function _normalizeSlideDeck(raw, unit, subj) {
+    if (!raw || typeof raw !== 'object') return null;
+    var src = (raw.slides && typeof raw.slides === 'object') ? raw.slides : raw;
+    var uText = String((unit && unit.text) || '');
+
+    /* 1) hook */
+    var hRaw = src.hook || {};
+    var hLines = (Array.isArray(hRaw.lines) ? hRaw.lines : [hRaw.text || hRaw.intuition || ''])
+      .map(function (x) { return String(x || '').trim(); })
+      .filter(Boolean)
+      .slice(0, 3);
+    var pRaw = hRaw.predict || {};
+    var pOpts = (Array.isArray(pRaw.options) ? pRaw.options : [])
+      .map(function (x) { return String((x && typeof x === 'object') ? (x.text || x.label || '') : (x || '')).trim(); })
+      .filter(Boolean)
+      .slice(0, 3);
+    var pCi = Number(pRaw.correctIndex);
+    if (!Number.isFinite(pCi) || pCi < 0 || pCi >= pOpts.length) pCi = 0;
+    if (!hLines.length || !String(pRaw.question || '').trim() || pOpts.length < 2) return null;
+    var hook = {
+      type: 'hook',
+      title: String(hRaw.title || (unit && unit.title) || 'مدخل حدسي').trim(),
+      lines: hLines,
+      predict: {
+        question: String(pRaw.question).trim(),
+        options: pOpts,
+        correctIndex: pCi
+      },
+      revealExplanation: String(hRaw.revealExplanation || pRaw.revealExplanation || '').trim()
+    };
+
+    /* 2) core */
+    var cRaw = src.core || {};
+    var cSteps = (Array.isArray(cRaw.revealSteps) ? cRaw.revealSteps : (Array.isArray(cRaw.steps) ? cRaw.steps : []))
+      .map(function (x) { return String(x || '').trim(); })
+      .filter(Boolean)
+      .slice(0, 4);
+    if (cSteps.length < 2 || !String(cRaw.summary || cRaw.idea || '').trim()) return null;
+    var core = {
+      type: 'core',
+      title: String(cRaw.title || 'الفكرة الجوهرية').trim(),
+      summary: String(cRaw.summary || cRaw.idea || '').trim(),
+      formula: String(cRaw.formula || '').trim(),
+      mermaid: String(cRaw.mermaid || '').trim(),
+      revealSteps: cSteps
+    };
+
+    /* 3) flawCheck (spot_the_flaw / what_if) with mandatory per-option whyWrong / whyRight */
+    var fRaw = src.flawCheck || {};
+    var fOptsIn = Array.isArray(fRaw.options) ? fRaw.options : [];
+    var fOpts = [];
+    for (var fi = 0; fi < Math.min(3, fOptsIn.length); fi++) {
+      var fo = fOptsIn[fi];
+      if (!fo || typeof fo !== 'object') continue;
+      var txt = String(fo.text || '').trim();
+      if (!txt) continue;
+      var isCor = Boolean(fo.isCorrect);
+      fOpts.push({
+        text: txt,
+        isCorrect: isCor,
+        whyWrong: String(fo.whyWrong || '').trim(),
+        whyRight: String(fo.whyRight || '').trim()
+      });
+    }
+    var fCorrectCount = fOpts.filter(function (o) { return o.isCorrect; }).length;
+    if (!String(fRaw.question || '').trim() || fOpts.length !== 3 || fCorrectCount !== 1) return null;
+    var missingReason = fOpts.some(function (o) {
+      return o.isCorrect ? !o.whyRight : !o.whyWrong;
+    });
+    if (missingReason) return null;
+    var flawCheck = {
+      type: 'flawCheck',
+      kind: (fRaw.kind === 'what_if' ? 'what_if' : 'spot_the_flaw'),
+      title: fRaw.kind === 'what_if' ? 'ماذا لو تغيّر الشرط؟' : 'اكتشف الخطأ الدقيق',
+      question: String(fRaw.question).trim(),
+      options: fOpts
+    };
+
+    /* 4) applied (verified via SafeMath for quantitative or verifyGroundedQuote for conceptual) */
+    var aRaw = src.applied || {};
+    var mode = (aRaw.mode === 'quantitative' || (aRaw.expr && aRaw.values)) ? 'quantitative' : 'conceptual';
+    var stmt = String(aRaw.statement || aRaw.problem || '').trim();
+    if (!stmt) return null;
+    var verifiedMath = false;
+    var grounded = false;
+    var computedAns = aRaw.answer != null ? aRaw.answer : null;
+    var expr = String(aRaw.expr || '').trim();
+    var quote = String(aRaw.sourceQuote || '').trim();
+
+    if (mode === 'quantitative' && expr && root.TeacherClinic && root.TeacherClinic.SafeMath && typeof root.TeacherClinic.SafeMath.eval === 'function') {
+      try {
+        var evRes = root.TeacherClinic.SafeMath.eval(expr, aRaw.values || {});
+        var numEv = (evRes && typeof evRes === 'object') ? Number(evRes.value) : Number(evRes);
+        if (Number.isFinite(numEv)) {
+          if (computedAns != null && Number.isFinite(Number(computedAns))) {
+            var tol = Math.max(0.05, Math.abs(numEv) * 0.03);
+            verifiedMath = Math.abs(numEv - Number(computedAns)) <= tol;
+          } else {
+            computedAns = Math.round(numEv * 1000) / 1000;
+            verifiedMath = true;
+          }
+        }
+      } catch (me) { verifiedMath = false; }
+    }
+    if (mode === 'conceptual' && quote && root.TeacherClinic && typeof root.TeacherClinic.verifyGroundedQuote === 'function') {
+      try {
+        var qv = root.TeacherClinic.verifyGroundedQuote(quote, uText);
+        grounded = Boolean(qv && qv.ok !== false && qv.grounded !== false && qv !== false);
+      } catch (qe) { grounded = false; }
+    }
+    var aOpts = (Array.isArray(aRaw.options) ? aRaw.options : [])
+      .map(function (x) { return String((x && typeof x === 'object') ? (x.text || '') : (x || '')).trim(); })
+      .filter(Boolean)
+      .slice(0, 3);
+    var aCi = Number(aRaw.correctIndex);
+    if (!Number.isFinite(aCi) || aCi < 0 || aCi >= aOpts.length) aCi = 0;
+
+    var applied = {
+      type: 'applied',
+      title: mode === 'quantitative' ? 'تطبيق عملي محسوب' : 'تطبيق تحليلي من الوحدة',
+      mode: mode,
+      statement: stmt,
+      formula: String(aRaw.formula || '').trim(),
+      expr: expr,
+      values: (aRaw.values && typeof aRaw.values === 'object') ? aRaw.values : {},
+      answer: computedAns,
+      units: String(aRaw.units || '').trim(),
+      tolerance: Number(aRaw.tolerance) || 0.03,
+      options: aOpts,
+      correctIndex: aCi,
+      solutionSteps: (Array.isArray(aRaw.solutionSteps) ? aRaw.solutionSteps : [])
+        .map(function (x) { return String(x || '').trim(); })
+        .filter(Boolean)
+        .slice(0, 4),
+      explanation: String(aRaw.explanation || '').trim(),
+      sourceQuote: quote,
+      verifiedMath: verifiedMath,
+      grounded: grounded
+    };
+
+    /* 5) defensePrompt */
+    var dRaw = src.defensePrompt || {};
+    var dPrompt = String(dRaw.prompt || '').trim();
+    if (!dPrompt) return null;
+    var defensePrompt = {
+      type: 'defensePrompt',
+      title: 'ثبّت الفهم بكلماتك',
+      prompt: dPrompt,
+      rubric: (Array.isArray(dRaw.rubric) ? dRaw.rubric : [])
+        .map(function (x) { return String(x || '').trim(); })
+        .filter(Boolean)
+        .slice(0, 4)
+    };
+
+    return {
+      hook: hook,
+      core: core,
+      flawCheck: flawCheck,
+      applied: applied,
+      defensePrompt: defensePrompt,
+      subject: String(subj || '').trim(),
+      unitId: String((unit && unit.id) || '')
+    };
+  }
+
+  async function generateInteractiveLesson(data, subject, unit, opts) {
+    opts = opts || {};
+    var subj = String(subject || (unit && unit.subject) || '').trim();
+    if (!unit || !String(unit.text || '').trim()) {
+      return {
+        ok: false,
+        offlineOrError: true,
+        message: 'لا يوجد نص مستخرج لهذه الوحدة بعد. أضف نص المحاضرة أولاً ثم أعد المحاولة.'
+      };
+    }
+    if (!_isOnline()) {
+      return {
+        ok: false,
+        offline: true,
+        offlineOrError: true,
+        message: 'أنت غير متصل بالإنترنت — يتطلّب توليد حصة الشرائح التفاعلية اتصالاً حياً بمحرّك الذكاء.'
+      };
+    }
+    if (!_getGeminiKey() && !_hasFallbackLlm()) {
+      return {
+        ok: false,
+        noKey: true,
+        offlineOrError: true,
+        message: 'مفتاح Gemini غير محفوظ بعد. افتح تبويب «حسابي» لإضافة المفتاح ثم أعد المحاولة.'
+      };
+    }
+
+    var ctx = assembleContextBundle(data, subj, unit, 'slides');
+    var sysPrompt = [
+      'أنت أستاذ جامعي استثنائي تصمّم حصة سبورة تفاعلية من 5 شرائح مركّزة في مادة «' + subj + '» حصراً.',
+      'التزم بصرامة تامة بالحقائق الموجودة في نص الوحدة فقط دون هلوسة أو خلط مواد أو مقدمات إنشائية.',
+      'استخدم صيغ KaTeX صحيحة ($...$ أو $$...$$) مع مضاعفة الشرطة المائلة (\\\\frac، \\\\text) داخل JSON.',
+      'القواعد الإلزامية لكل شريحة:',
+      '1) hook: 2 إلى 3 أسطر حدسية قصيرة + سؤال توقّع predict من 2–3 خيارات قبل كشف القاعدة + revealExplanation.',
+      '2) core: summary موجز + formula (KaTeX إن وُجدت) + mermaid اختياري + revealSteps (3–4 نقاط قصيرة قابلة للكشف خطوة بخطوة).',
+      '3) flawCheck: ممنوع التسميع السطحي. نوعه spot_the_flaw أو what_if مع 3 خيارات بالضبط (خيار واحد فقط isCorrect:true). كل خيار خطأ يحمل whyWrong محدداً يشرح لماذا *هذا الخيار بالذات* خطأ، والخيار الصحيح يحمل whyRight واضحاً.',
+      '4) applied: تطبيق عملي واحد مرتبط مباشرة بنص الوحدة. للكمّي (mode:"quantitative"): expr حسابي قياسي بمتغيرات إنجليزية مع values وanswer مطابق للناتج وunits وsolutionSteps. للمفاهيمي (mode:"conceptual"): sourceQuote حرفي من نص الوحدة (6 كلمات متجاورة على الأقل) + options (3 خيارات) + correctIndex + explanation.',
+      '5) defensePrompt: سؤال دفاع قصير من سطرين يطلب شرحاً بأسلوب الطالب + rubric من 2–4 مفاهيم.',
+      'أعد JSON صالحاً فقط بدون أي نص خارج JSON.'
+    ].join('\n');
+
+    var schema = '{"hook":{"title":"","lines":["","",""],"predict":{"question":"","options":["",""],"correctIndex":0},"revealExplanation":""},"core":{"title":"","summary":"","formula":"","mermaid":"","revealSteps":["","",""]},"flawCheck":{"kind":"spot_the_flaw","question":"","options":[{"text":"","isCorrect":false,"whyWrong":"","whyRight":""},{"text":"","isCorrect":true,"whyWrong":"","whyRight":""},{"text":"","isCorrect":false,"whyWrong":"","whyRight":""}]},"applied":{"mode":"conceptual","statement":"","formula":"","expr":"","values":{},"answer":null,"units":"","options":["","",""],"correctIndex":0,"solutionSteps":[""],"explanation":"","sourceQuote":""},"defensePrompt":{"prompt":"","rubric":[""]}}';
+    var userMsg = JSON.stringify({
+      subject: subj,
+      unitTitle: unit.title || '',
+      unitType: ctx.unitType,
+      examMode: ctx.examMode,
+      formulas: ctx.formulas || [],
+      keyTerms: ctx.keyTerms || [],
+      recentWeakPoints: ctx.recentWeakPoints || [],
+      unitText: String(unit.text || '').slice(0, 4200)
+    }) + '\nأعد JSON بهذا الهيكل حرفياً:\n' + schema;
+
+    var res = await _callGeminiJson(sysPrompt, [{ text: userMsg }], 6144, { models: _getSlideGeminiModels() });
+    if (!res || !res.ok || !res.data) {
+      return {
+        ok: false,
+        offline: Boolean(res && res.offline),
+        noKey: Boolean(res && res.noKey),
+        offlineOrError: true,
+        message: (res && res.reason) || 'تعذّر توليد حصة الشرائح التفاعلية حالياً. تحقّق من الاتصال ثم أعد المحاولة.'
+      };
+    }
+
+    var deck = _normalizeSlideDeck(res.data, unit, subj);
+    if (!deck) {
+      return {
+        ok: false,
+        offlineOrError: true,
+        message: 'جاءت بنية الشرائح غير مكتملة من النموذج. اضغط «إعادة المحاولة» لتوليد نسخة أدق.'
+      };
+    }
+
+    return {
+      ok: true,
+      source: 'gemini',
+      model: String(res.model || ''),
+      latencyMs: Number(res.latencyMs) || 0,
+      trace: String(res.trace || ''),
+      slides: deck
+    };
+  }
+
+  async function askSlideTutor(subject, unit, currentSlide, userQuestion, opts) {
+    opts = opts || {};
+    var subj = String(subject || (unit && unit.subject) || '').trim();
+    var q = String(userQuestion || '').trim();
+    if (!q) {
+      return { ok: false, offlineOrError: true, message: 'اكتب سؤالك أو اختر أحد الاختصارات السريعة أولاً.' };
+    }
+    if (!_isOnline()) {
+      return {
+        ok: false,
+        offline: true,
+        offlineOrError: true,
+        message: 'لا يوجد اتصال بالإنترنت حالياً — أعد المحاولة عند عودة الشبكة.'
+      };
+    }
+    if (!_getGeminiKey() && !_hasFallbackLlm()) {
+      return {
+        ok: false,
+        noKey: true,
+        offlineOrError: true,
+        message: 'أضف مفتاح Gemini في «حسابي» لتفعيل المقاطعة الحوارية.'
+      };
+    }
+
+    var sysPrompt = [
+      'أنت معلّم جامعي تجيب عن مقاطعة سياقية سريعة للطالب في مادة «' + subj + '».',
+      'أجب عن الشريحة الحالية فقط في 3 إلى 6 أسطر مركّزة وعميقة دون إعادة شرح الوحدة كلها.',
+      'ادعم معادلات KaTeX ($...$ أو $$...$$) بمضاعفة الشرطة المائلة داخل JSON.',
+      'أعد JSON صالحاً فقط: {"answer":"","formula":"","tip":""}'
+    ].join('\n');
+
+    var userMsg = JSON.stringify({
+      subject: subj,
+      unitTitle: (unit && unit.title) || '',
+      currentSlide: currentSlide || {},
+      studentQuestion: q
+    });
+
+    var res = await _callGeminiJson(sysPrompt, [{ text: userMsg }], 1800, { models: _getSlideGeminiModels() });
+    if (!res || !res.ok || !res.data) {
+      return {
+        ok: false,
+        offline: Boolean(res && res.offline),
+        noKey: Boolean(res && res.noKey),
+        offlineOrError: true,
+        message: (res && res.reason) || 'تعذّر الحصول على ردّ فوري من المعلّم الآن.'
+      };
+    }
+
+    var ans = String(res.data.answer || res.data.directAnswer || '').trim();
+    if (!ans) {
+      return { ok: false, offlineOrError: true, message: 'وصل ردّ فارغ من النموذج. أعد المحاولة.' };
+    }
+    return {
+      ok: true,
+      source: 'gemini',
+      model: String(res.model || ''),
+      latencyMs: Number(res.latencyMs) || 0,
+      answer: ans,
+      formula: String(res.data.formula || '').trim(),
+      tip: String(res.data.tip || '').trim()
+    };
+  }
+
   var api = {
     GEMINI_MODEL: GEMINI_MODEL,
     STAGES: STAGES,
     TARGET_MIN_WORDS: TARGET_MIN_WORDS,
     TARGET_MAX_WORDS: TARGET_MAX_WORDS,
+    getSlideGeminiModels: _getSlideGeminiModels,
     normalizeSubject: _normalizeSubject,
     cleanArabicTerm: _cleanArabicTerm,
     sliceSubjectCurriculum: sliceSubjectCurriculum,
@@ -2173,6 +2502,8 @@
     safeParseJson: safeParseJson,
     callJson: _callGeminiJson,
     requestStagePayload: requestStagePayload,
+    generateInteractiveLesson: generateInteractiveLesson,
+    askSlideTutor: askSlideTutor,
     askTeacherLive: askTeacherLive,
     evaluateTextDefense: evaluateTextDefense,
     evaluateTextDefenseLocal: evaluateTextDefenseLocal,

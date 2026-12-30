@@ -464,7 +464,7 @@ assert(syncSrc.includes('stats.attendance') && syncSrc.includes('stats.studyLog'
 assert(!viewsCss.includes('#4c1d95') && !viewsCss.includes('#7c3aed'), 'Legacy purple-on-dark gradient detected in views.css');
 
 // Check sw.js version bump and precache
-assert(sw.includes("CACHE_NAME = 'jami3ati-v115'") && sw.includes('./css/fx.css') && sw.includes('./css/theme-royal.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js') && sw.includes('./js/services/cognitive-engine.js') && sw.includes('./js/services/autopilot-os.js') && sw.includes('./js/services/mentor-ai.js') && sw.includes('./js/tools/stress-arena.js') && sw.includes('./js/tools/study-runner.js'), 'SW v92 bump or precache missing');
+assert(sw.includes("CACHE_NAME = 'jami3ati-v116'") && sw.includes('./css/fx.css') && sw.includes('./css/theme-royal.css') && sw.includes('./js/tools/attendance.js') && sw.includes('./js/services/pdf-pro.js') && sw.includes('./js/core/ui-art.js') && sw.includes('./js/core/ui-icons.js') && sw.includes('./js/tools/book-studio.js') && sw.includes('./js/services/cognitive-engine.js') && sw.includes('./js/services/autopilot-os.js') && sw.includes('./js/services/mentor-ai.js') && sw.includes('./js/tools/stress-arena.js') && sw.includes('./js/tools/study-runner.js'), 'SW v92 bump or precache missing');
 const attSrc = fs.readFileSync(path.join(root, 'js/tools/attendance.js'), 'utf8');
 assert(attSrc.includes("window.jmtKeep = 1") && attSrc.includes("go('lec')") && !attSrc.includes("go('lectures')"), 'openSubjectScheduleTab must use jmtKeep=1 and go(\'lec\')');
 assert(!attSrc.includes("TAB === 'lectures'"), '_schRefresh must check TAB === \'lec\'');
@@ -952,7 +952,7 @@ assert(sw.includes('./js/services/book-ai.js') && sw.includes('./js/services/boo
   assert(fs.readFileSync(path.join(root, 'js/views/chats.js'), 'utf8').includes('fxSpin'), 'chats.js missing circular AI indicator');
   const setSrcV78 = fs.readFileSync(path.join(root, 'js/views/settings.js'), 'utf8');
   assert(!setSrcV78.includes('renderVoiceSettingsCard') && setSrcV78.includes("ldShow('المزامنة السحابية'"), 'settings.js must keep sync loader and stay free of dead voice settings');
-  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v115'"), 'config.js APP_VERSION parity mismatch');
+  assert(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v116'"), 'config.js APP_VERSION parity mismatch');
 }
 
 // 4y. v79 Book Reader Deep Overhaul unit checks
@@ -1668,7 +1668,7 @@ await (async () => {
   const missingPrecache = localScripts.concat(['./js/workers/os-worker.js']).filter((s) => !sw.includes(`'${s}'`) && !sw.includes(`"${s}"`));
   chkB4(missingPrecache.length === 0, `SW missing precached scripts: ${missingPrecache.join(', ')}`);
   chkB4(OSKernel.APP_PROTOCOL_VERSION === OSWorker.APP_PROTOCOL_VERSION && OSKernel.APP_PROTOCOL_VERSION === 1, 'Protocol version mismatch between kernel & worker');
-  chkB4(sw.includes("CACHE_NAME = 'jami3ati-v115'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v115'"), 'v92 / jami3ati-v115 version mismatch');
+  chkB4(sw.includes("CACHE_NAME = 'jami3ati-v116'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v116'"), 'v92 / jami3ati-v115 version mismatch');
   chkB4(html.indexOf('./js/services/autopilot-os.js') < html.indexOf('./js/services/mentor-ai.js') && html.indexOf('./js/services/llm.js') < html.indexOf('./js/services/mentor-ai.js'), 'mentor-ai.js load order invalid');
 
   console.log(`PASS 5f: V10 Batch-4 Mentor AI, Timed Exam & Final Parity Suite (${passedB4}/${passedB4} assertions passed, 0 failed)`);
@@ -1757,7 +1757,7 @@ await (async () => {
   chkB5(html.includes('./js/tools/study-runner.js') && sw.includes('./js/tools/study-runner.js'), 'study-runner.js missing from index.html or sw.js');
   chkB5(html.indexOf('./js/tools/study-runner.js') < html.indexOf('./js/views/home.js'), 'study-runner.js must load before home.js');
   chkB5(fs.readFileSync(path.join(root, 'js/app.js'), 'utf8').includes('jmt-sw-banner') && fs.readFileSync(path.join(root, 'js/app.js'), 'utf8').includes('تحديث متاح الآن'), 'app.js missing visible SW update banner');
-  chkB5(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v115'") && sw.includes("CACHE_NAME = 'jami3ati-v115'"), 'v92 / jami3ati-v115 parity mismatch');
+  chkB5(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v116'") && sw.includes("CACHE_NAME = 'jami3ati-v116'"), 'v92 / jami3ati-v115 parity mismatch');
 
   console.log(`PASS 5g: V10 Batch-5 Tactile HUD & StudyRunner Suite (${passedB5}/${passedB5} assertions passed, 0 failed)`);
 }
@@ -1832,7 +1832,7 @@ await (async () => {
   chkB6(fxAll.includes('.jmt-paper-sheet') && fxAll.includes('#FAF8F3') && fxAll.includes('.jmt-paper-night') && fxAll.includes('.jmt-cs-scroll'), 'Missing Academic Paper Sheet CSS tokens');
   chkB6(!homeAll.includes('home-col-side') && !homeAll.includes('هدف اليوم · المستوى') && homeAll.includes('renderTeacherStage'), 'home.js must drop legacy cards & delegate to renderTeacherStage');
   chkB6(mentorAll.includes('jmt-paper-opt') && arenaAll.includes('jmt-paper-opt') && srAll.includes('jmt-paper-opt'), 'Paper MCQ UI missing from mentor/arena/study-runner');
-  chkB6(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v115'") && sw.includes("CACHE_NAME = 'jami3ati-v115'"), 'v92 / jami3ati-v115 parity mismatch');
+  chkB6(fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v116'") && sw.includes("CACHE_NAME = 'jami3ati-v116'"), 'v92 / jami3ati-v115 parity mismatch');
 
   // Banned UI word guard
   const bannedB6 = ['غرفة حرب', 'إنقاذ', 'طوارئ', 'كاسر تسويف', 'توأم معرفي', 'باريتو', 'قيادة ذاتية', 'أستاذك', 'استنساخ عقل', 'بصمة الدكتور', 'مبارزة'];
@@ -1898,7 +1898,7 @@ await (async () => {
   const rtrSrc = fs.readFileSync(path.join(root, 'js/core/router.js'), 'utf8');
   chk89(rtrSrc.includes('NAV_OS_ICONS') && rtrSrc.includes('brand-logo') && rtrSrc.includes('nav-subjects') && rtrSrc.includes('nav-library') && rtrSrc.includes('nav-profile'), 'router.js missing 3D nav icons');
 
-  chk89(sw.includes("CACHE_NAME = 'jami3ati-v115'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v115'"), 'v92 parity mismatch');
+  chk89(sw.includes("CACHE_NAME = 'jami3ati-v116'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v116'"), 'v92 parity mismatch');
 
   console.log(`PASS 5i: Neutral Graphite & Warm Amber Theme + 44 3D Icons Parity Suite (${passedV89}/${passedV89} assertions passed, 0 failed)`);
 }
@@ -1927,7 +1927,7 @@ await (async () => {
   // (4) SW Split-Brain Cache eliminated (atomic CACHE_NAME-scoped lookups only, zero global caches.match)
   chk90(!/\bcaches\.match\s*\(/.test(sw), 'sw.js must not use unscoped global caches.match()');
   chk90(sw.includes('ASSET_PATH_SET') && sw.includes('caches.open(CACHE_NAME)') && sw.includes('!isPrecached'), 'sw.js must enforce atomic CACHE_NAME-scoped reads without mixing versions');
-  chk90(sw.includes("CACHE_NAME = 'jami3ati-v115'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v115'"), 'APP_VERSION / CACHE_NAME parity mismatch');
+  chk90(sw.includes("CACHE_NAME = 'jami3ati-v116'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v116'"), 'APP_VERSION / CACHE_NAME parity mismatch');
 
   console.log(`PASS 5j: V90 Bottom Floor Shield, Clean Hero, Update Banner & Atomic SW Suite (${passedV90}/${passedV90} assertions passed, 0 failed)`);
 }
@@ -1940,7 +1940,7 @@ await (async () => {
   chk91(royalV91.includes('object-fit: contain !important'), 'Missing object-fit: contain !important on .os-ico');
   chk91(royalV91.includes('drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55))'), 'Missing luxury 3D drop-shadow on .os-ico');
   chk91(royalV91.includes('width: 30px !important;') && royalV91.includes('width: 44px !important;') && royalV91.includes('width: 54px !important;'), 'Missing balanced v91 3D icon sizing for nav/portals/hero');
-  chk91(sw.includes("CACHE_NAME = 'jami3ati-v115'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v115'"), 'APP_VERSION / CACHE_NAME parity mismatch');
+  chk91(sw.includes("CACHE_NAME = 'jami3ati-v116'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v116'"), 'APP_VERSION / CACHE_NAME parity mismatch');
   console.log(`PASS 5k: V91 Luxury 3D Icons Tuning & Cache Refresh Suite (${passedV91}/${passedV91} assertions passed, 0 failed)`);
 }
 
@@ -2040,7 +2040,7 @@ await (async () => {
   chk92(tabsBlock.includes('المعلّم') && tabsBlock.includes('موادي') && tabsBlock.includes('المكتبة') && tabsBlock.includes('حسابي') && !tabsBlock.includes('الأدوات') && !tabsBlock.includes('المساعد'), 'Bottom nav TABS must contain ONLY 4 spaces');
   chk92(layV92.includes('repeat(4, minmax(0, 1fr))'), 'Bottom nav CSS grid must be 4 equal columns');
   chk92(sw.includes('./js/services/teacher-brain.js') && sw.includes('./js/views/teacher-stage.js') && html.includes('./js/services/teacher-brain.js') && html.includes('./js/views/teacher-stage.js'), 'teacher-brain.js & teacher-stage.js missing from index.html or sw.js');
-  chk92(sw.includes("CACHE_NAME = 'jami3ati-v115'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v115'"), 'APP_VERSION / CACHE_NAME parity mismatch');
+  chk92(sw.includes("CACHE_NAME = 'jami3ati-v116'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v116'"), 'APP_VERSION / CACHE_NAME parity mismatch');
 
   console.log(`PASS 5l: V92 TeacherBrain, Offline KaTeX/Mermaid, 4-Tab Nav & TeacherStage Suite (${passedV92}/${passedV92} assertions passed, 0 failed)`);
 }
@@ -2452,7 +2452,7 @@ await (async () => {
 
   // (5) Final v102 version parity across config.js & sw.js
   const cfgSrc102 = fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8');
-  chk102(sw.includes("CACHE_NAME = 'jami3ati-v115'") && cfgSrc102.includes("APP_VERSION = 'v115'"), 'v102 / jami3ati-v115 version parity mismatch');
+  chk102(sw.includes("CACHE_NAME = 'jami3ati-v116'") && cfgSrc102.includes("APP_VERSION = 'v116'"), 'v102 / jami3ati-v115 version parity mismatch');
 
   console.log(`PASS 5m: V98–V102 Hardening Parity Suite (Sectors 1–5) (${passedV102}/${passedV102} assertions passed, 0 failed)`);
 }
@@ -2525,9 +2525,213 @@ await (async () => {
   // (8) Wiring parity: lecForm prefillSubj, fsrs5.js in index/sw, v115 parity
   chk115(fs.readFileSync(path.join(root, 'js/views/lectures.js'), 'utf8').includes('function lecForm(keep, prefillSubj)'), 'lectures.js lecForm must accept prefillSubj');
   chk115(html.includes('./js/core/fsrs5.js') && html.indexOf('./js/core/fsrs5.js') < html.indexOf('./js/services/teacher-brain.js') && sw.includes('./js/core/fsrs5.js'), 'fsrs5.js missing from index.html/sw.js');
-  chk115(sw.includes("CACHE_NAME = 'jami3ati-v115'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v115'"), 'v115 / jami3ati-v115 parity mismatch');
+  chk115(sw.includes("CACHE_NAME = 'jami3ati-v116'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v116'"), 'v115 / jami3ati-v115 parity mismatch');
 
   console.log(`PASS 5n: V115 FSRS-5, Display Math, Pre-Parse LaTeX JSON & Audit-Fixes Suite (${passedV115}/${passedV115} assertions passed, 0 failed)`);
 }
 
-console.log('PASS 4: All runtime regression, v57–v115, V10 Batch-1..6 + V89–V115 Hardening & Chaos/Fuzz tests OK!');
+// 5o. V116 TeacherStage v2 Interactive Slide Whiteboard & Tutor Dock Suite
+{
+  let passedV116 = 0;
+  const chk116 = (cond, msg) => { assert(cond, msg); passedV116++; };
+  const tbSrc116 = fs.readFileSync(path.join(root, 'js/services/teacher-brain.js'), 'utf8');
+  const tcSrc116 = fs.readFileSync(path.join(root, 'js/services/teacher-clinic.js'), 'utf8');
+  const fsrs5Src116 = fs.readFileSync(path.join(root, 'js/core/fsrs5.js'), 'utf8');
+  const tsSrc116 = fs.readFileSync(path.join(root, 'js/views/teacher-stage.js'), 'utf8');
+  const royalSrc116 = fs.readFileSync(path.join(root, 'css/theme-royal.css'), 'utf8');
+
+  const makeMockEnv = (opts = {}) => {
+    const store = Object.assign({ JMT_K_gemini: 'test-key-v116' }, opts.storage || {});
+    const captured = [];
+    const sandbox = {
+      console,
+      Date,
+      Math,
+      JSON,
+      Object,
+      Array,
+      String,
+      Number,
+      Boolean,
+      RegExp,
+      Error,
+      Promise,
+      setTimeout,
+      clearTimeout,
+      AbortController,
+      encodeURIComponent,
+      decodeURIComponent,
+      isFinite,
+      isNaN,
+      parseInt,
+      parseFloat,
+      navigator: { onLine: opts.online !== false },
+      localStorage: {
+        getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: (k) => { delete store[k]; }
+      },
+      fetch: async (url, init) => {
+        captured.push({ url: String(url), body: init && init.body ? String(init.body) : '' });
+        if (typeof opts.fetchHandler === 'function') return opts.fetchHandler(url, init, captured.length - 1);
+        return { ok: false, status: 500, text: async () => 'SERVER_ERR' };
+      }
+    };
+    sandbox.window = sandbox;
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(fsrs5Src116, sandbox);
+    vm.runInContext(tcSrc116, sandbox);
+    vm.runInContext(tbSrc116, sandbox);
+    return { TB: sandbox.TeacherBrain, TC: sandbox.TeacherClinic, captured };
+  };
+
+  const sampleUnit = {
+    id: 'u-phys-1',
+    subject: 'الفيزياء',
+    title: 'قانون نيوتن الثاني',
+    text: 'ينص قانون نيوتن الثاني على أن محصلة القوى المؤثرة على جسم تساوي حاصل ضرب كتلته في تسارعه. تزداد عجلة الجسم طردياً مع القوة المؤثرة وعكسياً مع كتلته عند ثبات القوة.'
+  };
+  const validDeckQuant = {
+    hook: {
+      title: 'لماذا يتسارع الكرسي الفارغ أسرع؟',
+      lines: ['ادفع كرسياً فارغاً ثم ادفع صندوقاً ثقيلاً بالقوة نفسها.', 'ستلاحظ فوراً فرق التسارع رغم تساوي الدفع.'],
+      predict: { question: 'ما الذي سيحدث لو ضاعفنا الكتلة؟', options: ['ينخفض التسارع للنصف', 'يتضاعف التسارع'], correctIndex: 0 },
+      revealExplanation: 'لأن التسارع يتناسب عكسياً مع الكتلة عند ثبات القوة.'
+    },
+    core: {
+      title: 'القانون الأساسي للحركة',
+      summary: 'القوة المحصلة هي حاصل ضرب الكتلة في التسارع.',
+      formula: '$$F = m \\cdot a$$',
+      mermaid: '',
+      revealSteps: ['حدّد القوة المحصلة بالنيوتن.', 'اقسم القوة على الكتلة لإيجاد التسارع.', 'راقب اتجاه التسارع المطابق للقوة.']
+    },
+    flawCheck: {
+      kind: 'spot_the_flaw',
+      question: 'أي عبارة تحتوي على خطأ فيزياء دقيق؟',
+      options: [
+        { text: 'تتناسب القوة طردياً مع التسارع عند ثبات الكتلة.', isCorrect: false, whyWrong: 'هذه العبارة صحيحة علمياً، إذ إن القوة والتسارع يزيدان معاً عند ثبات m.', whyRight: '' },
+        { text: 'مضاعفة الكتلة مع ثبات القوة تضاعف التسارع.', isCorrect: true, whyWrong: '', whyRight: 'هذا هو الخطأ المطلوب اكتشافه لأن التسارع يتناسب عكسياً مع الكتلة فيقلّ للنصف.' },
+        { text: 'وحدة القوة هي النيوتن وتكافئ kg·m/s².', isCorrect: false, whyWrong: 'الوحدة صحيحة وتُشتق مباشرة من ضرب الكتلة بالتسارع.', whyRight: '' }
+      ]
+    },
+    applied: {
+      mode: 'quantitative',
+      statement: 'جسم كتلته 4 كغ يتسارع بمقدار 3 م/ث². احسب القوة المحصلة.',
+      formula: '$$\\frac{F}{m} = a \\Rightarrow F = m \\cdot a$$',
+      expr: 'm * a',
+      values: { m: 4, a: 3 },
+      answer: 12,
+      units: 'N',
+      options: [],
+      solutionSteps: ['اكتب القانون F = m · a', 'عوّض 4 × 3 = 12 نيوتن'],
+      explanation: 'النتيجة 12 نيوتن لأن القوة حاصل ضرب الكتلة في التسارع.',
+      sourceQuote: ''
+    },
+    defensePrompt: {
+      prompt: 'اشرح لماذا يصعب إيقاف شاحنة ثقيلة مقارنة بدراجة رغم تساوي سرعتيهما.',
+      rubric: ['الكتلة', 'التسارع', 'القوة المحصلة']
+    }
+  };
+  const validDeckConcept = Object.assign({}, validDeckQuant, {
+    applied: {
+      mode: 'conceptual',
+      statement: 'اختر التفسير المطابق لنص قانون نيوتن الثاني.',
+      formula: '',
+      expr: '',
+      values: {},
+      answer: null,
+      units: '',
+      options: ['يزداد التسارع طردياً مع القوة المحصلة.', 'لا تؤثر الكتلة في التسارع.', 'يتوقف الجسم بمجرد زيادة القوة.'],
+      correctIndex: 0,
+      solutionSteps: ['راجع العلاقة بين القوة والكتلة والتسارع.'],
+      explanation: 'النص يثبت التناسب الطردي مع القوة والعكسي مع الكتلة.',
+      sourceQuote: 'تزداد عجلة الجسم طردياً مع القوة المؤثرة وعكسياً مع كتلته'
+    }
+  });
+
+  // (1) Smartest-first model ordering (flash-lite never leads even if stored in JMT_M_gemini)
+  const envOrder = makeMockEnv({ storage: { JMT_M_gemini: 'gemini-3.5-flash-lite' } });
+  const slideModels = envOrder.TB.getSlideGeminiModels();
+  chk116(Array.isArray(slideModels) && slideModels.indexOf('gemini-3.8-flash') >= 0 && slideModels.indexOf('gemini-3.6-flash') >= 0 && slideModels.indexOf('gemini-3.5-flash-lite') > slideModels.indexOf('gemini-3.6-flash'), `Slide models misordered: ${JSON.stringify(slideModels)}`);
+
+  // (2) Valid quantitative deck + LaTeX preservation + tailored whyWrong/whyRight + SafeMath verification
+  const envQuant = makeMockEnv({
+    fetchHandler: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(validDeckQuant) }] } }] }),
+      text: async () => JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(validDeckQuant) }] } }] })
+    })
+  });
+  const qRes = await envQuant.TB.generateInteractiveLesson({ subjects: [] }, 'الفيزياء', sampleUnit);
+  chk116(qRes.ok === true && qRes.source === 'gemini' && qRes.slides && qRes.slides.hook && qRes.slides.core && qRes.slides.flawCheck && qRes.slides.applied && qRes.slides.defensePrompt, `generateInteractiveLesson quant failed: ${JSON.stringify(qRes)}`);
+  chk116(qRes.slides.applied.verifiedMath === true && qRes.slides.applied.answer === 12, `SafeMath must verify quant applied: ${JSON.stringify(qRes.slides.applied)}`);
+  chk116(qRes.slides.applied.formula.includes('\\frac{F}{m}') && !/[\x08\x09\x0c]/.test(qRes.slides.applied.formula), `LaTeX corrupted in applied.formula: ${JSON.stringify(qRes.slides.applied.formula)}`);
+  chk116(qRes.slides.flawCheck.options.length === 3 && qRes.slides.flawCheck.options.every((o) => o.isCorrect ? Boolean(o.whyRight) : Boolean(o.whyWrong)), 'flawCheck options must carry tailored whyWrong/whyRight');
+  chk116(envQuant.captured.length > 0 && envQuant.captured[0].url.includes('gemini-3.8-flash'), `First slide call must hit smartest model, got: ${envQuant.captured[0] && envQuant.captured[0].url}`);
+
+  // (3) Valid conceptual deck + verifyGroundedQuote
+  const envConc = makeMockEnv({
+    fetchHandler: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(validDeckConcept) }] } }] }),
+      text: async () => JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(validDeckConcept) }] } }] })
+    })
+  });
+  const cRes = await envConc.TB.generateInteractiveLesson({ subjects: [] }, 'الفيزياء', sampleUnit);
+  chk116(cRes.ok === true && cRes.slides.applied.grounded === true, `Conceptual applied quote must verify grounded: ${JSON.stringify(cRes.slides.applied)}`);
+
+  // (4) Reject malformed flawCheck missing whyWrong on a distractor (zero naive fallback)
+  const badDeck = JSON.parse(JSON.stringify(validDeckQuant));
+  badDeck.flawCheck.options[0].whyWrong = '';
+  const envBad = makeMockEnv({
+    fetchHandler: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(badDeck) }] } }] }),
+      text: async () => JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(badDeck) }] } }] })
+    })
+  });
+  const bRes = await envBad.TB.generateInteractiveLesson({ subjects: [] }, 'الفيزياء', sampleUnit);
+  chk116(bRes.ok === false && bRes.offlineOrError === true && !bRes.slides, `Malformed flawCheck must be rejected without fallback: ${JSON.stringify(bRes)}`);
+
+  // (5) askSlideTutor strictly uses currentSlide context and returns KaTeX
+  const envTutor = makeMockEnv({
+    fetchHandler: async () => {
+      const reply = { answer: 'ببساطة: القوة تدفع الكتلة فتُكسبها تسارعاً متناسباً.', formula: '$$a = \\frac{F}{m}$$', tip: 'تذكّر: كتلة أكبر تعني تسارعاً أقل.' };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(reply) }] } }] }),
+        text: async () => JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(reply) }] } }] })
+      };
+    }
+  });
+  const tRes = await envTutor.TB.askSlideTutor('الفيزياء', sampleUnit, qRes.slides.core, 'بسّطها أكثر');
+  chk116(tRes.ok === true && tRes.answer.includes('القوة') && tRes.formula.includes('\\frac{F}{m}') && !envTutor.captured[0].body.includes('ينص قانون نيوتن الثاني على أن محصلة القوى المؤثرة على جسم تساوي'), `askSlideTutor failed or leaked full unit text: ${JSON.stringify(tRes)}`);
+
+  // (6) Offline & API error honesty (ZERO naive local fallback questions)
+  const envOff = makeMockEnv({ online: false });
+  const offSlide = await envOff.TB.generateInteractiveLesson({ subjects: [] }, 'الفيزياء', sampleUnit);
+  const offTutor = await envOff.TB.askSlideTutor('الفيزياء', sampleUnit, qRes.slides.core, 'ليش هيك؟');
+  chk116(offSlide.ok === false && offSlide.offlineOrError === true && !offSlide.slides, 'Offline generateInteractiveLesson must fail honestly');
+  chk116(offTutor.ok === false && offTutor.offlineOrError === true, 'Offline askSlideTutor must fail honestly');
+
+  const env500 = makeMockEnv({ online: true });
+  const errSlide = await env500.TB.generateInteractiveLesson({ subjects: [] }, 'الفيزياء', sampleUnit);
+  chk116(errSlide.ok === false && errSlide.offlineOrError === true && !errSlide.slides, 'HTTP 500 generateInteractiveLesson must fail honestly without local fallback');
+
+  // (7) TeacherStage v2 UI, Tutor Dock/Drawer, clean card, zero audio APIs & exports
+  chk116(tsSrc116.includes('ts-v2-stage') && tsSrc116.includes('ts-v2-hdr') && tsSrc116.includes('ts-tutor-dock') && tsSrc116.includes('ts-tutor-drawer') && tsSrc116.includes('ts-subj-card-v2'), 'teacher-stage.js missing v116 stage/dock/drawer/card markup');
+  chk116(tsSrc116.includes('بسّطها أكثر') && tsSrc116.includes('مثال واقعي') && tsSrc116.includes('ليش هيك؟'), 'teacher-stage.js missing the 3 quick interruption chips');
+  chk116(!/MediaRecorder|getUserMedia|AudioContext|speechSynthesis/.test(tsSrc116) && !/MediaRecorder|getUserMedia|AudioContext|speechSynthesis/.test(tbSrc116), 'Audio APIs forbidden in teacher-stage.js / teacher-brain.js');
+  chk116(tsSrc116.includes('window.tsV2GoSlide') && tsSrc116.includes('window.tsV2AskTutor') && tsSrc116.includes('window.tsV2PickFlaw') && tsSrc116.includes('window.tsV2CheckApplied') && tsSrc116.includes('window.tsEnterSubject') && tsSrc116.includes('window.tsSubmitTextDefense') && tsSrc116.includes('window.tsOpenClinic') && tsSrc116.includes('window.tsOpenSolver'), 'teacher-stage.js missing required v116 or legacy window exports');
+  chk116(royalSrc116.includes('.ts-v2-stage') && royalSrc116.includes('.ts-tutor-drawer.is-open') && royalSrc116.includes('.ts-subj-card-v2') && royalSrc116.includes('height: 44px;'), 'css/theme-royal.css missing v116 stage/drawer/card rules');
+  chk116(sw.includes("CACHE_NAME = 'jami3ati-v116'") && fs.readFileSync(path.join(root, 'js/core/config.js'), 'utf8').includes("APP_VERSION = 'v116'"), 'v116 / jami3ati-v116 parity mismatch');
+
+  console.log(`PASS 5o: V116 TeacherStage v2 Interactive Slide Whiteboard & Tutor Dock Suite (${passedV116}/${passedV116} assertions passed, 0 failed)`);
+}
+
+console.log('PASS 4: All runtime regression, v57–v116, V10 Batch-1..6 + V89–V116 Hardening & Chaos/Fuzz tests OK!');
