@@ -8,6 +8,8 @@
 var _tsSession = null;
 var _tsFlow = null;
 var _tsUnmountObs = null;
+var _tsV2AbortCtl = null;
+var _tsV2ReqGen = 0;
 var _TS_VAULT_KEY = 'JMT_TEACHER_LESSONS_V1';
 
 function _tsEsc(s) {
@@ -37,6 +39,13 @@ function _tsCleanSubj(s) {
   }
   return String(s == null ? '' : s)
     .replace(/^[\u060C\u061B\u061F،,.:؛!?؟\-–—\s]+|[\u060C\u061B\u061F،,.:؛!?؟\-–—\s]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function _tsCleanTitle(s) {
+  return String(s == null ? '' : s)
+    .replace(/^[\u060C\u061B،,.:؛\-–—\s]+|[\u060C\u061B،,.:؛\-–—\s]+$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -860,19 +869,40 @@ function _tsFormatMarginTime(ts) {
 
 function _tsRenderV2SlideContent(s, f) {
   if (f.loading) {
-    return '<div class="ts-v2-state">' +
-      '<span class="ts-spin ts-folio-spin"></span>' +
-      '<h2>يُحرّر الأستاذ صفحات المحاضرة…</h2>' +
-      '<p>يُصاغ الآن مدخل علمي، متن مبرهَن، حالة نقد استدلالي، وتطبيق موثّق من متن المقرر.</p>' +
+    return '<div class="ts-v2-state" role="status" aria-live="polite">' +
+      '<div class="ts-folio-state-card">' +
+        '<div class="ts-folio-orb" aria-hidden="true">' +
+          '<svg viewBox="0 0 84 84">' +
+            '<circle class="ts-orb-track" cx="42" cy="42" r="36"></circle>' +
+            '<circle class="ts-orb-arc-outer" cx="42" cy="42" r="36"></circle>' +
+            '<circle class="ts-orb-track" cx="42" cy="42" r="24" stroke-dasharray="2 5"></circle>' +
+            '<circle class="ts-orb-arc-inner" cx="42" cy="42" r="24"></circle>' +
+          '</svg>' +
+          '<span class="ts-orb-core"></span>' +
+        '</div>' +
+        '<p class="ts-folio-load-label">جارٍ التحضير…</p>' +
+        '<button type="button" class="ts-folio-cancel-btn" onclick="tsV2CancelLoad()">إلغاء والعودة</button>' +
+      '</div>' +
     '</div>';
   }
   if (f.loadError || !f.slides) {
+    var showKeyPrimary = Boolean(f.loadNoKey || f.loadAuthError);
+    var errTitle = f.loadNoKey ? 'مفتاح الخدمة غير مضاف' : 'تعذّر فتح صفحات المحاضرة';
     return '<div class="ts-v2-state is-err">' +
-      '<h2>تعذّر تحرير صفحات المحاضرة</h2>' +
-      '<p>' + _tsEsc(f.loadError || 'تحقّق من الاتصال بالإنترنت ومفتاح Gemini ثم أعد المحاولة.') + '</p>' +
-      '<div class="ts-v2-state-acts">' +
-        '<button type="button" class="ts-folio-btn primary" onclick="tsV2RetryDeck()">إعادة المحاولة</button>' +
-        '<button type="button" class="ts-folio-btn" onclick="tsGoSettings()">فحص المفتاح</button>' +
+      '<div class="ts-folio-state-card">' +
+        '<div class="ts-folio-orn" aria-hidden="true"><span>§</span></div>' +
+        '<h2>' + errTitle + '</h2>' +
+        '<p>' + _tsEsc(f.loadError || 'تحقّق من الاتصال بالإنترنت ثم أعد المحاولة.') + '</p>' +
+        '<div class="ts-v2-state-acts">' +
+          (showKeyPrimary
+            ? '<button type="button" class="ts-folio-btn primary" onclick="tsGoSettings()">إضافة / فحص المفتاح</button>' +
+              '<button type="button" class="ts-folio-btn" onclick="tsV2RetryDeck()">إعادة المحاولة</button>'
+            : '<button type="button" class="ts-folio-btn primary" onclick="tsV2RetryDeck()">إعادة المحاولة</button>' +
+              '<button type="button" class="ts-folio-btn" onclick="tsExitStage()">العودة للمواد</button>') +
+        '</div>' +
+        (!showKeyPrimary
+          ? '<button type="button" class="ts-folio-key-link" onclick="tsGoSettings()">إعدادات المفتاح</button>'
+          : '<button type="button" class="ts-folio-key-link" onclick="tsExitStage()">العودة للمواد</button>') +
       '</div>' +
     '</div>';
   }
@@ -1136,9 +1166,10 @@ function _tsRenderV2Stage(s, f) {
   var idx = Math.max(0, Math.min(4, Number(f.slideIdx) || 0));
   var pageNo = idx + 1;
   var cleanSubj = _tsCleanSubj(s.subject);
-  var unitTitle = (s.unit && s.unit.title) || '';
+  var unitTitle = _tsCleanTitle((s.unit && s.unit.title) || '');
   var hdrLabel = cleanSubj + (unitTitle ? (' · ' + unitTitle) : '');
-  var showFoot = Boolean(f.slides && !f.loading && !f.loadError && !f.showMastered);
+  var showPageNum = Boolean(f.slides && !f.loading && !f.loadError);
+  var showFoot = Boolean(showPageNum && !f.showMastered);
   var canNext = showFoot && idx < 4;
   var canPrev = showFoot && idx > 0;
   var nextLabel = idx === 0
@@ -1152,9 +1183,9 @@ function _tsRenderV2Stage(s, f) {
   return '<div class="ts-v2-stage" id="ts-v2-stage">' +
     '<div class="ts-folio-sheet">' +
       '<header class="ts-v2-hdr">' +
-        '<button type="button" class="ts-v2-back" onclick="tsExitStage()" aria-label="رجوع">' + _tsBackSvg() + '</button>' +
+        '<button type="button" class="ts-v2-back" onclick="' + (f.loading ? 'tsV2CancelLoad()' : 'tsExitStage()') + '" aria-label="رجوع">' + _tsBackSvg() + '</button>' +
         '<h1 class="ts-v2-htitle">' + _tsEsc(hdrLabel) + '</h1>' +
-        '<span class="ts-folio-pgnum">صفحة ' + pageNo + ' / 5</span>' +
+        (showPageNum ? '<span class="ts-folio-pgnum">صفحة ' + pageNo + ' / 5</span>' : '') +
       '</header>' +
       '<main class="ts-v2-board" id="ts-v2-board">' +
         _tsRenderV2SlideContent(s, f) +
@@ -1237,14 +1268,26 @@ async function _tsFetchV2Deck() {
   if (!_tsSession || !_tsFlow) return;
   if (_tsFlow.loading) return;
   var curId = _tsSession.id;
+  var reqGen = ++_tsV2ReqGen;
+  if (_tsV2AbortCtl) {
+    try { _tsV2AbortCtl.abort(); } catch (ae) {}
+    _tsV2AbortCtl = null;
+  }
+  var localCtl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  _tsV2AbortCtl = localCtl;
   _tsFlow.loading = true;
   _tsFlow.loadError = '';
+  _tsFlow.loadNoKey = false;
+  _tsFlow.loadAuthError = false;
   renderTeacherStage('top');
   try {
     var gen = (typeof TeacherBrain.generateInteractiveLesson === 'function')
-      ? await TeacherBrain.generateInteractiveLesson(getData(), _tsSession.subject, _tsSession.unit)
+      ? await TeacherBrain.generateInteractiveLesson(getData(), _tsSession.subject, _tsSession.unit, {
+          signal: localCtl ? localCtl.signal : undefined
+        })
       : { ok: false, offlineOrError: true, message: 'مولّد الصفحات الأكاديمية غير متاح.' };
-    if (!_tsSession || _tsSession.id !== curId || !_tsFlow) return;
+    if (reqGen !== _tsV2ReqGen || !_tsSession || _tsSession.id !== curId || !_tsFlow) return;
+    if (gen && gen.aborted) return;
     _tsFlow.loading = false;
     if (gen && gen.ok && gen.slides) {
       _tsFlow.slides = gen.slides;
@@ -1252,19 +1295,40 @@ async function _tsFetchV2Deck() {
       _tsFlow.slideIdx = 0;
       _tsFlow.maxSlide = 0;
       _tsFlow.loadError = '';
+      _tsFlow.loadNoKey = false;
+      _tsFlow.loadAuthError = false;
       if (gen.slides.defensePrompt) _tsSession.defendData = gen.slides.defensePrompt;
       _tsSaveLessonNow();
     } else {
       _tsFlow.slides = null;
-      _tsFlow.loadError = (gen && gen.message) || 'تعذّر تحرير صفحات المحاضرة حالياً.';
+      _tsFlow.loadNoKey = Boolean(gen && gen.noKey);
+      _tsFlow.loadAuthError = Boolean(gen && gen.authError);
+      _tsFlow.loadError = (gen && gen.message) || 'تعذّر فتح صفحات المحاضرة حالياً.';
     }
   } catch (e) {
-    if (!_tsFlow) return;
+    if (reqGen !== _tsV2ReqGen || !_tsFlow) return;
+    if (localCtl && localCtl.signal && localCtl.signal.aborted) return;
     _tsFlow.loading = false;
     _tsFlow.slides = null;
-    _tsFlow.loadError = (e && e.message) || 'حدث خطأ أثناء الاتصال بخدمة التحرير.';
+    _tsFlow.loadNoKey = false;
+    _tsFlow.loadAuthError = false;
+    _tsFlow.loadError = (e && e.message) || 'حدث خطأ أثناء الاتصال بخدمة التحضير.';
+  } finally {
+    if (reqGen === _tsV2ReqGen) _tsV2AbortCtl = null;
   }
-  if (_tsSession && _tsSession.id === curId) renderTeacherStage('top');
+  if (reqGen === _tsV2ReqGen && _tsSession && _tsSession.id === curId) renderTeacherStage('top');
+}
+
+function tsV2CancelLoad() {
+  _tsV2ReqGen++;
+  if (_tsV2AbortCtl) {
+    try { _tsV2AbortCtl.abort(); } catch (ae) {}
+    _tsV2AbortCtl = null;
+  }
+  if (_tsFlow) {
+    _tsFlow.loading = false;
+  }
+  tsExitStage();
 }
 
 function tsV2RetryDeck() { _tsFetchV2Deck(); }
@@ -1587,6 +1651,11 @@ function tsAddLectureFor(encSubj) {
 }
 
 function tsExitStage() {
+  _tsV2ReqGen++;
+  if (_tsV2AbortCtl) {
+    try { _tsV2AbortCtl.abort(); } catch (ae) {}
+    _tsV2AbortCtl = null;
+  }
   _tsSaveLessonNow();
   _tsSession = null;
   _tsFlow = null;
@@ -2091,6 +2160,7 @@ if (typeof window !== 'undefined') {
   window.tsSubmitTextDefense = tsSubmitTextDefense;
   window.tsSendQuick = tsSendQuick;
   window.tsV2RetryDeck = tsV2RetryDeck;
+  window.tsV2CancelLoad = tsV2CancelLoad;
   window.tsV2GoSlide = tsV2GoSlide;
   window.tsV2PickHook = tsV2PickHook;
   window.tsV2RevealCore = tsV2RevealCore;
