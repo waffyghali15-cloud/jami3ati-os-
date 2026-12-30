@@ -15,7 +15,19 @@
     if (root.TeacherBrain && typeof root.TeacherBrain.normalizeSubject === 'function') {
       return root.TeacherBrain.normalizeSubject(s);
     }
-    return String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    return String(s || '')
+      .replace(/^[،,.:؛!?؟\-–—\s]+|[،,.:؛!?؟\-–—\s]+$/g, '')
+      .trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  function _cleanSubj(s) {
+    if (root.TeacherBrain && typeof root.TeacherBrain.cleanSubjectName === 'function') {
+      return root.TeacherBrain.cleanSubjectName(s);
+    }
+    return String(s == null ? '' : s)
+      .replace(/^[،,.:؛!?؟\-–—\s]+|[،,.:؛!?؟\-–—\s]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   function _clamp(v, lo, hi) {
@@ -333,7 +345,7 @@
     factors.sort(function (a, b) { return b.impact - a.impact; });
 
     return {
-      subject: String(subject || '').trim(),
+      subject: _cleanSubj(subject),
       subjectKey: _normSubj(subject),
       score: score,
       confidence: confidence,
@@ -426,7 +438,7 @@
     });
 
     return {
-      subject: String(subject || '').trim(),
+      subject: _cleanSubj(subject),
       subjectKey: skey,
       blitzMinutes: budgetMin,
       totalMinutes: usedMin,
@@ -498,6 +510,7 @@
     var all = [];
 
     list.forEach(function (subj) {
+      var cleanS = _cleanSubj(subj);
       var r = computeReadiness(data, subj, now);
       if (r.totalUnits === 0) return;
       var q = buildClinicQueue(data, subj, { minutes: budget, nowMs: now });
@@ -507,7 +520,7 @@
           ? ('الامتحان بعد ' + r.daysToExam + ' أيام وجاهزيتك التقديرية ' + r.score + '%')
           : ('جاهزيتك التقديرية ' + r.score + '% — إغلاق هذه النقطة يرفع ثباتك');
         all.push({
-          subject: subj,
+          subject: cleanS,
           subjectKey: r.subjectKey,
           kind: top.kind,
           unitId: top.unitId,
@@ -519,11 +532,11 @@
       } else if (r.completedUnits < r.totalUnits) {
         var urg = r.daysToExam !== null ? (1 + 3 / (r.daysToExam + 1)) : 1;
         all.push({
-          subject: subj,
+          subject: cleanS,
           subjectKey: r.subjectKey,
           kind: 'next_unit',
           unitId: '',
-          title: 'استكمال الوحدة التالية في ' + subj,
+          title: 'استكمال الوحدة التالية في ' + cleanS,
           estMin: 12,
           priority: Math.round((1.5 * urg) * 100) / 100,
           reason: 'تغطية المنهج ' + r.completedUnits + '/' + r.totalUnits + ' (جاهزية ' + r.score + '%)'
@@ -569,7 +582,7 @@
         if (w && w.resolved && w.resolution && Number(w.resolution.at) >= weekAgo) weakClosed++;
       });
       if (r.totalUnits > 0) {
-        bySubject.push({ subject: subj, readiness: r.score, openWeak: r.openWeakCount });
+        bySubject.push({ subject: _cleanSubj(subj), readiness: r.score, openWeak: r.openWeakCount });
       }
     });
 
@@ -694,7 +707,7 @@
       .slice(0, 4);
 
     return {
-      subject: String(subject || '').trim(),
+      subject: _cleanSubj(subject),
       subjectKey: skey,
       nPapers: nPapers,
       confidence: nPapers >= 3 ? 'high' : (nPapers >= 1 ? 'mid' : 'low'),
