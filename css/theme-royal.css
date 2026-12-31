@@ -1972,4 +1972,692 @@ body.jmt-stage-immersive #view {
   .ts-folio-foot { padding-inline: 14px; }
 }
 
+/* ============================================================================
+   v120: Cognitive Mastery Folio Additions (Pure Ivory/Graphite/Sepia/Crimson)
+   ============================================================================ */
+.ts-folio-diag {
+  font-family: 'IBM Plex Sans Arabic', monospace;
+  font-size: 11px;
+  color: #78716C;
+  background: #EFE9DA;
+  border: 1px solid #DDD3BE;
+  border-radius: 2px;
+  padding: 3px 8px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.ts-v2-bridge {
+  padding: 11px 14px;
+  background: #EFE9DA;
+  border: 1px solid #DDD3BE;
+  border-inline-start: 3px solid #8B5A2B;
+  border-radius: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ts-v2-bridge small {
+  font-family: 'IBM Plex Sans Arabic', 'Noto Naskh Arabic', sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #7C2D12;
+}
+.ts-v2-bridge p {
+  margin: 0;
+  font-size: 16.5px;
+  line-height: 1.85;
+  color: #1C1917;
+}
+.ts-v2-conf-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 8px 11px;
+  background: #FBF8F1;
+  border: 1px solid #DDD3BE;
+  border-radius: 2px;
+}
+.ts-v2-conf-lbl {
+  font-family: 'IBM Plex Sans Arabic', 'Noto Naskh Arabic', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: #57534E;
+  margin-inline-end: 4px;
+}
+.ts-v2-conf-btn {
+  padding: 4px 11px;
+  border-radius: 2px;
+  border: 1px solid #CBBDA1;
+  background: #F7F3E9;
+  color: #1C1917;
+  font-family: 'IBM Plex Sans Arabic', 'Noto Naskh Arabic', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ts-v2-conf-btn.is-on {
+  background: #1C1917;
+  border-color: #1C1917;
+  color: #F7F3E9;
+}
+.ts-v2-cal {
+  padding: 10px 13px;
+  border-radius: 2px;
+  background: #EFE9DA;
+  border: 1px solid #DDD3BE;
+  font-family: 'IBM Plex Sans Arabic', 'Noto Naskh Arabic', sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.75;
+  color: #57534E;
+}
+.ts-v2-cal.is-hyper {
+  background: #FDF2F2;
+  border-color: #E7C3C3;
+  border-inline-start: 3px solid #991B1B;
+  color: #991B1B;
+}
+.ts-v2-contrast {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+.ts-v2-cc-row {
+  padding: 11px 14px;
+  border-radius: 2px;
+  border: 1px solid #DDD3BE;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ts-v2-cc-row.is-bad {
+  background: #FDF2F2;
+  border-color: #E7C3C3;
+  border-inline-start: 3px solid #991B1B;
+}
+.ts-v2-cc-row.is-ok {
+  background: #F2ECE0;
+  border-color: #D2C3A3;
+  border-inline-start: 3px solid #8B5A2B;
+}
+.ts-v2-cc-row small {
+  font-family: 'IBM Plex Sans Arabic', 'Noto Naskh Arabic', sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.ts-v2-cc-row.is-bad small { color: #991B1B; }
+.ts-v2-cc-row.is-ok small { color: #7C2D12; }
+.ts-v2-cc-row p {
+  margin: 0;
+  font-size: 16.5px;
+  line-height: 1.85;
+  color: #1C1917;
+}
+.ts-v2-faded {
+  padding: 12px 15px;
+  background: #EFE9DA;
+  border: 1px solid #DDD3BE;
+  border-inline-start: 3px solid #8B5A2B;
+  border-radius: 2px;
+}
+.ts-v2-faded small {
+  display: block;
+  font-family: 'IBM Plex Sans Arabic', 'Noto Naskh Arabic', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: #7C2D12;
+  margin-bottom: 6px;
+}
+.ts-v2-faded ol {
+  margin: 0;
+  padding-inline-start: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 16.5px;
+  line-height: 1.85;
+  color: #1C1917;
+}
+.ts-v2-selfexp {
+  padding: 11px 14px;
+  background: #FBF8F1;
+  border: 1px dashed #CBBDA1;
+  border-radius: 2px;
+}
+.ts-v2-selfexp small {
+  display: block;
+  font-family: 'IBM Plex Sans Arabic', 'Noto Naskh Arabic', sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #7C2D12;
+  margin-bottom: 3px;
+}
+.ts-v2-selfexp p {
+  margin: 0;
+  font-size: 16.5px;
+  line-height: 1.85;
+  color: #1C1917;
+}
+.ts-mf-guard {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: 'IBM Plex Sans Arabic', 'Noto Naskh Arabic', sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #7C2D12;
+  background: #EFE9DA;
+  border: 1px solid #DDD3BE;
+  border-inline-start: 3px solid #8B5A2B;
+  padding: 6px 10px;
+  border-radius: 2px;
+}
+
+/* ============================================================================
+   v120: Archival Book Craft, Brass Astrolabe Loader & Luxury Editorial Graphics
+   (100% offline CSS + inline SVG data-URI · Zero green/blue · Zero external URLs)
+   ============================================================================ */
+
+/* 1) Home Subject Card Polish (dark graphite #121212 / #1A1A1A + warm bronze glow) */
+.ts-subj-card-v2 {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(212, 155, 84, 0.16);
+  background: linear-gradient(168deg, #1E1D1B 0%, #1A1A1A 52%, #161514 100%);
+  box-shadow: inset 0 1px 0 rgba(228, 183, 122, 0.22), 0 12px 28px rgba(0, 0, 0, 0.42);
+  padding: 18px 17px 17px;
+  gap: 14px;
+}
+.ts-subj-card-v2::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16%;
+  right: 16%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, #D49B54 45%, #E4B77A 55%, transparent 100%);
+  opacity: 0.72;
+  pointer-events: none;
+}
+.ts-subj-card-v2 .ts-si-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+  position: relative;
+}
+.ts-subj-card-v2 .ts-si-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8B5A2B 0%, #D49B54 55%, #E4B77A 100%);
+  position: relative;
+  overflow: hidden;
+}
+.ts-subj-card-v2 .ts-si-bar i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.28) 50%, transparent 100%);
+  animation: tsHomeBarShimmer 3.8s ease-in-out infinite;
+}
+@keyframes tsHomeBarShimmer {
+  0% { transform: translateX(100%); }
+  60%, 100% { transform: translateX(-100%); }
+}
+
+/* 2) Archival Cotton Rag Paper Texture + Book Spine Gutter Shadow (RTL) */
+.ts-folio-sheet {
+  position: relative;
+  isolation: isolate;
+  background-color: #F7F3E9;
+  background-image:
+    linear-gradient(270deg, rgba(139, 90, 43, 0.11) 0%, rgba(139, 90, 43, 0.03) 4%, rgba(247, 243, 233, 0) 11%),
+    radial-gradient(ellipse at 50% 0%, rgba(251, 248, 241, 0.72) 0%, rgba(247, 243, 233, 0) 68%),
+    linear-gradient(180deg, #FBF8F1 0%, #F7F3E9 22%, #F7F3E9 88%, #F2ECE0 100%);
+  box-shadow:
+    inset -12px 0 20px -12px rgba(28, 25, 23, 0.12),
+    inset -2px 0 0 rgba(139, 90, 43, 0.12),
+    inset 0 1px 0 #F7F3E9,
+    inset 0 2px 0 #DDD3BE,
+    0 18px 48px rgba(0, 0, 0, 0.5);
+}
+.ts-folio-sheet::before,
+.ts-margin-sheet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.036;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.95'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 180px 180px;
+}
+.ts-v2-board,
+.ts-ms-handle,
+.ts-ms-hdr,
+.ts-ms-body {
+  position: relative;
+  z-index: 1;
+}
+.ts-ms-body {
+  min-height: 0;
+}
+
+/* Layered Stacked Page Edges on Tablet/Desktop */
+@media (min-width: 760px) {
+  .ts-folio-sheet {
+    box-shadow:
+      inset -14px 0 24px -12px rgba(28, 25, 23, 0.13),
+      inset -2px 0 0 rgba(139, 90, 43, 0.14),
+      6px 6px 0 -2px #EFE9DA,
+      6px 6px 0 -1px #DDD3BE,
+      12px 12px 0 -4px #E5DCC8,
+      12px 12px 0 -3px #CBBDA1,
+      0 26px 60px rgba(0, 0, 0, 0.58);
+  }
+}
+
+/* Double Brass Hairline Header Rule + Compact Folio Stepper */
+.ts-v2-hdr {
+  border-bottom: 1px solid #8B5A2B;
+  box-shadow: 0 2px 0 #F7F3E9, 0 3px 0 #DDD3BE;
+}
+.ts-folio-stepper {
+  position: sticky;
+  top: calc(45px + env(safe-area-inset-top, 0px));
+  z-index: 33;
+  height: 36px;
+  padding: 0 18px;
+  background: #F2ECE0;
+  border-bottom: 1px solid #E5DCC8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+}
+.ts-st-node {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 50%;
+  border: 1px solid #CBBDA1;
+  background: #FBF8F1;
+  color: #78716C;
+  font-family: 'Amiri', 'Noto Naskh Arabic', Georgia, serif;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: default;
+  transition: transform 0.16s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.ts-st-node.is-seen {
+  border-color: #8B5A2B;
+  color: #7C2D12;
+  background: #EFE9DA;
+  cursor: pointer;
+}
+.ts-st-node.is-seen:active { transform: scale(0.92); }
+.ts-st-node.is-cur {
+  background: #1C1917;
+  border-color: #8B5A2B;
+  color: #F7F3E9;
+  box-shadow: 0 0 0 2px #F7F3E9, 0 0 0 3px #8B5A2B;
+  cursor: pointer;
+}
+.ts-st-line {
+  width: 28px;
+  height: 1px;
+  flex: 0 0 28px;
+  background: #DDD3BE;
+  margin: 0 4px;
+}
+.ts-st-line.is-seen {
+  background: #8B5A2B;
+}
+
+/* Editorial RTL Page Turn Transition */
+.ts-v2-slide.is-turn-next {
+  animation: tsFolioTurnNext 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ts-v2-slide.is-turn-prev {
+  animation: tsFolioTurnPrev 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes tsFolioTurnNext {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes tsFolioTurnPrev {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Geometric SVG Ornament Divider */
+.ts-folio-svg-orn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: -4px 0 -2px;
+}
+.ts-folio-svg-orn .ts-orn-line {
+  flex: 1 1 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #DDD3BE, transparent);
+}
+
+/* Corner Filigree Brackets (4 corners shared by State Card & Formula Board) */
+.ts-fc {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  border-color: #8B5A2B;
+  border-style: solid;
+  border-width: 0;
+  opacity: 0.78;
+}
+.ts-fc.tl { top: 8px; left: 8px; border-top-width: 1.5px; border-left-width: 1.5px; }
+.ts-fc.tr { top: 8px; right: 8px; border-top-width: 1.5px; border-right-width: 1.5px; }
+.ts-fc.bl { bottom: 8px; left: 8px; border-bottom-width: 1.5px; border-left-width: 1.5px; }
+.ts-fc.br { bottom: 8px; right: 8px; border-bottom-width: 1.5px; border-right-width: 1.5px; }
+
+/* 3) Luxury Brass Astrolabe Loader (116x116) & Filigree State Card */
+.ts-folio-state-card {
+  position: relative;
+  padding: 36px 28px 30px;
+}
+.ts-folio-orb {
+  width: 116px;
+  height: 116px;
+  margin: 2px 0 8px;
+}
+.ts-folio-orb svg.ts-astro-svg {
+  width: 116px;
+  height: 116px;
+  display: block;
+  overflow: visible;
+}
+.ts-orb-ticks {
+  transform-origin: 58px 58px;
+  animation: tsOrbSpin 18s linear infinite;
+}
+.ts-folio-orb .ts-orb-arc-outer {
+  fill: none;
+  stroke: none;
+  stroke-width: 0;
+  stroke-dasharray: none;
+  transform-origin: 58px 58px;
+  animation: tsOrbSpin 2.6s cubic-bezier(0.45, 0.12, 0.55, 0.88) infinite;
+}
+.ts-folio-orb .ts-orb-arc-inner {
+  fill: none;
+  stroke-dasharray: 2.5 5.5;
+  transform-origin: 58px 58px;
+  animation: tsOrbSpinRev 7s linear infinite;
+}
+.ts-orb-star-wrap {
+  transform-origin: 58px 58px;
+  animation: tsAstrolabeBreath 2.8s ease-in-out infinite;
+}
+@keyframes tsAstrolabeBreath {
+  0%, 100% { transform: scale(0.95); opacity: 0.86; }
+  50% { transform: scale(1.04); opacity: 1; }
+}
+.ts-folio-shimmer {
+  width: 148px;
+  height: 2px;
+  border-radius: 999px;
+  background: #E5DCC8;
+  overflow: hidden;
+  position: relative;
+}
+.ts-folio-shimmer i {
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(90deg, transparent, #8B5A2B, #D49B54, transparent);
+  animation: tsHairShimmer 1.6s ease-in-out infinite;
+}
+@keyframes tsHairShimmer {
+  0% { transform: translateX(185%); }
+  100% { transform: translateX(-125%); }
+}
+
+/* 4) Inline Vector Icons Alignment */
+.ts-ic {
+  flex: 0 0 auto;
+  display: inline-block;
+  vertical-align: middle;
+}
+.ts-v2-bridge small,
+.ts-v2-case small,
+.ts-v2-cc-row small,
+.ts-v2-selfexp small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Proof / Governing Formula Card with Brass Corners */
+.ts-v2-formula-card {
+  position: relative;
+  padding: 20px 18px 16px;
+  background: #EFE9DA;
+  border: 1px solid #DDD3BE;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 rgba(251, 248, 241, 0.85);
+}
+.ts-v2-formula-card .ts-fc { width: 10px; height: 10px; opacity: 0.68; }
+.ts-v2-formula-card .ts-fc.tl { top: 5px; left: 5px; }
+.ts-v2-formula-card .ts-fc.tr { top: 5px; right: 5px; }
+.ts-v2-formula-card .ts-fc.bl { bottom: 5px; left: 5px; }
+.ts-v2-formula-card .ts-fc.br { bottom: 5px; right: 5px; }
+.ts-v2-formula-tag {
+  position: absolute;
+  top: -9px;
+  right: 16px;
+  padding: 0 8px;
+  background: #F7F3E9;
+  color: #7C2D12;
+  font-family: 'IBM Plex Sans Arabic', 'Noto Naskh Arabic', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  border-inline: 1px solid #DDD3BE;
+}
+.ts-v2-formula-card .ts-v2-formula {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 4px 2px !important;
+}
+
+/* Bridge Card (Page 1 Interleaved Retrieval) */
+.ts-v2-bridge {
+  background: linear-gradient(135deg, #FBF8F1 0%, #EFE9DA 100%);
+  border: 1px solid #D2C3A3;
+  border-inline-start: 3px solid #8B5A2B;
+  padding: 12px 15px;
+}
+
+/* Exam Case Watermark Document (Page 3) */
+.ts-v2-case {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #FBF8F1 0%, #EFE9DA 100%);
+  border: 1px solid #D2C3A3;
+  border-inline-start: 3px solid #7C2D12;
+  box-shadow: inset 0 0 0 3px rgba(247, 243, 233, 0.55);
+  padding: 16px 18px;
+}
+.ts-case-wm {
+  position: absolute;
+  top: -22px;
+  left: 12px;
+  font-family: Georgia, 'Amiri', serif;
+  font-size: 98px;
+  line-height: 1;
+  color: #8B5A2B;
+  opacity: 0.085;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Segmented Academic Confidence Control */
+.ts-v2-conf-bar {
+  justify-content: space-between;
+  padding: 8px 10px;
+  background: #FBF8F1;
+  border: 1px solid #DDD3BE;
+  border-radius: 3px;
+}
+.ts-v2-conf-seg {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid #CBBDA1;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #F7F3E9;
+}
+.ts-v2-conf-seg .ts-v2-conf-btn {
+  border: 0;
+  border-radius: 0;
+  border-inline-start: 1px solid #DDD3BE;
+  background: transparent;
+  padding: 5px 12px;
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.ts-v2-conf-seg .ts-v2-conf-btn:first-child { border-inline-start: 0; }
+.ts-v2-conf-seg .ts-v2-conf-btn.is-on {
+  background: #1C1917;
+  color: #F7F3E9;
+}
+.ts-v2-conf-seg .ts-v2-conf-btn.is-on::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #D49B54;
+}
+
+/* Contrast Correction Two-Panel Grid */
+.ts-v2-contrast {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  padding-top: 4px;
+}
+@media (min-width: 520px) {
+  .ts-v2-contrast {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.ts-v2-cc-row {
+  padding: 13px 15px;
+  gap: 5px;
+}
+
+/* Faded Worked Steps Tail Cue (Page 4) */
+.ts-v2-faded {
+  position: relative;
+  background: linear-gradient(180deg, #EFE9DA 0%, #F7F3E9 100%);
+  border: 1px solid #DDD3BE;
+  border-inline-start: 3px solid #8B5A2B;
+  padding: 13px 15px 12px;
+}
+.ts-v2-faded-tail {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #CBBDA1;
+  font-family: 'IBM Plex Sans Arabic', 'Noto Naskh Arabic', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: #8B5A2B;
+}
+
+/* Embossed Scalloped Academic Medallion & Done Metrics (Page 5) */
+.ts-v2-done .ts-folio-seal {
+  width: 88px;
+  height: 88px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 6px 14px rgba(124, 45, 18, 0.14));
+}
+.ts-medallion-svg {
+  width: 88px;
+  height: 88px;
+  display: block;
+}
+.ts-done-metrics {
+  width: 100%;
+  max-width: 420px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid #DDD3BE;
+  background: #FBF8F1;
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 3px #FBF8F1, inset 0 0 0 4px #E5DCC8;
+}
+.ts-dm-cell {
+  padding: 13px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.ts-dm-cell + .ts-dm-cell {
+  border-inline-start: 1px solid #DDD3BE;
+}
+.ts-dm-cell small {
+  font-family: 'IBM Plex Sans Arabic', 'Noto Naskh Arabic', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: #78716C;
+}
+.ts-dm-cell b {
+  font-size: 19px;
+  font-weight: 700;
+  color: #1C1917;
+}
+
+/* Margin Sheet Brass Handle */
+.ts-margin-sheet {
+  overflow: hidden;
+}
+.ts-ms-handle {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 2px;
+}
+.ts-ms-handle span {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: #CBBDA1;
+}
+
+/* Respect Reduced Motion Preferences */
+@media (prefers-reduced-motion: reduce) {
+  .ts-v2-slide.is-turn-next,
+  .ts-v2-slide.is-turn-prev,
+  .ts-orb-ticks,
+  .ts-folio-orb .ts-orb-arc-outer,
+  .ts-folio-orb .ts-orb-arc-inner,
+  .ts-orb-star-wrap,
+  .ts-folio-shimmer i,
+  .ts-subj-card-v2 .ts-si-bar i::after {
+    animation: none !important;
+  }
+}
 
