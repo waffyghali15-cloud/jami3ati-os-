@@ -297,15 +297,22 @@
     var acc01 = prof.accuracyPct != null ? (prof.accuracyPct / 100) : avgDef;
     var M = scores.length ? _clamp(avgDef * 0.65 + acc01 * 0.35, 0, 1) : _clamp(acc01 * 0.6, 0, 1);
 
-    // R: Retention (0..1) exponential decay over completed units
+    // R: Retention (0..1) unified with FSRS-5 when available, else exponential decay
     var R = 0;
+    var f5 = (root.FSRS5 && typeof root.FSRS5.predictRecall === 'function') ? root.FSRS5 : null;
     if (doneIds.length) {
       var rSum = 0;
       doneIds.forEach(function (id) {
         var rec = completed[id];
+        var fCard = sm.fsrs && sm.fsrs[id];
+        if (f5 && fCard && fCard.reps) {
+          rSum += _clamp(f5.predictRecall(fCard, now), 0, 1);
+          return;
+        }
         var ts = Number(rec && rec.completedAt) || now;
         var days = Math.max(0, (now - ts) / 86400000);
-        var halfLife = (Number(rec && rec.score) || 80) < 72 ? 6 : 14;
+        var scR = (rec && rec.score != null && isFinite(Number(rec.score))) ? Number(rec.score) : 80;
+        var halfLife = (rec && rec.provisional) ? 2 : (scR < 72 ? 6 : 14);
         rSum += Math.exp(-days / halfLife);
       });
       R = _clamp(rSum / doneIds.length, 0, 1);
@@ -398,6 +405,28 @@
         estMin: 6,
         priority: Math.round(prio * 100) / 100,
         gainPerMin: Math.round((prio / 6) * 100) / 100
+      });
+    });
+
+    // (أ-2) المغالطات المفاهيمية الصريحة (أولوية مضاعفة للتصحيح الفائق)
+    var openMc = (Array.isArray(sm.misconceptions) ? sm.misconceptions : []).filter(function (m) { return m && !m.resolved; });
+    openMc.forEach(function (m) {
+      var sevM = _clamp(Number(m.severity) || (m.hypercorrection ? 3 : 2), 1, 3);
+      var hitsM = Math.max(1, Number(m.hits) || 1);
+      var hyperBoost = m.hypercorrection ? 1.35 : 1.0;
+      var prioM = sevM * (1 + Math.log(1 + hitsM)) * hyperBoost * urgency;
+      candidates.push({
+        id: m.id || ('mc_' + Math.random().toString(36).slice(2, 8)),
+        kind: 'misconception',
+        subjectKey: skey,
+        unitId: m.unitId || '',
+        unitTitle: m.unitTitle || '',
+        concept: m.concept || m.unitTitle || 'مغالطة مفاهيمية',
+        reason: (m.hypercorrection ? 'تصحيح فائق: ' : 'مغالطة مفاهيمية: ') + (m.hypothesis || ''),
+        question: '',
+        estMin: 5,
+        priority: Math.round(prioM * 100) / 100,
+        gainPerMin: Math.round((prioM / 5) * 100) / 100
       });
     });
 

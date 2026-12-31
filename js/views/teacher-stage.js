@@ -50,6 +50,108 @@ function _tsCleanTitle(s) {
     .trim();
 }
 
+var _tsSlideDir = 0;
+var _TS_AR_DIGITS = ['١', '٢', '٣', '٤', '٥'];
+
+function _tsSvgCorners() {
+  return '<i class="ts-fc tl" aria-hidden="true"></i>' +
+    '<i class="ts-fc tr" aria-hidden="true"></i>' +
+    '<i class="ts-fc bl" aria-hidden="true"></i>' +
+    '<i class="ts-fc br" aria-hidden="true"></i>';
+}
+
+function _tsSvgOrnament() {
+  return '<div class="ts-folio-svg-orn" aria-hidden="true">' +
+    '<span class="ts-orn-line"></span>' +
+    '<svg width="26" height="10" viewBox="0 0 26 10" fill="none">' +
+      '<path d="M13 1L17 5L13 9L9 5Z" stroke="#8B5A2B" stroke-width="1.2"/>' +
+      '<circle cx="13" cy="5" r="1.4" fill="#8B5A2B"/>' +
+      '<circle cx="3" cy="5" r="1.1" fill="#CBBDA1"/>' +
+      '<circle cx="23" cy="5" r="1.1" fill="#CBBDA1"/>' +
+    '</svg>' +
+    '<span class="ts-orn-line"></span>' +
+  '</div>';
+}
+
+function _tsSvgAstrolabe() {
+  var ticks = '';
+  for (var i = 0; i < 36; i++) {
+    var ang = i * 10;
+    var major = (i % 3 === 0);
+    var y1 = major ? 4 : 6;
+    var y2 = major ? 12 : 10;
+    ticks += '<line x1="58" y1="' + y1 + '" x2="58" y2="' + y2 + '" stroke="' + (major ? '#8B5A2B' : '#CBBDA1') + '" stroke-width="' + (major ? '1.5' : '1') + '" transform="rotate(' + ang + ' 58 58)"/>';
+  }
+  return '<svg class="ts-astro-svg" width="116" height="116" viewBox="0 0 116 116" fill="none" aria-hidden="true">' +
+    '<defs>' +
+      '<linearGradient id="ts-astro-grad" x1="0%" y1="0%" x2="100%" y2="100%">' +
+        '<stop offset="0%" stop-color="#7C2D12"/>' +
+        '<stop offset="52%" stop-color="#8B5A2B"/>' +
+        '<stop offset="100%" stop-color="#D49B54"/>' +
+      '</linearGradient>' +
+    '</defs>' +
+    '<g class="ts-orb-ticks">' + ticks + '</g>' +
+    '<circle class="ts-orb-track" cx="58" cy="58" r="44"/>' +
+    '<g class="ts-orb-arc-outer">' +
+      '<path d="M58 14 A44 44 0 0 1 101 49" stroke="url(#ts-astro-grad)" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<circle cx="101" cy="49" r="3" fill="#D49B54" stroke="#7C2D12" stroke-width="1"/>' +
+    '</g>' +
+    '<circle class="ts-orb-arc-inner" cx="58" cy="58" r="33" stroke="#7C2D12" stroke-width="1.3" stroke-dasharray="2.5 5.5" stroke-linecap="round"/>' +
+    '<g class="ts-orb-star-wrap">' +
+      '<circle cx="58" cy="58" r="22" fill="#FBF8F1" stroke="#DDD3BE" stroke-width="1"/>' +
+      '<circle cx="58" cy="58" r="18" fill="#EFE9DA" stroke="#8B5A2B" stroke-width="1.1"/>' +
+      '<rect x="49" y="49" width="18" height="18" stroke="#8B5A2B" stroke-width="1.25" fill="none"/>' +
+      '<rect x="49" y="49" width="18" height="18" stroke="#7C2D12" stroke-width="1.25" fill="none" transform="rotate(45 58 58)"/>' +
+      '<circle cx="58" cy="58" r="2.6" fill="#7C2D12"/>' +
+    '</g>' +
+  '</svg>';
+}
+
+function _tsSvgMedallion() {
+  var pts = [];
+  var count = 20;
+  for (var i = 0; i < count * 2; i++) {
+    var rad = (i * Math.PI) / count;
+    var r = (i % 2 === 0) ? 41 : 36;
+    pts.push((44 + r * Math.cos(rad)).toFixed(1) + ',' + (44 + r * Math.sin(rad)).toFixed(1));
+  }
+  return '<svg class="ts-medallion-svg" width="88" height="88" viewBox="0 0 88 88" fill="none" aria-hidden="true">' +
+    '<defs>' +
+      '<linearGradient id="ts-med-grad" x1="0%" y1="0%" x2="100%" y2="100%">' +
+        '<stop offset="0%" stop-color="#D49B54"/>' +
+        '<stop offset="50%" stop-color="#8B5A2B"/>' +
+        '<stop offset="100%" stop-color="#7C2D12"/>' +
+      '</linearGradient>' +
+    '</defs>' +
+    '<polygon points="' + pts.join(' ') + '" fill="#EFE9DA" stroke="url(#ts-med-grad)" stroke-width="1.8" stroke-linejoin="round"/>' +
+    '<circle cx="44" cy="44" r="30" fill="#FBF8F1" stroke="#8B5A2B" stroke-width="1.4"/>' +
+    '<circle cx="44" cy="44" r="25" fill="none" stroke="#DDD3BE" stroke-width="1" stroke-dasharray="2 3"/>' +
+    '<path d="M33 44.5L40.5 52L55.5 36.5" stroke="#7C2D12" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '</svg>';
+}
+
+function _tsSvgIcon(kind) {
+  if (kind === 'compass') {
+    return '<svg class="ts-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.8 13.8 8.5 15.5 10.2 10.2 15.5 8.5"/></svg>';
+  }
+  if (kind === 'x') {
+    return '<svg class="ts-ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+  }
+  if (kind === 'check') {
+    return '<svg class="ts-ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  }
+  if (kind === 'quill') {
+    return '<svg class="ts-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><path d="M16 8 2 22"/><path d="M17.5 15H9"/></svg>';
+  }
+  if (kind === 'shield') {
+    return '<svg class="ts-ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>';
+  }
+  if (kind === 'quote') {
+    return '<svg class="ts-ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>';
+  }
+  return '';
+}
+
 function _tsAllSubjects() {
   var raw = [];
   if (typeof jmtAllSubjects === 'function') raw = jmtAllSubjects();
@@ -181,6 +283,7 @@ function _tsCleanFlowForSave(flow) {
         tip: String(flow.marginNote.tip || ''),
         error: String(flow.marginNote.error || ''),
         model: String(flow.marginNote.model || ''),
+        antiShortcutApplied: Boolean(flow.marginNote.antiShortcutApplied),
         pageNumber: Number(flow.marginNote.pageNumber) || 1,
         createdAt: Number(flow.marginNote.createdAt) || 0
       }
@@ -193,7 +296,13 @@ function _tsCleanFlowForSave(flow) {
     hookPick: flow.hookPick != null ? flow.hookPick : null,
     coreRevealed: Math.max(1, Number(flow.coreRevealed) || 1),
     flawPick: flow.flawPick != null ? flow.flawPick : null,
+    flawConfidence: String(flow.flawConfidence || ''),
+    flawCalibration: flow.flawCalibration || null,
+    flawAttempts: Number(flow.flawAttempts) || 0,
     appliedPick: flow.appliedPick != null ? flow.appliedPick : null,
+    appliedConfidence: String(flow.appliedConfidence || ''),
+    appliedCalibration: flow.appliedCalibration || null,
+    appliedAttempts: Number(flow.appliedAttempts) || 0,
     appliedInput: String(flow.appliedInput || ''),
     appliedChecked: Boolean(flow.appliedChecked),
     appliedCorrect: Boolean(flow.appliedCorrect),
@@ -871,16 +980,12 @@ function _tsRenderV2SlideContent(s, f) {
   if (f.loading) {
     return '<div class="ts-v2-state" role="status" aria-live="polite">' +
       '<div class="ts-folio-state-card">' +
+        _tsSvgCorners() +
         '<div class="ts-folio-orb" aria-hidden="true">' +
-          '<svg viewBox="0 0 84 84">' +
-            '<circle class="ts-orb-track" cx="42" cy="42" r="36"></circle>' +
-            '<circle class="ts-orb-arc-outer" cx="42" cy="42" r="36"></circle>' +
-            '<circle class="ts-orb-track" cx="42" cy="42" r="24" stroke-dasharray="2 5"></circle>' +
-            '<circle class="ts-orb-arc-inner" cx="42" cy="42" r="24"></circle>' +
-          '</svg>' +
-          '<span class="ts-orb-core"></span>' +
+          _tsSvgAstrolabe() +
         '</div>' +
         '<p class="ts-folio-load-label">جارٍ التحضير…</p>' +
+        '<div class="ts-folio-shimmer" aria-hidden="true"><i></i></div>' +
         '<button type="button" class="ts-folio-cancel-btn" onclick="tsV2CancelLoad()">إلغاء والعودة</button>' +
       '</div>' +
     '</div>';
@@ -890,9 +995,11 @@ function _tsRenderV2SlideContent(s, f) {
     var errTitle = f.loadNoKey ? 'مفتاح الخدمة غير مضاف' : 'تعذّر فتح صفحات المحاضرة';
     return '<div class="ts-v2-state is-err">' +
       '<div class="ts-folio-state-card">' +
+        _tsSvgCorners() +
         '<div class="ts-folio-orn" aria-hidden="true"><span>§</span></div>' +
         '<h2>' + errTitle + '</h2>' +
         '<p>' + _tsEsc(f.loadError || 'تحقّق من الاتصال بالإنترنت ثم أعد المحاولة.') + '</p>' +
+        (f.loadDiag ? '<span class="ts-folio-diag" dir="ltr">' + _tsEsc(f.loadDiag) + '</span>' : '') +
         '<div class="ts-v2-state-acts">' +
           (showKeyPrimary
             ? '<button type="button" class="ts-folio-btn primary" onclick="tsGoSettings()">إضافة / فحص المفتاح</button>' +
@@ -909,6 +1016,7 @@ function _tsRenderV2SlideContent(s, f) {
 
   var idx = Math.max(0, Math.min(4, Number(f.slideIdx) || 0));
   var sl = f.slides;
+  var turnCls = _tsSlideDir < 0 ? ' is-turn-prev' : (_tsSlideDir > 0 ? ' is-turn-next' : '');
 
   /* الصفحة 1: المدخل العلمي والفرضية */
   if (idx === 0) {
@@ -933,12 +1041,16 @@ function _tsRenderV2SlideContent(s, f) {
           '<p>' + _tsFormatRichText(h.revealExplanation || '') + '</p>' +
         '</div>'
       : '';
-    return '<article class="ts-v2-slide">' +
+    return '<article class="ts-v2-slide' + turnCls + '">' +
       '<div class="ts-folio-rubric">أولاً · المدخل العلمي والفرضية</div>' +
       '<h2 class="ts-v2-title">' + _tsEsc(h.title) + '</h2>' +
+      _tsSvgOrnament() +
       '<div class="ts-v2-lines">' +
         (h.lines || []).map(function (ln) { return '<p>' + _tsFormatRichText(ln) + '</p>'; }).join('') +
       '</div>' +
+      (h.interleavedNote
+        ? '<aside class="ts-v2-bridge"><small>' + _tsSvgIcon('compass') + '<span>جسر تمييزي مع وحدة سابقة في نفس المادة</span></small><p>' + _tsFormatRichText(h.interleavedNote) + '</p></aside>'
+        : '') +
       '<div class="ts-v2-qblock">' +
         '<small>فرضية استدلالية قبل عرض القاعدة</small>' +
         '<h3>' + _tsFormatRichText(p.question || '') + '</h3>' +
@@ -955,14 +1067,15 @@ function _tsRenderV2SlideContent(s, f) {
     var revN = Math.max(1, Math.min(steps.length || 1, Number(f.coreRevealed) || 1));
     var hasMore = revN < steps.length;
     var formulaHtml = c.formula
-      ? '<div class="ts-v2-formula" dir="ltr">' + _tsFormatRichText(/\$\$|\$|\\\(|\\\[/.test(c.formula) ? c.formula : ('$$' + c.formula + '$$')) + '</div>'
+      ? '<div class="ts-v2-formula-card">' + _tsSvgCorners() + '<span class="ts-v2-formula-tag">الصيغة الحاكمة</span><div class="ts-v2-formula" dir="ltr">' + _tsFormatRichText(/\$\$|\$|\\\(|\\\[/.test(c.formula) ? c.formula : ('$$' + c.formula + '$$')) + '</div></div>'
       : '';
     var mmdHtml = c.mermaid
       ? '<div class="ts-v2-mermaid"><div class="jmt-mermaid" dir="ltr">' + _tsEsc(c.mermaid) + '</div></div>'
       : '';
-    return '<article class="ts-v2-slide">' +
+    return '<article class="ts-v2-slide' + turnCls + '">' +
       '<div class="ts-folio-rubric">ثانياً · المتن والبرهان</div>' +
       '<h2 class="ts-v2-title">' + _tsEsc(c.title) + '</h2>' +
+      _tsSvgOrnament() +
       '<p class="ts-v2-prose">' + _tsFormatRichText(c.summary) + '</p>' +
       formulaHtml +
       mmdHtml +
@@ -1005,14 +1118,38 @@ function _tsRenderV2SlideContent(s, f) {
       '</div>';
     }
     var caseHtml = fl.caseStatement
-      ? '<blockquote class="ts-v2-case"><small>الحالة قيد النقد</small><p>' + _tsFormatRichText(fl.caseStatement) + '</p></blockquote>'
+      ? '<blockquote class="ts-v2-case"><span class="ts-case-wm" aria-hidden="true">«</span><small>' + _tsSvgIcon('quote') + '<span>الحالة قيد النقد</span></small><p>' + _tsFormatRichText(fl.caseStatement) + '</p></blockquote>'
       : '';
-    return '<article class="ts-v2-slide">' +
+    var fConf = String(f.flawConfidence || '');
+    var fConfBar = !(fDone && fDone.isCorrect)
+      ? '<div class="ts-v2-conf-bar" role="group" aria-label="مستوى اليقين">' +
+          '<span class="ts-v2-conf-lbl">مستوى يقينك</span>' +
+          '<div class="ts-v2-conf-seg">' +
+            '<button type="button" class="ts-v2-conf-btn' + (fConf === 'confident' ? ' is-on' : '') + '" onclick="tsV2SetConfidence(\'flaw\',\'confident\')">واثق</button>' +
+            '<button type="button" class="ts-v2-conf-btn' + (fConf === 'unsure' ? ' is-on' : '') + '" onclick="tsV2SetConfidence(\'flaw\',\'unsure\')">متردد</button>' +
+            '<button type="button" class="ts-v2-conf-btn' + (fConf === 'guess' ? ' is-on' : '') + '" onclick="tsV2SetConfidence(\'flaw\',\'guess\')">تخمين</button>' +
+          '</div>' +
+        '</div>'
+      : '';
+    var fCalHtml = (fDone && f.flawCalibration && f.flawCalibration.note)
+      ? '<div class="ts-v2-cal' + (f.flawCalibration.outcome === 'hypercorrection' ? ' is-hyper' : '') + '">' + _tsEsc(f.flawCalibration.note) + '</div>'
+      : '';
+    var ccHtml = (fDone && fl.contrastCorrection && fl.contrastCorrection.flawedRule && fl.contrastCorrection.soundRule)
+      ? '<div class="ts-v2-contrast">' +
+          '<div class="ts-v2-cc-row is-bad"><small>' + _tsSvgIcon('x') + '<span>الاستدلال المغلوط</span></small><p>' + _tsFormatRichText(fl.contrastCorrection.flawedRule) + '</p></div>' +
+          '<div class="ts-v2-cc-row is-ok"><small>' + _tsSvgIcon('check') + '<span>الاستدلال المحكوم بالشرط</span></small><p>' + _tsFormatRichText(fl.contrastCorrection.soundRule) + '</p></div>' +
+        '</div>'
+      : '';
+    return '<article class="ts-v2-slide' + turnCls + '">' +
       '<div class="ts-folio-rubric">ثالثاً · ' + _tsEsc(fl.kind === 'what_if' ? 'اختبار تبدّل الشروط' : 'نقد الاستدلال واكتشاف الخطأ') + '</div>' +
       caseHtml +
+      _tsSvgOrnament() +
       '<h2 class="ts-v2-title">' + _tsFormatRichText(fl.question) + '</h2>' +
+      fConfBar +
       '<div class="ts-v2-opts">' + fOptsHtml + '</div>' +
       reasonHtml +
+      fCalHtml +
+      ccHtml +
       (fDone && !fDone.isCorrect ? '<p class="ts-v2-hint">أعد فحص العبارة قيد النقد لتحديد موضع المغالطة الدقيقة.</p>' : '') +
     '</article>';
   }
@@ -1024,7 +1161,7 @@ function _tsRenderV2SlideContent(s, f) {
       ? (ap.verifiedMath ? 'محقَّق حسابياً بـ SafeMath ✓' : 'مسألة كمّية')
       : (ap.grounded ? 'موثّق حرفياً من المتن ✓' : 'حالة تحليلية');
     var aForm = ap.formula
-      ? '<div class="ts-v2-formula" dir="ltr">' + _tsFormatRichText(/\$\$|\$|\\\(|\\\[/.test(ap.formula) ? ap.formula : ('$$' + ap.formula + '$$')) + '</div>'
+      ? '<div class="ts-v2-formula-card">' + _tsSvgCorners() + '<span class="ts-v2-formula-tag">الصيغة الحاكمة</span><div class="ts-v2-formula" dir="ltr">' + _tsFormatRichText(/\$\$|\$|\\\(|\\\[/.test(ap.formula) ? ap.formula : ('$$' + ap.formula + '$$')) + '</div></div>'
       : '';
     var inputBlock = '';
     if (ap.mode === 'quantitative' && ap.answer != null && (!Array.isArray(ap.options) || !ap.options.length)) {
@@ -1064,14 +1201,40 @@ function _tsRenderV2SlideContent(s, f) {
       ? '<blockquote class="ts-v2-quote">«' + _tsEsc(ap.sourceQuote) + '»</blockquote>'
       : '';
 
-    return '<article class="ts-v2-slide">' +
+    var fadedHtml = (Array.isArray(ap.fadedSteps) && ap.fadedSteps.length)
+      ? '<div class="ts-v2-faded"><small>الخطوات التمهيدية المحلولة (أكمل الخطوة الحاسمة)</small><ol>' +
+          ap.fadedSteps.map(function (fsStep) { return '<li>' + _tsFormatRichText(fsStep) + '</li>'; }).join('') +
+        '</ol><div class="ts-v2-faded-tail" aria-hidden="true"><span>الخطوة الحاسمة عليك…</span></div></div>'
+      : '';
+    var aConf = String(f.appliedConfidence || '');
+    var aConfBar = !f.appliedChecked
+      ? '<div class="ts-v2-conf-bar" role="group" aria-label="مستوى اليقين">' +
+          '<span class="ts-v2-conf-lbl">مستوى يقينك</span>' +
+          '<div class="ts-v2-conf-seg">' +
+            '<button type="button" class="ts-v2-conf-btn' + (aConf === 'confident' ? ' is-on' : '') + '" onclick="tsV2SetConfidence(\'applied\',\'confident\')">واثق</button>' +
+            '<button type="button" class="ts-v2-conf-btn' + (aConf === 'unsure' ? ' is-on' : '') + '" onclick="tsV2SetConfidence(\'applied\',\'unsure\')">متردد</button>' +
+            '<button type="button" class="ts-v2-conf-btn' + (aConf === 'guess' ? ' is-on' : '') + '" onclick="tsV2SetConfidence(\'applied\',\'guess\')">تخمين</button>' +
+          '</div>' +
+        '</div>'
+      : '';
+    var aCalHtml = (f.appliedChecked && f.appliedCalibration && f.appliedCalibration.note)
+      ? '<div class="ts-v2-cal' + (f.appliedCalibration.outcome === 'hypercorrection' ? ' is-hyper' : '') + '">' + _tsEsc(f.appliedCalibration.note) + '</div>'
+      : '';
+    var selfExpHtml = ap.selfExplainPrompt
+      ? '<div class="ts-v2-selfexp"><small>' + _tsSvgIcon('quill') + '<span>تفسير ذاتي مبدئي</span></small><p>' + _tsFormatRichText(ap.selfExplainPrompt) + '</p></div>'
+      : '';
+    return '<article class="ts-v2-slide' + turnCls + '">' +
       '<div class="ts-folio-rubric">رابعاً · ' + _tsEsc(ap.title) + '</div>' +
       '<div class="ts-v2-verify-line">' + _tsEsc(badgeTxt) + '</div>' +
       '<p class="ts-v2-prose">' + _tsFormatRichText(ap.statement) + '</p>' +
       aForm +
+      fadedHtml +
+      aConfBar +
       inputBlock +
       apFb +
+      aCalHtml +
       stepsHtml +
+      selfExpHtml +
       quoteHtml +
       (!(f.appliedChecked || f.showAppliedSteps)
         ? '<div class="ts-v2-reveal-row"><button type="button" class="ts-folio-link" onclick="tsV2RevealAppliedSteps()">عرض خطوات الحلّ المرقّمة</button></div>'
@@ -1087,11 +1250,15 @@ function _tsRenderV2SlideContent(s, f) {
     var nxt = s.tomorrowUnit;
     var ivDays = (s.fsrsAfter && s.fsrsAfter.intervalDays) ? Math.max(1, Math.round(Number(s.fsrsAfter.intervalDays))) : 0;
     var iv = ivDays ? ('بعد ' + _tsArCount(ivDays, 'يوم واحد', 'يومين', 'أيام', 'يوماً')) : 'غداً';
-    return '<article class="ts-v2-slide ts-v2-done">' +
-      '<div class="ts-folio-seal">✓</div>' +
+    return '<article class="ts-v2-slide ts-v2-done' + turnCls + '">' +
+      '<div class="ts-folio-seal">' + _tsSvgMedallion() + '</div>' +
       '<div class="ts-folio-rubric">تمّ إغلاق الفصل واستيفاء المساءلة</div>' +
-      '<h2 class="ts-v2-title">' + _tsEsc(s.unit.title) + '</h2>' +
-      '<p class="ts-v2-prose">الدرجة المقدَّرة: <b dir="ltr">' + sc + '%</b> · حُدّث جدول المراجعة (FSRS-5) لتكون المراجعة القادمة <b>' + iv + '</b>.</p>' +
+      '<h2 class="ts-v2-title">' + _tsEsc(_tsCleanTitle(s.unit.title)) + '</h2>' +
+      _tsSvgOrnament() +
+      '<div class="ts-done-metrics">' +
+        '<div class="ts-dm-cell"><small>الدرجة المقدَّرة</small><b dir="ltr">' + sc + '%</b></div>' +
+        '<div class="ts-dm-cell"><small>المراجعة القادمة · FSRS-5</small><b>' + iv + '</b></div>' +
+      '</div>' +
       '<div class="ts-v2-state-acts">' +
         '<button type="button" class="ts-folio-btn" onclick="tsExitStage()">العودة إلى قائمة المواد</button>' +
         (nxt ? '<button type="button" class="ts-folio-btn primary" onclick="tsEnterSubject(\'' + _tsEsc(encodeURIComponent(_tsCleanSubj(s.subject))) + '\')">الفصل التالي ←</button>' : '') +
@@ -1099,9 +1266,10 @@ function _tsRenderV2SlideContent(s, f) {
     '</article>';
   }
 
-  return '<article class="ts-v2-slide">' +
+  return '<article class="ts-v2-slide' + turnCls + '">' +
     '<div class="ts-folio-rubric">خامساً · المساءلة التحريرية</div>' +
     '<h2 class="ts-v2-title">' + _tsFormatRichText(df.prompt) + '</h2>' +
+    _tsSvgOrnament() +
     (Array.isArray(df.rubric) && df.rubric.length
       ? '<div class="ts-v2-rubric">' + df.rubric.map(function (r) { return '<span>' + _tsEsc(r) + '</span>'; }).join('') + '</div>'
       : '') +
@@ -1133,9 +1301,10 @@ function _tsRenderMarginSheet(s, f) {
         '<span>حاشية علمية مؤرّخة وموثّقة · صفحة ' + (Number(note.pageNumber) || pageNo) + '</span>' +
         (stamp ? '<time dir="ltr">' + _tsEsc(stamp) + '</time>' : '') +
       '</header>' +
+      (note.antiShortcutApplied ? '<div class="ts-mf-guard">' + _tsSvgIcon('shield') + '<span>توجيه سقراطي مضبوط — لا يُكشف الحل النهائي قبل محاولتك</span></div>' : '') +
       (note.q ? '<p class="ts-mf-q"><b>موضوع الاستيضاح:</b> ' + _tsEsc(note.q) + '</p>' : '') +
       '<div class="ts-mf-a">' + _tsFormatRichText(note.answer || '') + '</div>' +
-      (note.formula ? '<div class="ts-v2-formula" dir="ltr">' + _tsFormatRichText(/\$\$|\$|\\\(|\\\[/.test(note.formula) ? note.formula : ('$$' + note.formula + '$$')) + '</div>' : '') +
+      (note.formula ? '<div class="ts-v2-formula-card">' + _tsSvgCorners() + '<div class="ts-v2-formula" dir="ltr">' + _tsFormatRichText(/\$\$|\$|\\\(|\\\[/.test(note.formula) ? note.formula : ('$$' + note.formula + '$$')) + '</div></div>' : '') +
       (note.tip ? '<p class="ts-mf-tip"><b>ملاحظة منهجية:</b> ' + _tsFormatRichText(note.tip) + '</p>' : '') +
       (note.model ? '<span class="ts-mf-model" dir="ltr">' + _tsEsc(note.model) + '</span>' : '') +
     '</section>';
@@ -1143,6 +1312,7 @@ function _tsRenderMarginSheet(s, f) {
 
   return '<div class="ts-margin-backdrop' + (open ? ' is-open' : '') + '" onclick="tsV2CloseMargin()"></div>' +
     '<aside class="ts-margin-sheet' + (open ? ' is-open' : '') + '" id="ts-margin-sheet" aria-hidden="' + (open ? 'false' : 'true') + '" aria-label="هامش الأستاذ">' +
+      '<div class="ts-ms-handle" aria-hidden="true"><span></span></div>' +
       '<div class="ts-ms-hdr">' +
         '<div><b>هامش الأستاذ</b><span>' + _tsEsc(_tsCleanSubj(s.subject)) + ' · صفحة ' + pageNo + ' / 5</span></div>' +
         '<button type="button" class="ts-ms-close" onclick="tsV2CloseMargin()" aria-label="إغلاق هامش الأستاذ">×</button>' +
@@ -1164,6 +1334,7 @@ function _tsRenderMarginSheet(s, f) {
 
 function _tsRenderV2Stage(s, f) {
   var idx = Math.max(0, Math.min(4, Number(f.slideIdx) || 0));
+  var maxVisited = Math.max(idx, Number(f.maxSlide) || 0);
   var pageNo = idx + 1;
   var cleanSubj = _tsCleanSubj(s.subject);
   var unitTitle = _tsCleanTitle((s.unit && s.unit.title) || '');
@@ -1180,6 +1351,20 @@ function _tsRenderV2Stage(s, f) {
             ? 'المسألة التطبيقية ←'
             : (idx === 3 ? 'المساءلة التحريرية ←' : '')));
 
+  var stepperHtml = '';
+  if (showPageNum) {
+    stepperHtml = '<nav class="ts-folio-stepper" aria-label="مسار صفحات المحاضرة">' +
+      _TS_AR_DIGITS.map(function (dig, si) {
+        var isCur = si === idx;
+        var isVisited = si <= maxVisited && !isCur;
+        var cls = 'ts-st-node' + (isCur ? ' is-cur' : (isVisited ? ' is-seen' : ''));
+        var canTap = si <= maxVisited;
+        var lineHtml = si < 4 ? '<i class="ts-st-line' + (si < maxVisited ? ' is-seen' : '') + '" aria-hidden="true"></i>' : '';
+        return '<button type="button" class="' + cls + '"' + (canTap ? (' onclick="tsV2GoSlide(' + si + ')"') : ' disabled') + ' aria-label="صفحة ' + (si + 1) + ' من 5"' + (isCur ? ' aria-current="page"' : '') + '>' + dig + '</button>' + lineHtml;
+      }).join('') +
+    '</nav>';
+  }
+
   return '<div class="ts-v2-stage" id="ts-v2-stage">' +
     '<div class="ts-folio-sheet">' +
       '<header class="ts-v2-hdr">' +
@@ -1187,6 +1372,7 @@ function _tsRenderV2Stage(s, f) {
         '<h1 class="ts-v2-htitle">' + _tsEsc(hdrLabel) + '</h1>' +
         (showPageNum ? '<span class="ts-folio-pgnum">صفحة ' + pageNo + ' / 5</span>' : '') +
       '</header>' +
+      stepperHtml +
       '<main class="ts-v2-board" id="ts-v2-board">' +
         _tsRenderV2SlideContent(s, f) +
       '</main>' +
@@ -1213,6 +1399,7 @@ function renderTeacherStage(scrollTargetId) {
     view.classList.add('ts-in-stage');
     if (_tsFlow.v2) {
       view.innerHTML = _tsRenderV2Stage(_tsSession, _tsFlow);
+      _tsSlideDir = 0;
       if (scrollTargetId === 'top') {
         try { view.scrollTop = 0; } catch (e) {}
         if (typeof window !== 'undefined') {
@@ -1303,6 +1490,7 @@ async function _tsFetchV2Deck() {
       _tsFlow.slides = null;
       _tsFlow.loadNoKey = Boolean(gen && gen.noKey);
       _tsFlow.loadAuthError = Boolean(gen && gen.authError);
+      _tsFlow.loadDiag = (gen && gen.trace) ? (gen.trace + (gen.latencyMs ? (' · ' + (Math.round(gen.latencyMs / 100) / 10) + 's') : '')) : '';
       _tsFlow.loadError = (gen && gen.message) || 'تعذّر فتح صفحات المحاضرة حالياً.';
     }
   } catch (e) {
@@ -1335,7 +1523,9 @@ function tsV2RetryDeck() { _tsFetchV2Deck(); }
 
 function tsV2GoSlide(nextIdx) {
   if (!_tsSession || !_tsFlow || !_tsFlow.slides) return;
+  var prev = Number(_tsFlow.slideIdx) || 0;
   var idx = Math.max(0, Math.min(4, Number(nextIdx) || 0));
+  _tsSlideDir = idx === prev ? 0 : (idx > prev ? 1 : -1);
   _tsFlow.slideIdx = idx;
   if (idx > (_tsFlow.maxSlide || 0)) _tsFlow.maxSlide = idx;
   _tsFlow.marginOpen = false;
@@ -1366,11 +1556,32 @@ function tsV2RevealAllCore() {
   renderTeacherStage();
 }
 
+function tsV2SetConfidence(stageKey, level) {
+  if (!_tsFlow) return;
+  if (stageKey === 'flaw') _tsFlow.flawConfidence = String(level || '');
+  else if (stageKey === 'applied') _tsFlow.appliedConfidence = String(level || '');
+  _tsSaveLessonNow();
+  renderTeacherStage();
+}
+
 function tsV2PickFlaw(oi) {
   if (!_tsFlow || !_tsFlow.slides || !_tsSession) return;
   var op = _tsFlow.slides.flawCheck.options[oi];
   if (!op) return;
+  var isFirst = (Number(_tsFlow.flawAttempts) || 0) === 0;
+  _tsFlow.flawAttempts = (Number(_tsFlow.flawAttempts) || 0) + 1;
   _tsFlow.flawPick = oi;
+  if (typeof TeacherBrain !== 'undefined' && typeof TeacherBrain.recordConfidenceEvent === 'function') {
+    var cal = TeacherBrain.recordConfidenceEvent(getData(), _tsSession, {
+      kind: 'flawCheck',
+      confidence: _tsFlow.flawConfidence || '',
+      correct: Boolean(op.isCorrect),
+      isFirstAttempt: isFirst,
+      concept: (_tsSession.unit && _tsSession.unit.title) || _tsFlow.slides.flawCheck.kind,
+      whyWrong: op.whyWrong || ''
+    });
+    _tsFlow.flawCalibration = cal ? { outcome: cal.outcome, note: cal.note } : null;
+  }
   if (typeof TeacherClinic !== 'undefined' && TeacherClinic.syncOutcomeToEngines) {
     TeacherClinic.syncOutcomeToEngines(getData(), {
       kind: 'answer', subject: _tsSession.subject,
@@ -1396,9 +1607,22 @@ function tsV2CheckApplied() {
     var tol = Math.max(0.05, Math.abs(Number(ap.answer)) * (Number(ap.tolerance) || 0.03));
     ok = Math.abs(num - Number(ap.answer)) <= tol;
   }
+  var isFirst = (Number(_tsFlow.appliedAttempts) || 0) === 0;
+  _tsFlow.appliedAttempts = (Number(_tsFlow.appliedAttempts) || 0) + 1;
   _tsFlow.appliedChecked = true;
   _tsFlow.appliedCorrect = ok;
   _tsFlow.showAppliedSteps = true;
+  if (typeof TeacherBrain !== 'undefined' && typeof TeacherBrain.recordConfidenceEvent === 'function') {
+    var cal = TeacherBrain.recordConfidenceEvent(getData(), _tsSession, {
+      kind: 'applied',
+      confidence: _tsFlow.appliedConfidence || '',
+      correct: ok,
+      isFirstAttempt: isFirst,
+      concept: (_tsSession.unit && _tsSession.unit.title) || 'applied',
+      whyWrong: ok ? '' : (ap.explanation || 'خطأ في التطبيق العددي للوحدة.')
+    });
+    _tsFlow.appliedCalibration = cal ? { outcome: cal.outcome, note: cal.note } : null;
+  }
   if (typeof TeacherClinic !== 'undefined' && TeacherClinic.syncOutcomeToEngines) {
     TeacherClinic.syncOutcomeToEngines(getData(), {
       kind: 'drill', subject: _tsSession.subject,
@@ -1416,10 +1640,23 @@ function tsV2PickApplied(oi) {
   if (!_tsFlow || !_tsFlow.slides || !_tsSession) return;
   var ap = _tsFlow.slides.applied;
   var ok = Number(oi) === Number(ap.correctIndex || 0);
+  var isFirst = (Number(_tsFlow.appliedAttempts) || 0) === 0;
+  _tsFlow.appliedAttempts = (Number(_tsFlow.appliedAttempts) || 0) + 1;
   _tsFlow.appliedPick = oi;
   _tsFlow.appliedChecked = true;
   _tsFlow.appliedCorrect = ok;
   _tsFlow.showAppliedSteps = true;
+  if (typeof TeacherBrain !== 'undefined' && typeof TeacherBrain.recordConfidenceEvent === 'function') {
+    var cal = TeacherBrain.recordConfidenceEvent(getData(), _tsSession, {
+      kind: 'applied',
+      confidence: _tsFlow.appliedConfidence || '',
+      correct: ok,
+      isFirstAttempt: isFirst,
+      concept: (_tsSession.unit && _tsSession.unit.title) || 'applied',
+      whyWrong: ok ? '' : (ap.explanation || 'خطأ في تحليل الحالة التطبيقية.')
+    });
+    _tsFlow.appliedCalibration = cal ? { outcome: cal.outcome, note: cal.note } : null;
+  }
   if (typeof TeacherClinic !== 'undefined' && TeacherClinic.syncOutcomeToEngines) {
     TeacherClinic.syncOutcomeToEngines(getData(), {
       kind: 'drill', subject: _tsSession.subject,
@@ -1472,8 +1709,17 @@ async function tsV2AskMargin(forcedText) {
 
   var curId = _tsSession.id;
   var curSlide = _tsGetCurrentSlideObj();
+  var unansweredChallenge = false;
+  if (pageNo === 3 && curSlide && curSlide.options) {
+    var fOpt = (_tsFlow.flawPick != null) ? curSlide.options[_tsFlow.flawPick] : null;
+    unansweredChallenge = !(fOpt && fOpt.isCorrect);
+  } else if (pageNo === 4) {
+    unansweredChallenge = !Boolean(_tsFlow.appliedChecked);
+  } else if (pageNo === 5) {
+    unansweredChallenge = !Boolean(_tsFlow.showMastered);
+  }
   var res = (typeof TeacherBrain.askSlideTutor === 'function')
-    ? await TeacherBrain.askSlideTutor(_tsSession.subject, _tsSession.unit, curSlide, q, { pageNumber: pageNo })
+    ? await TeacherBrain.askSlideTutor(_tsSession.subject, _tsSession.unit, curSlide, q, { pageNumber: pageNo, unansweredChallenge: unansweredChallenge })
     : { ok: false, offlineOrError: true, message: 'خدمة هامش الأستاذ غير متاحة.' };
   if (!_tsSession || _tsSession.id !== curId || !_tsFlow) return;
   if (res && res.ok) {
@@ -1485,6 +1731,7 @@ async function tsV2AskMargin(forcedText) {
       tip: res.tip || '',
       error: '',
       model: res.model || '',
+      antiShortcutApplied: Boolean(res.antiShortcutApplied),
       pageNumber: Number(res.pageNumber) || pageNo,
       createdAt: Number(res.createdAt) || Date.now()
     };
@@ -2165,6 +2412,7 @@ if (typeof window !== 'undefined') {
   window.tsV2PickHook = tsV2PickHook;
   window.tsV2RevealCore = tsV2RevealCore;
   window.tsV2RevealAllCore = tsV2RevealAllCore;
+  window.tsV2SetConfidence = tsV2SetConfidence;
   window.tsV2PickFlaw = tsV2PickFlaw;
   window.tsV2CheckApplied = tsV2CheckApplied;
   window.tsV2PickApplied = tsV2PickApplied;
